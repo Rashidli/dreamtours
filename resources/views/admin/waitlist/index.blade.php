@@ -149,7 +149,7 @@
                     <button type="button" class="btn btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">{{ $e->status === 'offered' ? 'Offer again' : 'Offer seat' }}</button>
                     <div class="dropdown-menu dropdown-menu-end">
                       <form method="post" action="{{ route('waitlist.offer', $e) }}">@csrf<button class="dropdown-item"><i class="ri-phone-line me-1"></i>I offered it by phone</button></form>
-                      @if($e->email)<form method="post" action="{{ route('waitlist.offer', $e) }}" data-wl-confirm="Email the seat offer to {{ $e->email }}?">@csrf<input type="hidden" name="email" value="1"><button class="dropdown-item"><i class="ri-mail-send-line me-1"></i>Email the offer</button></form>@endif
+                      @if($e->email)<form method="post" action="{{ route('waitlist.offer', $e) }}" data-confirm="Email the seat offer to {{ $e->email }}?" data-confirm-button="Send offer">@csrf<input type="hidden" name="email" value="1"><button class="dropdown-item"><i class="ri-mail-send-line me-1"></i>Email the offer</button></form>@endif
                     </div>
                   </div>
                   @can('create-bookings')<a class="btn {{ $fits || $e->status === 'offered' ? 'btn-primary' : 'btn-light' }}" href="{{ route('bookings.create', ['waitlist' => $e->id]) }}"><i class="ri-calendar-check-line me-1"></i>Book</a>@endcan
@@ -267,7 +267,6 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   // Confirm before emailing a guest.
-  document.querySelectorAll('form[data-wl-confirm]').forEach(f => f.addEventListener('submit', ev => { if (!confirm(f.dataset.wlConfirm)) ev.preventDefault(); }));
 
   // Remove with a reason.
   const rm = document.getElementById('wl-remove');

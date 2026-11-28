@@ -208,6 +208,7 @@
  *  - Confirm: any element with onclick/onsubmit="return confirm('…')" or data-confirm="…" gets the admin dialog
  *    instead of the browser one. Optional data-confirm-title, data-confirm-button="Delete", data-confirm-tone="critical|primary".
  *    If this script or Bootstrap is missing, the native confirm() in the attribute still works.
+ *  - From a script: window.dtConfirm(message, onOk, {title, button, tone}) instead of confirm().
  */
 (function () {
     'use strict';
@@ -321,6 +322,8 @@
 
     /* ---------- Confirm dialog ---------- */
     var dlg = document.getElementById('dt-confirm');
+    // From any script: window.dtConfirm('Replace the plan? The current seats are lost.', function () { … }, {button: 'Replace'}).
+    window.dtConfirm = function (message, onOk) { if (window.confirm(message)) onOk(); };
     if (!dlg) return;
     var okBtn = dlg.querySelector('[data-dt-confirm-ok]');
     var titleEl = dlg.querySelector('#dt-confirm-title');
@@ -373,6 +376,15 @@
         if (!modal) { pending = null; if (window.confirm(message)) runConfirmed(onOk); return; }
         modal.show();
     }
+    window.dtConfirm = function (message, onOk, opts) {
+        opts = opts || {};
+        if (!window.bootstrap) { if (window.confirm(message)) onOk(); return; }
+        var src = document.createElement('span');
+        if (opts.title) src.setAttribute('data-confirm-title', opts.title);
+        if (opts.button) src.setAttribute('data-confirm-button', opts.button);
+        if (opts.tone) src.setAttribute('data-confirm-tone', opts.tone);
+        ask([document.activeElement, src], message, onOk); // first source gets focus back on cancel
+    };
     okBtn.addEventListener('click', function () { if (!pending) return; pending.confirmed = true; getModal(dlg).hide(); });
     dlg.addEventListener('shown.bs.modal', function () { okBtn.focus(); });
     dlg.addEventListener('hidden.bs.modal', function () {

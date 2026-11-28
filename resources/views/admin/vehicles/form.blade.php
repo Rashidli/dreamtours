@@ -207,7 +207,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }));
 
   document.getElementById('g-build').addEventListener('click', () => {
-    if (seats().length && !confirm('Replace the current plan with a new standard layout?')) return;
+    if (!seats().length) return buildStandard();
+    const ask = window.dtConfirm || ((m, ok) => { if (confirm(m)) ok(); });
+    ask('Replace the current plan with a new standard layout? The seats you placed are replaced; Undo brings them back.', buildStandard, { button: 'Replace plan', tone: 'critical' });
+  });
+  function buildStandard() {
     const rows = +document.getElementById('g-rows').value, left = +document.getElementById('g-left').value, right = +document.getElementById('g-right').value;
     const cols = left + 1 + right;
     const gErr = document.getElementById('g-error');
@@ -222,7 +226,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.getElementById('g-back').checked) cells.push(Array.from({ length: cols }, () => ({ t: 'seat' })));
     plan = { rows: cells.length, cols, cells };
     renumber(); render();
-  });
+  }
 
   document.getElementById('layout-form').addEventListener('submit', e => {
     if (!seats().length) { e.preventDefault(); const err = document.getElementById('plan-error'); err.classList.remove('d-none'); err.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
