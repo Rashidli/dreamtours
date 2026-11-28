@@ -96,3 +96,10 @@ Son yenilənmə: 28 noyabr 2026.
 ## 10. Landing səhifələri (CRM §20)
 
 - [ ] Landing səhifəsinin forması **məktub göndərmir** — müraciət lead olur. Formadakı "Send me news" qutusu işarələnibsə müştəri e-poçt marketinqinə yazılır (9-cu bölmədəki kampaniyalar ona gedə bilər). Lazım olsa, ofisə "yeni lead" bildirişi gələcəkdə əlavə edilə bilər.
+
+## 11. Şəxsi məlumat müraciətləri (CRM §24)
+
+| # | Nə vaxt | Kimə | Kod | Necə test edək | Gözlənilən |
+|---|---|---|---|---|---|
+| 11.1 | `/privacy-request` formasından müraciət | Formada yazılan e-poçt | `PrivacyRequestController::store` → `Messages::queueTo` (source `privacy_request`) | Öz ünvanınla "Copy of my data" göndər | "We received your privacy request PR-…" məktubu, istinad nömrəsi və 30 gün qeydi ilə |
+| 11.2 | Giriş müraciətinin cavabı | — | Avtomatik məktub YOXDUR | Admin JSON faylı yükləyir və özü göndərir | Faylı müştərinin qeydiyyatdakı ünvanına əl ilə göndərmək |

@@ -50,6 +50,7 @@
     @can('list-campaigns')<li><a href="{{ route('campaigns.index') }}"><i class="ri-mail-volume-line"></i><span>Campaigns</span></a></li>@endcan
     @can('list-segments')<li><a href="{{ route('segments.index') }}"><i class="ri-group-2-line"></i><span>Segments</span></a></li>@endcan
     @can('manage-suppressions')<li><a href="{{ route('suppressions.index') }}"><i class="ri-forbid-line"></i><span>Do not contact</span></a></li>@endcan
+    @can('manage-privacy-requests')@php($privacyOpen = \App\Models\PrivacyRequest::whereIn('status', ['new', 'verified'])->count())<li><a href="{{ route('privacy-requests.index') }}"><i class="ri-shield-user-line"></i>@if($privacyOpen)<span class="badge rounded-pill bg-warning float-end" title="Open privacy requests">{{ $privacyOpen }}</span>@endif<span>Privacy requests</span></a></li>@endcan
 
     @canany(['list-expenses', 'view-finance-dashboard'])<li class="menu-title">Accounting</li>@endcanany
     @can('view-finance-dashboard')<li><a href="{{ route('finance.index') }}"><i class="ri-funds-line"></i><span>Finance</span></a></li>@endcan

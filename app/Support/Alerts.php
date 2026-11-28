@@ -33,6 +33,7 @@ class Alerts
         'waitlist_seat_free' => ['Seat free for the waitlist', 'ri-user-star-line', 'success', 'list-bookings'],
         'email_failed' => ['Email not delivered', 'ri-mail-close-line', 'danger', 'list-bookings'],
         'support_request' => ['Contact request', 'ri-mail-line', 'primary', 'list-contacts'],
+        'privacy_request' => ['Privacy request', 'ri-shield-user-line', 'warning', 'manage-privacy-requests'],
     ];
 
     /** How often the time-based checks (balance due, upcoming tours) run while staff use the admin. */

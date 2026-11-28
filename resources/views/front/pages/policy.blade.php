@@ -25,6 +25,13 @@
         <div class="container-page">
           {{-- Rich text from the admin editor, so it renders as markup rather than escaped HTML. --}}
           <article class="rich-text mx-auto max-w-3xl">{!! $legalDocument->body ?: '<p>This page is being prepared.</p>' !!}</article>
+          @if($legalDocument->slug === 'privacy-policy')
+            <div class="mx-auto mt-10 max-w-3xl rounded-2xl border border-ink-200 p-6">
+              <h2 class="font-display text-2xl font-bold text-ink-900">Your personal data</h2>
+              <p class="mt-2 text-ink-600">You can ask for a copy of the information we hold about you, ask us to correct it, or ask us to delete it.</p>
+              <a class="btn btn-primary mt-4" href="{{ route('front.privacy-request') }}">Make a request</a>
+            </div>
+          @endif
           <p class="mx-auto mt-10 max-w-3xl text-sm text-ink-500">Last updated {{ ($legalDocument->currentVersion?->created_at ?? $legalDocument->updated_at)->format('F j, Y') }}</p>
         </div>
       </section>

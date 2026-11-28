@@ -75,6 +75,9 @@ Route::post('lp/{slug}', [\App\Http\Controllers\LandingPageController::class, 'r
 // Unsubscribe from promotions (signed link in every marketing email).
 Route::get('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'show'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe');
 Route::post('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'store'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe.store');
+// Personal-data requests: copy / correction / deletion (CRM §24).
+Route::get('privacy-request', [\App\Http\Controllers\PrivacyRequestController::class, 'show'])->middleware('frontend.copy')->name('front.privacy-request');
+Route::post('privacy-request', [\App\Http\Controllers\PrivacyRequestController::class, 'store'])->middleware('throttle:3,1')->name('front.privacy-request.store');
 // Published guest guides (destination guide library) and their files.
 Route::get('guides/{slug}', [\App\Http\Controllers\GuidePageController::class, 'show'])->middleware('frontend.copy')->name('front.guides.show');
 Route::get('guides/files/{file}', [\App\Http\Controllers\Admin\GuideController::class, 'file'])->middleware('throttle:60,1')->name('guides.file');
@@ -250,6 +253,13 @@ Route::prefix('admin')->group(function () {
             return back()->with('message', 'New trip page link made — the old one no longer works.');
         })->name('bookings.trip-link');
         Route::post('customers/{customer}/consent', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'update'])->name('customers.consent');
+        Route::get('privacy-requests', [\App\Http\Controllers\Admin\PrivacyRequestController::class, 'index'])->name('privacy-requests.index');
+        Route::post('privacy-requests', [\App\Http\Controllers\Admin\PrivacyRequestController::class, 'store'])->name('privacy-requests.store');
+        Route::post('privacy-requests/{privacyRequest}/link', [\App\Http\Controllers\Admin\PrivacyRequestController::class, 'link'])->name('privacy-requests.link');
+        Route::post('privacy-requests/{privacyRequest}/verify', [\App\Http\Controllers\Admin\PrivacyRequestController::class, 'verify'])->name('privacy-requests.verify');
+        Route::get('privacy-requests/{privacyRequest}/export', [\App\Http\Controllers\Admin\PrivacyRequestController::class, 'export'])->name('privacy-requests.export');
+        Route::post('privacy-requests/{privacyRequest}/erase', [\App\Http\Controllers\Admin\PrivacyRequestController::class, 'erase'])->name('privacy-requests.erase');
+        Route::post('privacy-requests/{privacyRequest}/close', [\App\Http\Controllers\Admin\PrivacyRequestController::class, 'close'])->name('privacy-requests.close');
         Route::get('do-not-contact', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'suppressions'])->name('suppressions.index');
         Route::post('do-not-contact', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'suppress'])->name('suppressions.store');
         Route::delete('do-not-contact/{suppression}', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'unsuppress'])->name('suppressions.destroy');

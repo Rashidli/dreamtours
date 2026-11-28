@@ -373,3 +373,11 @@ sudo -u www-data php artisan up
 - Testlərdə `TWO_FACTOR_ENFORCED=false` (phpunit.xml); `TwoFactorTest` (6) özü açır. Konsol alətləri (render.php) yoxlanılmır.
 - **DEPLOY QEYDİ:** prod-a çıxan kimi superadmin/admin/Accountant istifadəçiləri növbəti səhifədə QR quraşdırmalıdır (telefonda authenticator tətbiqi lazımdır). Telefon itərsə superadmin reset edir; superadmin özü itirərsə — bərpa kodları, yoxsa serverdə `users.two_factor_*` sahələrini NULL etmək.
 
+### §24b — Şəxsi məlumat müraciətləri — staging (2026-11-28)
+- Migration `2026_11_28_000013`: `privacy_requests`, `customers.anonymized_at`, icazə `manage-privacy-requests` (admin).
+- İctimai forma `/privacy-request` (honeypot, throttle 3/dəq, Privacy Policy səhifəsindən link), ofisə alert `privacy_request`, müraciətçiyə təsdiq məktubu (EMAIL_TEST_CHECKLIST §11).
+- Admin `/admin/privacy-requests`: siyahı + Details modal; müştərini bağla → şəxsiyyəti yoxla (qeyd məcburi) → giriş: JSON eksport / düzəliş: redaktə / silmə: `App\\Support\\Privacy::anonymize` ("DELETE" yazmaqla). 30 gün müddət, gecikənlər qırmızı.
+- Silmə = anonimləşdirmə: ad, əlaqə, doğum tarixi, qeydlər, sərnişin detalları, mesaj mətnləri, activity log-dakı şəxsi dəyərlər. Məbləğlər, ödənişlər, referenslər qalır. Gələcək səfər və ya borc varsa bloklanır.
+- `docs/PRIVACY_AND_DATA.md`: təchizatçılar, saxlama cədvəli (avtomatik silmə yoxdur), hüquqi yoxlama üçün açıq suallar.
+- Testlər: `PrivacyRequestTest` (5).
+
