@@ -20,7 +20,7 @@ class StaffRoles
             'list-customers', 'create-customers', 'edit-customers', 'merge-customers', 'view-customer-birthdays',
             'list-bookings', 'create-bookings', 'edit-bookings', 'list-payments', 'record-payments', 'view-financial-info',
             'list-tours', 'list-tour-departures', 'list-visa-enquiries', 'edit-visa-enquiries', 'list-contacts',
-            'list-messages', 'send-messages', 'manage-registration-links', 'list-partners', 'assign-partners', 'edit-trip-times', 'list-guides', 'list-segments', 'edit-segments', 'list-campaigns', 'edit-campaigns',
+            'list-messages', 'send-messages', 'manage-registration-links', 'list-partners', 'assign-partners', 'edit-trip-times', 'list-guides', 'list-segments', 'edit-segments', 'list-campaigns', 'edit-campaigns', 'list-landing-pages',
         ],
         'Content Manager' => [
             'list-tours', 'create-tours', 'edit-tours', 'list-tour-content', 'create-tour-content', 'edit-tour-content', 'delete-tour-content',
@@ -34,6 +34,7 @@ class StaffRoles
             'list-abouts', 'create-abouts', 'edit-abouts', 'list-reviews', 'create-reviews', 'edit-reviews',
             'list-faqs', 'create-faqs', 'edit-faqs', 'delete-faqs',
             'list-guides', 'create-guides', 'edit-guides', 'delete-guides',
+            'list-landing-pages', 'edit-landing-pages', 'publish-landing-pages',
             'list-gallery-albums', 'create-gallery-albums', 'edit-gallery-albums', 'delete-gallery-albums',
             'list-gallery-categories', 'create-gallery-categories', 'edit-gallery-categories',
             'list-gallery-media', 'create-gallery-media', 'edit-gallery-media', 'delete-gallery-media',

@@ -313,6 +313,13 @@ sudo -u www-data php artisan up
   - UI: Marketing › Campaigns (siyahı, redaktor: seqment, mövzu, mətn, dəyişənlər, canlı auditoriya + önizləmə, Send test, Send now / Schedule; hesabat: alıcılar, göndərilən, gözləyən, göndərilməyən/uğursuz, 30 günlük bronlar, Stop sending). Sent messages-də "Campaigns" filtri.
   - Testlər: `CampaignTest` (4). `docs/EMAIL_TEST_CHECKLIST.md` §9.
 
+- **Modul 3e Kampaniya landing səhifələri (§20)** staging-də (2026-11-28), production-a çıxmayıb:
+  - `landing_pages` (slug, kind single | multi | promo, status draft | published | archived, tur / turlar / seçilmiş tarix, hero desktop + mobil şəkil, `promo_price` + `promo_label`, `sections` JSON, kampaniya adı, default UTM, leads üçün satış əməkdaşı, Google Ads konversiyası `AW-…/…`, SEO, `noindex` default), `leads.landing_page_id`, `leads.campaign_name`. İcazələr `list/edit/publish-landing-pages` (admin, Content Manager; Sales Manager yalnız list).
+  - `App\Support\LandingPages`: 11 bölmə növü (advantages, dates, tours, itinerary, inclusions, gallery, reviews, faq, text, form, contact); canlı tur məlumatı; boş bölmə göstərilmir; **promo qiymət yalnız göstərilir** — bron forması tarixin real qiymətini alır, səhifə bunu qiymətin altında yazır; `request()` → lead (səhifə, kampaniya, UTM: ziyarətçinin öz teqləri, yoxdursa səhifənin defaultları; tur/tarix; satış əməkdaşına təyin; müştəri; razılıq yalnız qutu işarələnəndə); `copy()`.
+  - Sayt: `/lp/{slug}` (+ POST, throttle 6/dəq, honeypot `website`, şifrələnmiş başlama vaxtı ≥3 san, yalnız səhifənin tarixləri), mobil sticky Book/Ask/Call, konversiya yalnız marketinq cookie razılığı ilə (`gtag` conversion, `fbq Lead`).
+  - Admin: Marketing › Landing pages (siyahı, lead sayı → `leads.index?landing=`), redaktor (hero, qiymət, bölmələr: əlavə/yuxarı/aşağı/sil, tur & tarixlər, kampaniya & leads, SEO), Preview (qaralama da), Publish / Unpublish / Archive / Clone.
+  - Testlər: `LandingPageTest` (5). Staging-də nümunə: `/lp/staging-test-offer`.
+
 ## 5. UI qaydaları (ortaq CSS)
 
 - **Fayl:** `public/assets/css/admin-crm.css`. `admin/includes/header` vasitəsilə bütün admin səhifələrinə yüklənir.

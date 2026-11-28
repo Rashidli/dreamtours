@@ -93,3 +93,6 @@ Son yenilənmə: 28 noyabr 2026.
 | 9.5 | **Schedule** | Eyni | `campaigns:dispatch-due` (hər dəqiqə, cron lazımdır) | 5 dəq sonraya planla | Vaxtında başlayır |
 | 9.6 | Göndərmə zamanı abunədən çıxan | — | `SendMessage` göndərmədən əvvəl `Consent::blocked()` | Böyük seqmentdə göndərmə gedərkən bir alıcını unsubscribe et | Ona getmir: "Not sent: No Email opt-in at the time of sending" |
 
+## 10. Landing səhifələri (CRM §20)
+
+- [ ] Landing səhifəsinin forması **məktub göndərmir** — müraciət lead olur. Formadakı "Send me news" qutusu işarələnibsə müştəri e-poçt marketinqinə yazılır (9-cu bölmədəki kampaniyalar ona gedə bilər). Lazım olsa, ofisə "yeni lead" bildirişi gələcəkdə əlavə edilə bilər.

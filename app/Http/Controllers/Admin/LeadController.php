@@ -225,7 +225,7 @@ class LeadController extends Controller
     {
         $d = $r->validate([
             'q' => ['nullable', 'string', 'max:100'], 'stage' => ['nullable', 'integer'], 'assigned' => ['nullable', 'string', 'max:20'],
-            'source' => ['nullable', 'string', 'max:40'], 'type' => ['nullable', 'string', 'max:20'], 'campaign' => ['nullable', 'string', 'max:150'],
+            'source' => ['nullable', 'string', 'max:40'], 'type' => ['nullable', 'string', 'max:20'], 'campaign' => ['nullable', 'string', 'max:150'], 'landing' => ['nullable', 'integer'],
             'tour' => ['nullable', 'integer'], 'from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'trip_from' => ['nullable', 'date'], 'trip_to' => ['nullable', 'date'],
             'contacted_from' => ['nullable', 'date'], 'contacted_to' => ['nullable', 'date'], 'due' => ['nullable', 'boolean'],
         ]);
@@ -241,6 +241,7 @@ class LeadController extends Controller
             ->when($d['source'] ?? null, fn ($q, $source) => $q->where('source', $source))
             ->when($d['type'] ?? null, fn ($q, $type) => $q->where('type', $type))
             ->when($d['campaign'] ?? null, fn ($q, $campaign) => $q->where('utm_campaign', $campaign))
+            ->when($d['landing'] ?? null, fn ($q, $id) => $q->where('landing_page_id', $id))
             ->when($d['tour'] ?? null, fn ($q, $id) => $q->where('tour_id', $id))
             ->when($d['from'] ?? null, fn ($q, $date) => $q->where('created_at', '>=', $day($date)))
             ->when($d['to'] ?? null, fn ($q, $date) => $q->where('created_at', '<=', $day($date, true)))

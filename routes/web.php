@@ -67,6 +67,9 @@ Route::get('tours/{slug}', [TourPageController::class,'show'])->middleware('fron
 Route::get('tours/{slug}/book', [BookingPageController::class, 'create'])->middleware('frontend.copy')->name('front.tours.book');
 Route::get('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'create'])->middleware('frontend.copy')->name('front.waitlist.create');
 Route::post('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'store'])->middleware('throttle:6,1')->name('front.waitlist.store');
+// Campaign landing pages (CRM §20).
+Route::get('lp/{slug}', [\App\Http\Controllers\LandingPageController::class, 'show'])->name('front.landing.show');
+Route::post('lp/{slug}', [\App\Http\Controllers\LandingPageController::class, 'request'])->middleware('throttle:6,1')->name('front.landing.request');
 // Unsubscribe from promotions (signed link in every marketing email).
 Route::get('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'show'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe');
 Route::post('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'store'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe.store');
@@ -229,6 +232,13 @@ Route::prefix('admin')->group(function () {
         Route::get('do-not-contact', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'suppressions'])->name('suppressions.index');
         Route::post('do-not-contact', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'suppress'])->name('suppressions.store');
         Route::delete('do-not-contact/{suppression}', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'unsuppress'])->name('suppressions.destroy');
+        Route::get('landing-pages', [\App\Http\Controllers\Admin\LandingPageController::class, 'index'])->name('landing-pages.index');
+        Route::post('landing-pages', [\App\Http\Controllers\Admin\LandingPageController::class, 'store'])->name('landing-pages.store');
+        Route::get('landing-pages/{page}/edit', [\App\Http\Controllers\Admin\LandingPageController::class, 'edit'])->name('landing-pages.edit');
+        Route::put('landing-pages/{page}', [\App\Http\Controllers\Admin\LandingPageController::class, 'update'])->name('landing-pages.update');
+        Route::post('landing-pages/{page}/status', [\App\Http\Controllers\Admin\LandingPageController::class, 'status'])->name('landing-pages.status');
+        Route::post('landing-pages/{page}/copy', [\App\Http\Controllers\Admin\LandingPageController::class, 'copy'])->name('landing-pages.copy');
+        Route::get('landing-pages/{page}/preview', [\App\Http\Controllers\Admin\LandingPageController::class, 'preview'])->name('landing-pages.preview');
         Route::get('campaigns', [\App\Http\Controllers\Admin\CampaignController::class, 'index'])->name('campaigns.index');
         Route::get('campaigns/create', [\App\Http\Controllers\Admin\CampaignController::class, 'create'])->name('campaigns.create');
         Route::post('campaigns', [\App\Http\Controllers\Admin\CampaignController::class, 'store'])->name('campaigns.store');

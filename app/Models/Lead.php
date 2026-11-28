@@ -16,7 +16,7 @@ class Lead extends Model
 
     public const SOURCES = ['website' => 'Website', 'phone' => 'Phone call', 'walk_in' => 'Walk-in', 'email' => 'Email', 'whatsapp' => 'WhatsApp', 'facebook' => 'Facebook', 'instagram' => 'Instagram', 'google' => 'Google', 'referral' => 'Referral', 'other' => 'Other'];
 
-    protected $fillable = ['lead_stage_id', 'customer_id', 'assigned_user_id', 'type', 'request_booking_id', 'visa_enquiry_id', 'booking_id', 'tour_id', 'tour_departure_id', 'pickup_point_id', 'guests', 'first_name', 'last_name', 'email', 'phone', 'whatsapp', 'message', 'source', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'landing_page', 'referrer', 'lost_reason', 'next_follow_up_at', 'follow_up_note', 'last_contacted_at', 'contact_attempts'];
+    protected $fillable = ['landing_page_id', 'campaign_name', 'lead_stage_id', 'customer_id', 'assigned_user_id', 'type', 'request_booking_id', 'visa_enquiry_id', 'booking_id', 'tour_id', 'tour_departure_id', 'pickup_point_id', 'guests', 'first_name', 'last_name', 'email', 'phone', 'whatsapp', 'message', 'source', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'landing_page', 'referrer', 'lost_reason', 'next_follow_up_at', 'follow_up_note', 'last_contacted_at', 'contact_attempts'];
 
     protected $casts = ['next_follow_up_at' => 'datetime', 'last_contacted_at' => 'datetime', 'guests' => 'integer', 'contact_attempts' => 'integer'];
 
@@ -64,4 +64,6 @@ class Lead extends Model
     public function scopeFollowUpDue(Builder $query): Builder { return $query->open()->whereNotNull('next_follow_up_at')->where('next_follow_up_at', '<=', now()); }
     public function partner() { return $this->belongsTo(Partner::class); }
 
+    /** The campaign landing page the request came from (CRM §20). */
+    public function landingPage() { return $this->belongsTo(LandingPage::class); }
 }
