@@ -28,7 +28,7 @@
       <tbody>@foreach($rows as $c)
         <tr>@if($canApprove)<td><input class="form-check-input" type="checkbox" name="ids[]" value="{{ $c->id }}" aria-label="Select"></td>@endif
           <td><a href="{{ route('partners.show', $c->partner_id) }}">{{ $c->partner?->name }}</a><span class="sub">{{ $c->partner?->code }}</span></td>
-          <td>@if($c->booking)<a href="{{ route('bookings.show', $c->booking) }}">{{ $c->booking->reference }}</a> {{ $c->booking->first_name }} {{ $c->booking->last_name }}<span class="sub">{{ $c->booking->tour?->name }} · {{ $c->booking->departure?->departs_at?->timezone($tz)->format('M j, Y') }}</span>@else — @endif @if($c->note)<span class="sub">{{ $c->note }}</span>@endif</td>
+          <td>@if($c->booking)<a href="{{ route('bookings.show', $c->booking) }}">{{ $c->booking->reference }}</a> {{ $c->booking->first_name }} {{ $c->booking->last_name }}<span class="sub">{{ $c->booking->tour?->name }} · {{ $c->booking->departure?->departs_at->format('M j, Y') }}</span>@else — @endif @if($c->note)<span class="sub">{{ $c->note }}</span>@endif</td>
           <td>{{ $c->quantity }} × {{ money($c->rate, $c->currency) }}</td>
           <td class="text-end fw-semibold {{ \App\Support\Money::cmp($c->amount, 0) < 0 ? 'text-danger' : '' }}">{{ money($c->amount, $c->currency) }}</td></tr>
       @endforeach</tbody>

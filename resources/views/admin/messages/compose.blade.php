@@ -11,7 +11,7 @@
 
   <div class="page-title-box d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div><h4 class="mb-0">Send a message</h4>
-      <span class="text-muted">@if($departure){{ $departure->tour?->name }} · {{ $departure->departs_at?->timezone($tz)->format('D, M j, Y') }}@else{{ $bookings->count() }} selected {{ str('booking')->plural($bookings->count()) }}@endif</span></div>
+      <span class="text-muted">@if($departure){{ $departure->tour?->name }} · {{ $departure->departs_at->format('D, M j, Y') }}@else{{ $bookings->count() }} selected {{ str('booking')->plural($bookings->count()) }}@endif</span></div>
     <a class="btn btn-light" href="{{ $back }}"><i class="ri-arrow-left-line me-1"></i>Back</a>
   </div>
 

@@ -40,7 +40,7 @@ class TripDayTest extends TestCase
         $this->leader->assignRole('Tour Leader');
         $this->travelTo(Carbon::parse('2026-12-12 06:00', 'America/Toronto')->utc());
         $this->tour = Tour::create(['duration_days' => 2, 'duration_nights' => 1, 'status' => 'published', 'en' => ['name' => 'Niagara Falls', 'slug' => 'niagara-'.uniqid()]]);
-        $this->trip = TourDeparture::create(['tour_id' => $this->tour->id, 'departs_at' => Carbon::parse('2026-12-12 07:30', 'America/Toronto')->utc(), 'price' => 150, 'currency' => 'CAD', 'capacity' => 50, 'reserved_seats' => 0, 'status' => 'available']);
+        $this->trip = TourDeparture::create(['tour_id' => $this->tour->id, 'departs_at' => '2026-12-12 07:30:00', 'price' => 150, 'currency' => 'CAD', 'capacity' => 50, 'reserved_seats' => 0, 'status' => 'available']);
         DepartureStaff::create(['tour_departure_id' => $this->trip->id, 'user_id' => $this->leader->id, 'role' => 'leader']);
     }
 

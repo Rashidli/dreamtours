@@ -56,7 +56,7 @@
               @if($canApprove)<td>@if($e->status === 'pending')<input class="form-check-input" type="checkbox" name="ids[]" value="{{ $e->id }}" form="approve-form" aria-label="Select">@endif</td>@endif
               <td class="text-nowrap">{{ $e->spent_on->format('M j, Y') }}</td>
               <td><span class="fw-semibold">{{ $e->payee }}</span><span class="sub">{{ $e->category?->name }}{{ $e->description ? ' · '.\Illuminate\Support\Str::limit($e->description, 60) : '' }}</span></td>
-              <td>@if($e->scope === 'departure' && $e->departure)<a href="{{ route('departures.finance', $e->departure) }}">{{ $e->departure->tour?->name }}</a><span class="sub">{{ $e->departure->departs_at->timezone($tz)->format('M j, Y') }}</span>@elseif($e->scope === 'shared'){{ $e->allocations->count() }} dates<span class="sub">split {{ strtolower(\App\Models\Expense::ALLOCATIONS[$e->allocation] ?? '') }}</span>@else Overhead @endif</td>
+              <td>@if($e->scope === 'departure' && $e->departure)<a href="{{ route('departures.finance', $e->departure) }}">{{ $e->departure->tour?->name }}</a><span class="sub">{{ $e->departure->departs_at->format('M j, Y') }}</span>@elseif($e->scope === 'shared'){{ $e->allocations->count() }} dates<span class="sub">split {{ strtolower(\App\Models\Expense::ALLOCATIONS[$e->allocation] ?? '') }}</span>@else Overhead @endif</td>
               <td class="text-end fw-semibold">{{ money($e->amount, $e->currency) }}@if(\App\Support\Money::cmp($e->tax_amount, 0) > 0)<span class="sub">tax {{ money($e->tax_amount, $e->currency) }}</span>@endif</td>
               <td><span class="badge rounded-pill bg-{{ $st }} bg-opacity-10 text-{{ $st }}">{{ $sl }}</span>@if($e->status_reason)<span class="sub">{{ $e->status_reason }}</span>@endif</td>
               <td class="text-end text-nowrap"><button type="button" class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#exp-{{ $e->id }}">Details</button></td>
@@ -100,8 +100,8 @@
         <dl class="msg-facts">
           <dt>Date</dt><dd>{{ $e->spent_on->format('M j, Y') }}</dd>
           <dt>Category</dt><dd>{{ $e->category?->name }}</dd>
-          <dt>Applies to</dt><dd>{{ \App\Models\Expense::SCOPES[$e->scope] }}@if($e->departure) — {{ $e->departure->tour?->name }}, {{ $e->departure->departs_at->timezone($tz)->format('M j, Y') }}@endif</dd>
-          @if($e->scope === 'shared')<dt>Split</dt><dd>@foreach($e->allocations as $a)<div>{{ money($a->amount) }} · {{ $a->departure?->tour?->name }} {{ $a->departure?->departs_at?->timezone($tz)->format('M j') }}</div>@endforeach</dd>@endif
+          <dt>Applies to</dt><dd>{{ \App\Models\Expense::SCOPES[$e->scope] }}@if($e->departure) — {{ $e->departure->tour?->name }}, {{ $e->departure->departs_at->format('M j, Y') }}@endif</dd>
+          @if($e->scope === 'shared')<dt>Split</dt><dd>@foreach($e->allocations as $a)<div>{{ money($a->amount) }} · {{ $a->departure?->tour?->name }} {{ $a->departure?->departs_at->format('M j') }}</div>@endforeach</dd>@endif
           <dt>Amount</dt><dd>{{ money($e->amount, $e->currency) }} (tax {{ money($e->tax_amount, $e->currency) }})</dd>
           <dt>Paid by</dt><dd>{{ \App\Models\Expense::METHODS[$e->method] ?? $e->method }}{{ $e->reference ? ' · '.$e->reference : '' }}</dd>
           @if($e->description)<dt>Note</dt><dd>{{ $e->description }}</dd>@endif

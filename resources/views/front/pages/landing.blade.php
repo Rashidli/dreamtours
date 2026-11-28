@@ -60,7 +60,7 @@
               </div>
             @endif
             <div class="mt-8 flex flex-wrap gap-3">
-              @if($main && $featured)<a class="btn btn-primary btn-lg" href="{{ $bookUrl($main, $featured) }}">Book {{ $featured->departs_at->timezone($tz)->format('M j') }}</a>@endif
+              @if($main && $featured)<a class="btn btn-primary btn-lg" href="{{ $bookUrl($main, $featured) }}">Book {{ $featured->departs_at->format('M j') }}</a>@endif
               <a class="btn btn-white btn-lg" href="#request">Ask a question</a>
             </div>
           </div>
@@ -82,7 +82,7 @@
               @case('dates')
                 @if($dates->isEmpty())<p class="text-ink-600">New dates are coming soon — leave your details below and we will tell you first.</p>@else
                 <div class="grid gap-3">@foreach($dates as $date)
-                  <div class="lp-date"><div><div class="font-semibold text-ink-900">{{ $date->departs_at->timezone($tz)->format('l, F j, Y') }}</div><div class="text-sm text-ink-500">{{ $date->departs_at->timezone($tz)->format('g:i A') }} · {{ $date->available_seats }} {{ str('seat')->plural($date->available_seats) }} left · {{ money($date->price, $date->currency) }}</div></div>
+                  <div class="lp-date"><div><div class="font-semibold text-ink-900">{{ $date->departs_at->format('l, F j, Y') }}</div><div class="text-sm text-ink-500">{{ $date->departs_at->format('g:i A') }} · {{ $date->available_seats }} {{ str('seat')->plural($date->available_seats) }} left · {{ money($date->price, $date->currency) }}</div></div>
                     <a class="btn btn-primary" href="{{ $bookUrl($main, $date) }}">Book</a></div>
                 @endforeach</div>@endif
                 @break
@@ -93,7 +93,7 @@
                   @endphp
                   <div class="lp-card">@if($img = \App\Support\LandingPages::image($t->main_image))<img src="{{ $img }}" alt="" class="mb-3" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px">@endif
                     <div class="font-display text-lg font-semibold text-ink-900">{{ $t->name }}</div>
-                    <div class="text-sm text-ink-500">{{ $t->duration_days }} {{ str('day')->plural($t->duration_days) }}@if($next) · next {{ $next->departs_at->timezone($tz)->format('M j') }} · from {{ money($open($t)->min('price'), $next->currency) }}@else · new dates soon @endif</div>
+                    <div class="text-sm text-ink-500">{{ $t->duration_days }} {{ str('day')->plural($t->duration_days) }}@if($next) · next {{ $next->departs_at->format('M j') }} · from {{ money($open($t)->min('price'), $next->currency) }}@else · new dates soon @endif</div>
                     <div class="mt-4 flex flex-wrap gap-2">@if($next)<a class="btn btn-primary btn-sm" href="{{ $bookUrl($t, $next) }}">Book</a>@endif<a class="btn btn-outline btn-sm" href="{{ route('front.tours.show', $t->slug) }}">Details</a></div></div>
                 @endforeach</div>
                 @break
@@ -137,7 +137,7 @@
                     <div class="grid gap-4 sm:grid-cols-2"><div><label for="lp-email">Email</label><input id="lp-email" type="email" name="email" maxlength="255" value="{{ old('email') }}" autocomplete="email"></div><div><label for="lp-phone">Phone / WhatsApp</label><input id="lp-phone" type="tel" name="phone" maxlength="30" value="{{ old('phone') }}" autocomplete="tel"></div></div>
                     @if($page->kind === 'multi' && $tours->count() > 1)<div><label for="lp-tour">Tour</label><select id="lp-tour" name="tour_id"><option value="">Not sure yet</option>@foreach($tours as $t)<option value="{{ $t->id }}" @selected((int) old('tour_id') === $t->id)>{{ $t->name }}</option>@endforeach</select></div>@endif
                     <div class="grid gap-4 sm:grid-cols-2">
-                      @if($dates->isNotEmpty())<div><label for="lp-date">Date</label><select id="lp-date" name="tour_departure_id"><option value="">Not sure yet</option>@foreach($dates as $date)<option value="{{ $date->id }}" @selected((int) old('tour_departure_id', $page->tour_departure_id) === $date->id)>{{ $date->departs_at->timezone($tz)->format('D, M j') }}</option>@endforeach</select></div>@endif
+                      @if($dates->isNotEmpty())<div><label for="lp-date">Date</label><select id="lp-date" name="tour_departure_id"><option value="">Not sure yet</option>@foreach($dates as $date)<option value="{{ $date->id }}" @selected((int) old('tour_departure_id', $page->tour_departure_id) === $date->id)>{{ $date->departs_at->format('D, M j') }}</option>@endforeach</select></div>@endif
                       <div><label for="lp-guests">Travellers</label><input id="lp-guests" type="number" name="guests" min="1" max="60" value="{{ old('guests', 2) }}"></div>
                     </div>
                     <div><label for="lp-msg">Message <span class="text-ink-500 font-normal">(optional)</span></label><textarea id="lp-msg" name="message" rows="3" maxlength="2000">{{ old('message') }}</textarea></div>

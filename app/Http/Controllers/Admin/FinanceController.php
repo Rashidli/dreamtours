@@ -92,7 +92,7 @@ class FinanceController extends Controller
             ['Net profit (realized − overhead)', $d['net_profit']],
         ];
         $header = ['Date', 'Trip', 'Passengers', 'Booked', 'Collected', 'Outstanding', 'Expenses', 'Commissions', 'Projected margin', 'Cash position'];
-        $table = $d['departures']->map(fn ($dep) => array_merge([$dep->departs_at->timezone($tz)->format('Y-m-d'), $dep->tour?->name ?? ''], [
+        $table = $d['departures']->map(fn ($dep) => array_merge([$dep->departs_at->format('Y-m-d'), $dep->tour?->name ?? ''], [
             (string) $d['rows'][$dep->id]['passengers'], $d['rows'][$dep->id]['booked'], $d['rows'][$dep->id]['collected'], $d['rows'][$dep->id]['outstanding'],
             $d['rows'][$dep->id]['expenses'], $d['rows'][$dep->id]['commissions'], $d['rows'][$dep->id]['projected'], $d['rows'][$dep->id]['cash_position'],
         ]))->all();

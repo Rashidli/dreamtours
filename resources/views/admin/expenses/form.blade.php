@@ -6,7 +6,7 @@
   $editing = $expense->exists;
   $scope = old('scope', $expense->scope);
   $shared = collect(old('shared_departures', $shared))->map(fn ($id) => (int) $id)->all();
-  $label = fn ($d) => ($d->tour?->name ?? 'Deleted tour').' · '.$d->departs_at->timezone($tz)->format('M j, Y');
+  $label = fn ($d) => ($d->tour?->name ?? 'Deleted tour').' · '.$d->departs_at->format('M j, Y');
 @endphp
 <div class="main-content"><div class="page-content"><div class="container-fluid">
 

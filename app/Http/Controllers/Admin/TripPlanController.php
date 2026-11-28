@@ -68,10 +68,10 @@ class TripPlanController extends Controller
             return back()->with('warning', 'This tour has no itinerary stops. Add stops by hand below.');
         }
         // Itinerary times are the tour's usual times; warn when they do not fit this date's departure time.
-        $early = $departure->stops()->whereNotNull('arrive_at')->where('arrive_at', '<', $departure->departs_at)->count();
+        $early = $departure->stops()->whereNotNull('arrive_at')->where('arrive_at', '<', \App\Support\TripTime::instant($departure->departs_at))->count();
 
         return back()->with('message', "Day plan made from the tour itinerary: $n stops.")
-            ->with($early ? 'warning' : 'info', $early ? "$early ".str('stop')->plural($early).' start before this date leaves at '.TripDay::fmt($departure->departs_at).' — check and change those times.' : 'Check the times before the trip.');
+            ->with($early ? 'warning' : 'info', $early ? "$early ".str('stop')->plural($early).' start before this date leaves at '.$departure->departs_at->format('g:i A').' — check and change those times.' : 'Check the times before the trip.');
     }
 
     /** Add a stop, or edit its details (name, place, notes) — times are changed with changeTime so guests can be told. */

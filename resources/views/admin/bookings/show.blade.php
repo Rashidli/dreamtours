@@ -212,6 +212,17 @@
       </div></div>
       @endcanany
 
+      @if($booking->tour_departure_id)
+      <div class="card"><div class="card-body">
+        <h5 class="card-title mb-2">Guest trip page</h5>
+        <p class="text-muted mb-2">The guest's own live page: day plan with time changes, pickup, seats, leader contact. Works until {{ \App\Support\GuestTrip::DAYS_AFTER }} days after the trip.</p>
+        @php($tripUrl = \App\Support\GuestTrip::url($booking))
+        <div class="input-group mb-2"><input class="form-control" value="{{ $tripUrl }}" readonly aria-label="Guest trip page link"><button type="button" class="btn btn-light" onclick="navigator.clipboard && navigator.clipboard.writeText(this.previousElementSibling.value).then(function () { window.dtToast && dtToast('Link copied.'); })" aria-label="Copy"><i class="ri-file-copy-line"></i></button></div>
+        <div class="d-flex flex-wrap gap-2"><a class="btn btn-light btn-sm" href="{{ $tripUrl }}" target="_blank" rel="noopener"><i class="ri-external-link-line me-1"></i>Open</a>
+          @can('edit-bookings')<form method="post" action="{{ route('bookings.trip-link', $booking) }}" data-confirm="Make a new link? The link the guest has now stops working." data-confirm-button="New link">@csrf<button class="btn btn-link btn-sm">New link</button></form>@endcan</div>
+      </div></div>
+      @endif
+
       @can('list-messages')
       @php($recentMessages = \App\Models\Message::where('booking_id', $booking->id)->latest('id')->take(5)->get())
       <div class="card"><div class="card-body">

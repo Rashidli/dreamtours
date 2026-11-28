@@ -30,7 +30,7 @@ class DepartureFinanceController extends Controller
             'expenses' => Expense::with('category')->where('tour_departure_id', $departure->id)->where('scope', 'departure')->orderBy('spent_on')->get(),
             'allocations' => ExpenseAllocation::with('expense.category')->where('tour_departure_id', $departure->id)->get(),
             'commissions' => PartnerCommission::with(['partner:id,name', 'booking:id,reference'])->whereHas('booking', fn ($q) => $q->where('tour_departure_id', $departure->id))->where('status', '!=', 'reversed')->get(),
-            'departed' => $departure->departs_at->isPast(),
+            'departed' => \App\Support\TripTime::instant($departure->departs_at)->isPast(),
         ]);
     }
 }

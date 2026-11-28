@@ -12,7 +12,7 @@
 <div class="main-content"><div class="page-content"><div class="container-fluid">
 
   <div class="page-title-box d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <div><h4 class="mb-0">Day plan</h4><span class="text-muted">{{ $departure->tour->name }} · {{ $local($departure->departs_at)->format('D, M j, Y · g:i A') }}</span></div>
+    <div><h4 class="mb-0">Day plan</h4><span class="text-muted">{{ $departure->tour->name }} · {{ $departure->departs_at->format('D, M j, Y · g:i A') }}</span></div>
     <div class="d-flex flex-wrap gap-2">
       <a class="btn btn-light" href="{{ $back }}"><i class="ri-arrow-left-line me-1"></i>{{ $office ? 'Passengers' : 'Trip' }}</a>
       <a class="btn btn-light" href="{{ route('my-trips.show', $departure) }}#roster"><i class="ri-checkbox-multiple-line me-1"></i>Check-in</a>
@@ -41,7 +41,7 @@
 
       @foreach($days as $day => $stops)
         <div class="card tl-card mb-3"><div class="card-body p-0">
-          @if($multiDay)<div class="tp-day">Day {{ $day }} · {{ $local($departure->departs_at)->copy()->addDays($day - 1)->format('D, M j') }}</div>@endif
+          @if($multiDay)<div class="tp-day">Day {{ $day }} · {{ $departure->departs_at->copy()->addDays($day - 1)->format('D, M j') }}</div>@endif
           @foreach($stops as $stop)
             @php
               $isNow = $next['current']?->is($stop);
@@ -75,7 +75,7 @@
           <form method="post" action="{{ route('trip-plan.stops.store', $departure) }}" class="card-body pt-0 row g-2">@csrf
             <div class="col-md-6"><label class="form-label" for="ns-name">Stop</label><input class="form-control" id="ns-name" name="name" maxlength="150" required></div>
             <div class="col-md-6"><label class="form-label" for="ns-place">Meeting place</label><input class="form-control" id="ns-place" name="meeting_place" maxlength="200"></div>
-            <div class="col-6 col-md-4"><label class="form-label" for="ns-arrive">Arrive</label><input class="form-control" id="ns-arrive" type="datetime-local" name="arrive" value="{{ $input($departure->departs_at) }}"></div>
+            <div class="col-6 col-md-4"><label class="form-label" for="ns-arrive">Arrive</label><input class="form-control" id="ns-arrive" type="datetime-local" name="arrive" value="{{ $departure->departs_at->format('Y-m-d\TH:i') }}"></div>
             <div class="col-6 col-md-4"><label class="form-label" for="ns-return">Bus leaves</label><input class="form-control" id="ns-return" type="datetime-local" name="return"></div>
             <div class="col-md-4"><label class="form-label" for="ns-day">Day</label><input class="form-control" id="ns-day" type="number" min="1" max="60" name="day_number" value="1"></div>
             <div class="col-12"><label class="form-label" for="ns-ins">Note for guests</label><input class="form-control" id="ns-ins" name="instructions" maxlength="2000"></div>

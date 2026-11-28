@@ -43,7 +43,7 @@ class Campaigns
             ->where('status', 'published')->where('is_private', false)->get()
             ->map(fn ($t) => ['tour' => $t, 'next' => $t->departures->first(fn ($d) => $d->is_bookable)])
             ->filter(fn ($r) => $r['next'])->sortBy(fn ($r) => $r['next']->departs_at)->take(5)
-            ->map(fn ($r) => '• '.$r['tour']->name.' — '.$r['next']->departs_at->timezone(TripDay::tz())->format('D, M j').' — from '.money($r['next']->price, $r['next']->currency).': '.route('front.tours.show', $r['tour']->slug))
+            ->map(fn ($r) => '• '.$r['tour']->name.' — '.$r['next']->departs_at->format('D, M j').' — from '.money($r['next']->price, $r['next']->currency).': '.route('front.tours.show', $r['tour']->slug))
             ->implode("\n");
     }
 

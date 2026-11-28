@@ -60,7 +60,7 @@
           <label class="form-label" for="f-tour">Tour</label>
           <select class="form-select mb-2" id="f-tour" name="tour_id"><option value="">Choose…</option>@foreach($tours as $t)<option value="{{ $t->id }}" @selected((int) old('tour_id', $page->tour_id) === $t->id)>{{ $t->name }}</option>@endforeach</select>
           <label class="form-label" for="f-dep">Featured date <span class="text-muted fw-normal">(optional)</span></label>
-          <select class="form-select" id="f-dep" name="tour_departure_id"><option value="">The next open date</option>@foreach($mainTour?->departures ?? [] as $d)<option value="{{ $d->id }}" @selected((int) old('tour_departure_id', $page->tour_departure_id) === $d->id)>{{ $d->departs_at->timezone($tz)->format('D, M j, Y') }}{{ $d->is_bookable ? '' : ' (closed)' }}</option>@endforeach</select>
+          <select class="form-select" id="f-dep" name="tour_departure_id"><option value="">The next open date</option>@foreach($mainTour?->departures ?? [] as $d)<option value="{{ $d->id }}" @selected((int) old('tour_departure_id', $page->tour_departure_id) === $d->id)>{{ $d->departs_at->format('D, M j, Y') }}{{ $d->is_bookable ? '' : ' (closed)' }}</option>@endforeach</select>
         @elseif($page->kind === 'multi')
           <label class="form-label" for="f-tours">Tours to compare</label>
           <select class="form-select" id="f-tours" name="tour_ids[]" multiple size="8">@foreach($tours as $t)<option value="{{ $t->id }}" @selected(in_array($t->id, $selectedTours, true))>{{ $t->name }}</option>@endforeach</select>

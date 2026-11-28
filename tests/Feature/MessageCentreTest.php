@@ -48,7 +48,7 @@ class MessageCentreTest extends TestCase
 
     private function departureInDays(int $days): TourDeparture
     {
-        return TourDeparture::create(['tour_id' => $this->tour->id, 'departs_at' => now('America/Toronto')->addDays($days)->setTime(7, 30)->utc(), 'price' => 150, 'currency' => 'CAD', 'capacity' => 50, 'reserved_seats' => 0, 'status' => 'available']);
+        return TourDeparture::create(['tour_id' => $this->tour->id, 'departs_at' => now('America/Toronto')->addDays($days)->setTime(7, 30)->format('Y-m-d H:i:s'), 'price' => 150, 'currency' => 'CAD', 'capacity' => 50, 'reserved_seats' => 0, 'status' => 'available']);
     }
 
     /** A booking of $total with $paid confirmed, synced like the real ledger does. */
@@ -78,7 +78,7 @@ class MessageCentreTest extends TestCase
         $body = Messages::render($t->body, Messages::variables($b));
 
         $this->assertStringContainsString('Hello Maria,', $body);
-        $this->assertStringContainsString('Your remaining balance for Niagara Falls on '.$this->trip->departs_at->timezone('America/Toronto')->format('l, F j, Y').' is '.money('200', 'CAD').'.', $body);
+        $this->assertStringContainsString('Your remaining balance for Niagara Falls on '.$this->trip->departs_at->format('l, F j, Y').' is '.money('200', 'CAD').'.', $body);
         $this->assertStringContainsString($b->reference, $body);
         $this->assertSame([], Messages::unknownVariables($t->body));
         $this->assertSame(['Custmer Name'], Messages::unknownVariables('Hi {Custmer Name}, {Tour Name}'));

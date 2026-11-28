@@ -81,7 +81,7 @@
           <dt>To</dt><dd>{{ $m->recipient_name ? $m->recipient_name.' · ' : '' }}{{ $m->recipient }}</dd>
           <dt>Status</dt><dd><span class="badge rounded-pill bg-{{ $tone }} bg-opacity-10 text-{{ $tone }}">{{ $label }}</span>@if($m->failure_reason)<div class="{{ $m->status === 'failed' ? 'text-danger' : 'text-warning' }} mt-1">{{ $m->failure_reason }}</div>@endif</dd>
           <dt>Source</dt><dd>{{ $m->sourceLabel() }}@if($m->template) · template “{{ $m->template->name }}” v{{ $m->template_version }}@endif</dd>
-          @if($m->booking)<dt>Booking</dt><dd><a href="{{ route('bookings.show', $m->booking) }}">{{ $m->booking->reference }}</a>@if($m->departure) · {{ $m->departure->tour?->name }}, {{ $m->departure->departs_at?->timezone($tz)->format('M j, Y') }}@endif</dd>@endif
+          @if($m->booking)<dt>Booking</dt><dd><a href="{{ route('bookings.show', $m->booking) }}">{{ $m->booking->reference }}</a>@if($m->departure) · {{ $m->departure->tour?->name }}, {{ $m->departure->departs_at->format('M j, Y') }}@endif</dd>@endif
           <dt>Timeline</dt><dd>Created {{ $m->created_at->timezone($tz)->format('M j, Y g:i A') }}@if($m->sent_at) · sent {{ $m->sent_at->timezone($tz)->format('g:i A') }}@endif @if($m->failed_at) · failed {{ $m->failed_at->timezone($tz)->format('g:i A') }}@endif @if($m->attempts > 1) · {{ $m->attempts }} tries @endif</dd>
         </dl>
         <div class="msg-body">{{ $m->body }}</div>

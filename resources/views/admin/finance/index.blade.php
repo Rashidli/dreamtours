@@ -109,7 +109,7 @@
         @php
           $r = $rows[$dep->id];
         @endphp
-        <tr @if(!$r['bookings'] && \App\Support\Money::isZero($r['expenses']) && \App\Support\Money::isZero($r['commissions'])) data-empty hidden @endif><td><a href="{{ route('departures.finance', $dep) }}">{{ $dep->tour?->name ?? 'Deleted tour' }}</a><span class="sub">{{ $dep->departs_at->timezone($tz)->format('D, M j, Y') }}{{ $dep->departs_at->isPast() ? ' · left' : '' }}</span></td>
+        <tr @if(!$r['bookings'] && \App\Support\Money::isZero($r['expenses']) && \App\Support\Money::isZero($r['commissions'])) data-empty hidden @endif><td><a href="{{ route('departures.finance', $dep) }}">{{ $dep->tour?->name ?? 'Deleted tour' }}</a><span class="sub">{{ $dep->departs_at->format('D, M j, Y') }}{{ $dep->departs_at->isPast() ? ' · left' : '' }}</span></td>
           <td class="text-end">{{ $r['passengers'] }}</td><td class="text-end">{{ $m($r['booked']) }}</td><td class="text-end">{{ $m($r['collected']) }}</td><td class="text-end">{{ $m($r['outstanding']) }}</td>
           <td class="text-end">{{ $m($r['expenses']) }}</td><td class="text-end">{{ $m($r['commissions']) }}</td><td class="text-end fw-semibold {{ $neg($r['projected']) ? 'text-danger' : '' }}">{{ $m($r['projected']) }}</td><td class="text-end {{ $neg($r['cash_position']) ? 'text-danger' : '' }}">{{ $m($r['cash_position']) }}</td></tr>
       @endforeach

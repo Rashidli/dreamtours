@@ -47,7 +47,7 @@ class FinanceDashboardTest extends TestCase
 
     private function trip(string $date): TourDeparture
     {
-        return TourDeparture::create(['tour_id' => $this->tour->id, 'departs_at' => Carbon::parse($date.' 07:30', 'America/Toronto')->utc(), 'price' => 120, 'currency' => 'CAD', 'capacity' => 50, 'reserved_seats' => 0, 'status' => 'available']);
+        return TourDeparture::create(['tour_id' => $this->tour->id, 'departs_at' => $date.' 07:30:00', 'price' => 120, 'currency' => 'CAD', 'capacity' => 50, 'reserved_seats' => 0, 'status' => 'available']);
     }
 
     private function booking(TourDeparture $trip, int $pax, string $paid): Booking

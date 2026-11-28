@@ -259,7 +259,7 @@
           @php
             $isOverdue = $b->balance_due_date && $b->balance_due_date->toDateString() < $f['today'];
             $bName = trim($b->first_name.' '.$b->last_name);
-            $departs = \Illuminate\Support\Carbon::parse($b->departs_at)->timezone($tz);
+            $departs = \Illuminate\Support\Carbon::parse($b->departs_at);
             $payStatus = \App\Models\Booking::PAYMENT_STATUSES[$b->payment_status] ?? $b->payment_status;
           @endphp
           <tr>

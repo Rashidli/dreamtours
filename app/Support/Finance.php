@@ -151,7 +151,7 @@ class Finance
         $tz = \App\Http\Controllers\Admin\ActivityLogController::DISPLAY_TIMEZONE;
 
         return TourDeparture::with('tour.translations')
-            ->whereBetween('departs_at', [\Illuminate\Support\Carbon::parse($from, $tz)->startOfDay()->utc(), \Illuminate\Support\Carbon::parse($to, $tz)->endOfDay()->utc()])
+            ->whereBetween('departs_at', [$from.' 00:00:00', $to.' 23:59:59']) // trip dates are wall-clock dates (TripTime)
             ->orderBy('departs_at')->get();
     }
 
@@ -174,7 +174,7 @@ class Finance
             ->values();
         $rows = self::forDepartures($departures->pluck('id')->all());
         $trips = self::sum($rows);
-        $left = self::sum(array_intersect_key($rows, array_flip($departures->filter(fn ($d) => $d->departs_at->isPast())->pluck('id')->all())));
+        $left = self::sum(array_intersect_key($rows, array_flip($departures->filter(fn ($d) => TripTime::instant($d->departs_at)->isPast())->pluck('id')->all())));
 
         $payments = DB::table('booking_payments')->join('bookings', 'bookings.id', '=', 'booking_payments.booking_id')
             ->where('booking_payments.status', 'confirmed')->whereBetween('booking_payments.paid_on', [$f['from'], $f['to']])
@@ -222,7 +222,7 @@ class Finance
             'ads' => $ads,
             'operating' => Money::add($trips['expenses'], $overhead),
             'realized' => $left['cash_position'],
-            'trips_left' => $departures->filter(fn ($d) => $d->departs_at->isPast())->count(),
+            'trips_left' => $departures->filter(fn ($d) => TripTime::instant($d->departs_at)->isPast())->count(),
             'net_profit' => Money::sub($left['cash_position'], $overhead),
             'by_category' => $byCategory,
             'months' => array_values($months),

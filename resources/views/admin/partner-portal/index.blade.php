@@ -4,7 +4,7 @@
 @php
   $tz = \App\Http\Controllers\Admin\ActivityLogController::DISPLAY_TIMEZONE;
   $newLink = session('new_link');
-  $dateLabel = fn ($d) => ($d->tour?->name ?? '').' · '.$d->departs_at?->timezone($tz)->format('D, M j, Y');
+  $dateLabel = fn ($d) => ($d->tour?->name ?? '').' · '.$d->departs_at->format('D, M j, Y');
 @endphp
 <div class="main-content"><div class="page-content"><div class="container-fluid">
 
@@ -63,7 +63,7 @@
           <thead><tr><th>Customer</th><th>Trip</th><th class="text-end">Passengers</th><th>Status</th></tr></thead>
           <tbody>@foreach($bookings as $b)
             <tr><td>{{ $b->first_name }} {{ $b->last_name }}<span class="sub">{{ $b->reference }}</span></td>
-              <td>{{ $b->tour?->name }}<span class="sub">{{ $b->departure?->departs_at?->timezone($tz)->format('M j, Y') }}</span></td>
+              <td>{{ $b->tour?->name }}<span class="sub">{{ $b->departure?->departs_at->format('M j, Y') }}</span></td>
               <td class="text-end">{{ $b->participant_count }}</td>
               <td>{{ \App\Models\Booking::STATUSES[$b->status] ?? $b->status }}<span class="sub">{{ \App\Models\Booking::PAYMENT_STATUSES[$b->payment_status] ?? '' }}</span></td></tr>
           @endforeach</tbody>
@@ -82,7 +82,7 @@
             @php
               [$cl, $ct, $ch] = \App\Models\PartnerCommission::STATUSES[$c->status];
             @endphp
-            <tr><td>{{ $c->booking?->reference }}<span class="sub">{{ $c->booking?->tour?->name }} · {{ $c->booking?->departure?->departs_at?->timezone($tz)->format('M j, Y') }}</span>@if($c->note)<span class="sub">{{ $c->note }}</span>@endif</td>
+            <tr><td>{{ $c->booking?->reference }}<span class="sub">{{ $c->booking?->tour?->name }} · {{ $c->booking?->departure?->departs_at->format('M j, Y') }}</span>@if($c->note)<span class="sub">{{ $c->note }}</span>@endif</td>
               <td>{{ $c->quantity }} × {{ money($c->rate, $c->currency) }}</td>
               <td class="text-end fw-semibold {{ \App\Support\Money::cmp($c->amount, 0) < 0 ? 'text-danger' : '' }}">{{ money($c->amount, $c->currency) }}</td>
               <td><span class="badge rounded-pill bg-{{ $ct }} bg-opacity-10 text-{{ $ct }}" title="{{ $ch }}">{{ $cl }}</span></td></tr>

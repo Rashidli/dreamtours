@@ -10,7 +10,7 @@
 <div class="main-content"><div class="page-content"><div class="container-fluid">
 
   <div class="page-title-box d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <div><h4 class="mb-0">Trip finance</h4><span class="text-muted">{{ $departure->tour?->name }} · {{ $departure->departs_at->timezone($tz)->format('D, M j, Y') }} · {{ $f['passengers'] }} passengers in {{ $f['bookings'] }} {{ str('booking')->plural($f['bookings']) }}</span></div>
+    <div><h4 class="mb-0">Trip finance</h4><span class="text-muted">{{ $departure->tour?->name }} · {{ $departure->departs_at->format('D, M j, Y') }} · {{ $f['passengers'] }} passengers in {{ $f['bookings'] }} {{ str('booking')->plural($f['bookings']) }}</span></div>
     <div class="d-flex flex-wrap gap-2">
       <a class="btn btn-light" href="{{ route('tour-departures.passengers', $departure) }}"><i class="ri-group-line me-1"></i>Passengers</a>
       @can('create-expenses')<a class="btn btn-primary" href="{{ route('expenses.create', ['departure' => $departure->id]) }}"><i class="ri-add-line me-1"></i>Add expense</a>@endcan

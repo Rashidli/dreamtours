@@ -58,7 +58,7 @@ class TripDay
             return 0;
         }
         $departure->loadMissing('tour.itineraryDays.items.translations');
-        $start = $departure->departs_at->copy()->timezone(self::tz())->startOfDay();
+        $start = Carbon::parse($departure->departs_at->toDateString(), self::tz()); // the trip's own date (wall clock)
         $at = fn (int $day, ?string $time) => $time ? Carbon::parse($start->copy()->addDays($day - 1)->toDateString().' '.$time, self::tz())->utc() : null;
         $n = 0;
         foreach ($departure->tour?->itineraryDays ?? [] as $day) {
@@ -165,9 +165,9 @@ class TripDay
 
             if ($template = MessageTemplate::where(['key' => 'departure_reminder', 'is_active' => true])->first()) {
                 foreach (self::minutes('trip_departure_reminder_minutes', '120') as $m) {
-                    if ($due($departure->departs_at, $m)) {
+                    if ($due(TripTime::instant($departure->departs_at), $m)) {
                         foreach ($who() as $b) {
-                            $queued += (int) (bool) Messages::queue($b, $template, 'reminder:departure:'.$departure->id.':'.$m, dedupeKey: 'trip:dep:'.$departure->id.':'.$m.':'.$departure->departs_at->timestamp.':'.$b->id);
+                            $queued += (int) (bool) Messages::queue($b, $template, 'reminder:departure:'.$departure->id.':'.$m, dedupeKey: 'trip:dep:'.$departure->id.':'.$m.':'.TripTime::instant($departure->departs_at)->timestamp.':'.$b->id);
                         }
                     }
                 }
@@ -197,7 +197,8 @@ class TripDay
         $stops = $departure->stops->where('is_cancelled', false);
         $current = $stops->first(fn ($s) => $s->arrive_at && $s->arrive_at->lte($now) && $s->return_at && $s->return_at->gt($now));
         $next = $stops->first(fn ($s) => $s->arrive_at && $s->arrive_at->gt($now));
-        $bus = $departure->departs_at->gt($now) ? ['label' => 'Trip leaves', 'at' => $departure->departs_at]
+        $leaves = TripTime::instant($departure->departs_at);
+        $bus = $leaves->gt($now) ? ['label' => 'Trip leaves', 'at' => $leaves]
             : (($s = $stops->filter(fn ($s) => $s->return_at && $s->return_at->gt($now))->sortBy('return_at')->first()) ? ['label' => 'Bus leaves '.$s->name, 'at' => $s->return_at] : null);
 
         return ['current' => $current, 'next' => $next, 'bus' => $bus];

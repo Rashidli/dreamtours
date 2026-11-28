@@ -67,6 +67,8 @@ Route::get('tours/{slug}', [TourPageController::class,'show'])->middleware('fron
 Route::get('tours/{slug}/book', [BookingPageController::class, 'create'])->middleware('frontend.copy')->name('front.tours.book');
 Route::get('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'create'])->middleware('frontend.copy')->name('front.waitlist.create');
 Route::post('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'store'])->middleware('throttle:6,1')->name('front.waitlist.store');
+// The guest's own trip page (signed link per booking, CRM §13).
+Route::get('trip/{id}', [\App\Http\Controllers\GuestTripController::class, 'show'])->whereNumber('id')->middleware(['signed', 'throttle:60,1'])->name('front.trip');
 // Campaign landing pages (CRM §20).
 Route::get('lp/{slug}', [\App\Http\Controllers\LandingPageController::class, 'show'])->name('front.landing.show');
 Route::post('lp/{slug}', [\App\Http\Controllers\LandingPageController::class, 'request'])->middleware('throttle:6,1')->name('front.landing.request');
@@ -228,6 +230,12 @@ Route::prefix('admin')->group(function () {
         Route::post('segments/preview', [\App\Http\Controllers\Admin\SegmentController::class, 'preview'])->name('segments.preview');
         Route::get('segments/{segment}/edit', [\App\Http\Controllers\Admin\SegmentController::class, 'edit'])->name('segments.edit');
         Route::put('segments/{segment}', [\App\Http\Controllers\Admin\SegmentController::class, 'update'])->name('segments.update');
+        Route::post('bookings/{booking}/trip-link', function (\App\Models\Booking $booking) {
+            abort_unless(auth()->user()->can('edit-bookings'), 403);
+            \App\Support\GuestTrip::renew($booking);
+
+            return back()->with('message', 'New trip page link made — the old one no longer works.');
+        })->name('bookings.trip-link');
         Route::post('customers/{customer}/consent', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'update'])->name('customers.consent');
         Route::get('do-not-contact', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'suppressions'])->name('suppressions.index');
         Route::post('do-not-contact', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'suppress'])->name('suppressions.store');

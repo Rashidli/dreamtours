@@ -5,7 +5,7 @@
   $tz = \App\Http\Controllers\Admin\ActivityLogController::DISPLAY_TIMEZONE;
   $states = \App\Http\Controllers\Admin\RegistrationLinkController::STATES;
   $newLink = session('new_link');
-  $dateLabel = fn ($d) => $d ? ($d->tour?->name ?? 'Deleted tour').' · '.$d->departs_at?->timezone($tz)->format('D, M j, Y g:i A') : '—';
+  $dateLabel = fn ($d) => $d ? ($d->tour?->name ?? 'Deleted tour').' · '.$d->departs_at->format('D, M j, Y g:i A') : '—';
 @endphp
 <div class="main-content"><div class="page-content"><div class="container-fluid">
 
@@ -77,7 +77,7 @@
               $deadline = $state === 'opened' ? $l->opened_at->copy()->addMinutes($grace) : $l->expires_at;
             @endphp
             <tr>
-              <td><span class="fw-semibold">{{ $l->departure?->tour?->name ?? 'Deleted tour' }}</span><span class="sub">{{ $l->departure?->departs_at?->timezone($tz)->format('D, M j, g:i A') }}</span></td>
+              <td><span class="fw-semibold">{{ $l->departure?->tour?->name ?? 'Deleted tour' }}</span><span class="sub">{{ $l->departure?->departs_at->format('D, M j, g:i A') }}</span></td>
               <td>{{ $l->customer ? $l->customer->first_name.' '.$l->customer->last_name : 'Anyone with the link' }}<span class="sub">{{ $l->source ?: 'No source' }} · by {{ $l->creator?->name ?? '—' }}, {{ $l->created_at->timezone($tz)->format('M j, g:i A') }}</span></td>
               <td><span class="badge rounded-pill bg-{{ $tone }} bg-opacity-10 text-{{ $tone }}">{{ $label }}</span>
                 @if(in_array($state, ['active', 'opened'], true))<span class="sub"><span data-countdown="{{ $deadline->toIso8601String() }}"></span> left{{ $state === 'opened' ? ' to finish' : ' to open' }}</span>@endif

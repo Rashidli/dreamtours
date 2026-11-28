@@ -46,7 +46,7 @@
             @foreach($commissions as $c)
               <tr>
                 @if($canApprove)<td>@if($c->status === 'eligible')<input class="form-check-input" type="checkbox" name="ids[]" value="{{ $c->id }}" aria-label="Approve {{ $c->booking?->reference }}">@endif</td>@endif
-                <td>@if($c->booking)<a href="{{ route('bookings.show', $c->booking) }}">{{ $c->booking->reference }}</a> {{ $c->booking->first_name }} {{ $c->booking->last_name }}<span class="sub">{{ $c->booking->tour?->name }} · {{ $c->booking->departure?->departs_at?->timezone($tz)->format('M j, Y') }}</span>@else<span class="text-muted">Booking removed</span>@endif
+                <td>@if($c->booking)<a href="{{ route('bookings.show', $c->booking) }}">{{ $c->booking->reference }}</a> {{ $c->booking->first_name }} {{ $c->booking->last_name }}<span class="sub">{{ $c->booking->tour?->name }} · {{ $c->booking->departure?->departs_at->format('M j, Y') }}</span>@else<span class="text-muted">Booking removed</span>@endif
                   @if($c->note)<span class="sub">{{ $c->note }}</span>@endif</td>
                 <td>{{ $c->quantity }} × {{ money($c->rate, $c->currency) }}<span class="sub">{{ $c->rule_snapshot['scope'] ?? '' }}</span></td>
                 <td class="text-end fw-semibold {{ \App\Support\Money::cmp($c->amount, 0) < 0 ? 'text-danger' : '' }}">{{ money($c->amount, $c->currency) }}</td>
@@ -68,7 +68,7 @@
             <thead><tr><th>Booking</th><th>Trip</th><th class="text-end">Passengers</th><th>Status</th></tr></thead>
             <tbody>@foreach($bookings as $b)
               <tr><td><a href="{{ route('bookings.show', $b) }}">{{ $b->reference }}</a><span class="sub">{{ $b->first_name }} {{ $b->last_name }}</span></td>
-                <td>{{ $b->tour?->name }}<span class="sub">{{ $b->departure?->departs_at?->timezone($tz)->format('M j, Y') }}</span></td>
+                <td>{{ $b->tour?->name }}<span class="sub">{{ $b->departure?->departs_at->format('M j, Y') }}</span></td>
                 <td class="text-end">{{ $b->participant_count }}</td>
                 <td>{{ \App\Models\Booking::STATUSES[$b->status] ?? $b->status }}<span class="sub">{{ \App\Models\Booking::PAYMENT_STATUSES[$b->payment_status] ?? $b->payment_status }}</span></td></tr>
             @endforeach</tbody>

@@ -45,6 +45,7 @@ class Messages
         'DreamTour Email' => 'Office email',
         'DreamTour WhatsApp' => 'Office WhatsApp',
         'Trip Guides' => 'Links to the published guest guides for this tour',
+        'Trip Page Link' => 'The guest’s own live trip page (times, pickup, seats)',
     ];
 
     /** Extra details for trip-day templates (CRM §13), filled from the stop. */
@@ -76,7 +77,7 @@ class Messages
         $booking->loadMissing(['tour.translations', 'departure.staff.user', 'departure.vehicles', 'pickupPoint.translations', 'passengers.pickupPoint.translations', 'passengers.departureVehicle']);
         $tz = \App\Http\Controllers\Admin\ActivityLogController::DISPLAY_TIMEZONE;
         $departure = $booking->departure;
-        $when = $departure?->departs_at?->copy()->timezone($tz);
+        $when = $departure?->departs_at; // trip times are stored as Toronto wall-clock time (TripTime)
         $money = BookingMoney::summary($booking);
         $currency = $booking->currency ?: 'CAD';
         $leader = $departure?->staff->firstWhere('role', 'leader');
@@ -107,6 +108,7 @@ class Messages
             'DreamTour Phone' => (string) setting('phone'),
             'DreamTour Email' => (string) setting('email'),
             'DreamTour WhatsApp' => (string) setting('whatsapp'),
+            'Trip Page Link' => $booking->tour_departure_id ? GuestTrip::url($booking) : '',
             'Trip Guides' => Guides::forTour($booking->tour, 'guests')->filter->isPublic()->map(fn ($g) => $g->title.': '.$g->publicUrl())->implode("\n"),
         ];
     }
@@ -222,12 +224,12 @@ class Messages
             ->where('outstanding_amount', '>', 0)->where('payment_status', '!=', 'complimentary')->whereNull('messages_paused_at');
         $out = collect();
         foreach (array_unique(array_map('intval', $rule->days_before ?? [])) as $days) {
-            $day = $today->copy()->addDays($days);
-            $base()->whereHas('departure', fn ($q) => $q->whereBetween('departs_at', [$day->copy()->utc(), $day->copy()->endOfDay()->utc()]))
+            $day = $today->copy()->addDays($days)->toDateString();
+            $base()->whereHas('departure', fn ($q) => $q->whereDate('departs_at', $day)) // wall-clock date, see TripTime
                 ->get()->each(fn ($b) => $out->push(['booking' => $b, 'offset' => (string) $days]));
         }
         if ($rule->on_due_date) {
-            $base()->whereDate('balance_due_date', $today->toDateString())->whereHas('departure', fn ($q) => $q->where('departs_at', '>', now()))
+            $base()->whereDate('balance_due_date', $today->toDateString())->whereHas('departure', fn ($q) => $q->where('departs_at', '>', now(TripTime::tz())->format('Y-m-d H:i:s')))
                 ->get()->each(fn ($b) => $out->push(['booking' => $b, 'offset' => 'due']));
         }
 
