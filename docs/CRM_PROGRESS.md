@@ -389,3 +389,19 @@ sudo -u www-data php artisan up
 - Düzəliş: `bookings:send-seat-notices` UTC 09:00 (Toronto 04:00) işləyirdi → indi Toronto 09:00.
 - `docs/DISASTER_RECOVERY.md`. **Cron hələ quraşdırılmayıb** — sağlamlıq səhifəsi bunu "Problem" kimi göstərir.
 
+
+## 8. Qalan işlər (2026-11-28 vəziyyəti) — sonra baxılacaq
+
+**Kənar hesab / istifadəçi qərarı gözləyir:**
+1. SMTP — e-poçtlar hələ yalnız log-a yazılır. Qoşulanda `docs/EMAIL_TEST_CHECKLIST.md` üzrə hamısını test et.
+2. WhatsApp Business inteqrasiyası (Faza 2) — Meta Business hesabı + təsdiqli şablonlar lazımdır.
+3. SMS (Faza 3, istəyə bağlı) — provayder seçilməlidir (məs. Twilio).
+4. Onlayn ödəniş (Faza 4) — depozit/balans kartla, ödəniş linkləri, webhook uzlaşdırma, refund/chargeback. Tövsiyə: Stripe.
+
+**Əməliyyat:**
+5. Cron quraşdırılmayıb (`* * * * * php artisan schedule:run`, www-data) — xatırlatmalar, kampaniyalar, oturacaq bildirişləri, `backup:database` işləmir. Staging-də quraşdırmaq təklif olunub, cavab gözlənilir.
+6. Staging-dəki modullar (2.4, 2.5, 3a–3e, qonaq səhifəsi, TripTime/TripWallClock vaxt düzəlişi, MFA, məlumat müraciətləri, eksportlar, sistem sağlamlığı) istifadəçi testini və "deploy et"-i gözləyir. Vaxt düzəlişi production-da da lazımdır.
+7. DMARC DNS qeydi; hüquqi yoxlama (`docs/PRIVACY_AND_DATA.md` §6).
+
+**Spesifikasiya auditi (deploy-dan əvvəl tövsiyə olunur):**
+8. Spesifikasiyadakı 18 qəbul testini (AT-1…AT-18, §27) və §29 admin tənzimləmələri siyahısını sətir-sətir yoxlamaq → "var / yoxdur / qismən" cədvəli, kiçik boşluqları düzəltmək. Şübhəli nümunə: mesajlar üçün "quiet hours" ayarı.
