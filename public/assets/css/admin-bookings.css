@@ -120,3 +120,8 @@
   .bk-card .table-responsive > .table td { white-space: nowrap; }
   .bk-ledger .bk-note-row td { white-space: normal !important; }
 }
+
+/* Messages card (message centre, CRM §14) */
+.bk-msg { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid #f1f1f1; }
+.bk-msg .badge { flex-shrink: 0; margin-top: 2px; }
+.bk-msg-text { min-width: 0; flex: 1; }

@@ -1,0 +1,3 @@
+{{ $record->subject }}
+
+{{ $record->body }}

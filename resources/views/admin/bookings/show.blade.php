@@ -23,6 +23,7 @@
       @if($tel)<a class="btn btn-light" href="tel:{{ $tel }}"><i class="ri-phone-line"></i>Call</a>@endif
       @if($wa)<a class="btn btn-light" href="https://wa.me/{{ $wa }}" target="_blank" rel="noopener"><i class="ri-whatsapp-line"></i>WhatsApp</a>@endif
       @if($booking->email)<a class="btn btn-light" href="mailto:{{ $booking->email }}"><i class="ri-mail-line"></i>Email</a>@endif
+      @can('send-messages')@if($booking->email)<a class="btn btn-light" href="{{ route('messages.compose', ['bookings' => [$booking->id]]) }}"><i class="ri-mail-send-line"></i>Send message</a>@endif @endcan
     </div>
   </div>
   @include('admin.includes.validation_errors')
@@ -184,6 +185,24 @@
           @include('admin.includes.capacity_override', ['id' => 'cap-status'])
           <button class="btn btn-primary w-100 mt-2">Save</button>
         </form>
+      </div></div>
+      @endcan
+
+      @can('list-messages')
+      @php($recentMessages = \App\Models\Message::where('booking_id', $booking->id)->latest('id')->take(5)->get())
+      <div class="card"><div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2"><h5 class="card-title mb-0">Messages</h5>@if($recentMessages->isNotEmpty())<a href="{{ route('messages.index', ['booking' => $booking->id]) }}">See all</a>@endif</div>
+        @if($booking->messages_paused_at)<div class="text-warning mb-2"><i class="ri-pause-circle-line me-1"></i>Paused since {{ $booking->messages_paused_at->timezone(\App\Http\Controllers\Admin\ActivityLogController::DISPLAY_TIMEZONE)->format('M j, g:i A') }}: no reminders or messages go out.</div>@endif
+        @forelse($recentMessages as $m)
+          <div class="bk-msg"><span class="badge rounded-pill bg-{{ \App\Models\Message::STATUSES[$m->status][1] ?? 'secondary' }} bg-opacity-10 text-{{ \App\Models\Message::STATUSES[$m->status][1] ?? 'secondary' }}">{{ \App\Models\Message::STATUSES[$m->status][0] ?? $m->status }}</span>
+            <span class="bk-msg-text"><span class="d-block text-truncate">{{ $m->subject }}</span><span class="text-muted">{{ $m->created_at->timezone(\App\Http\Controllers\Admin\ActivityLogController::DISPLAY_TIMEZONE)->format('M j, g:i A') }} · {{ $m->sourceLabel() }}</span></span></div>
+        @empty
+          <p class="text-muted mb-2">No messages yet.</p>
+        @endforelse
+        @can('edit-bookings')
+          <form method="post" action="{{ route('bookings.messages-pause', $booking) }}" class="mt-2" @unless($booking->messages_paused_at) data-confirm="Pause messages for {{ $booking->reference }}? Reminders and manual messages will skip this booking until you resume." data-confirm-button="Pause" @endunless>@csrf
+            <button class="btn btn-link p-0">@if($booking->messages_paused_at)<i class="ri-play-circle-line me-1"></i>Resume messages @else<i class="ri-pause-circle-line me-1"></i>Pause messages @endif</button></form>
+        @endcan
       </div></div>
       @endcan
 

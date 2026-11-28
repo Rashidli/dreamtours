@@ -21,3 +21,5 @@ Artisan::command('inspire', function () {
 // Seat numbers go out 1–2 days before departure. Requires the standard
 // `* * * * * php artisan schedule:run` cron entry on the server.
 Illuminate\Support\Facades\Schedule::command('bookings:send-seat-notices --days=2')->dailyAt('09:00');
+// Balance and other reminder rules (Messages › Reminder rules), once a day in the morning, Toronto time.
+Illuminate\Support\Facades\Schedule::command('messages:run-rules')->dailyAt('09:00')->timezone('America/Toronto');

@@ -35,6 +35,7 @@
     <div class="d-flex flex-wrap gap-2 d-print-none">
       <a class="btn btn-outline-primary" href="{{ route('seating.show', $departure) }}"><i class="ri-layout-grid-line me-1"></i>Seating{{ $departure->vehicles->isNotEmpty() ? ' ('.$departure->vehicles->count().' '.str('bus')->plural($departure->vehicles->count()).')' : '' }}</a>
       <a class="btn btn-light" href="{{ route('my-trips.show', $departure) }}"><i class="ri-map-2-line me-1"></i>Leader view</a>
+      @can('send-messages')<a class="btn btn-light" href="{{ route('messages.compose', ['departure' => $departure->id]) }}"><i class="ri-mail-send-line me-1"></i>Message passengers</a>@endcan
       @unless($tourGone)
       <a class="btn btn-light" href="{{ route('tours.edit', $tour) }}#departure-{{ $departure->id }}"><i class="ri-arrow-left-line me-1"></i>Back to dates</a>
       @endunless

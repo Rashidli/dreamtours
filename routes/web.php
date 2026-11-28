@@ -210,6 +210,19 @@ Route::prefix('admin')->group(function () {
         Route::post('alerts/done', [\App\Http\Controllers\Admin\AlertController::class, 'completeAll'])->name('alerts.complete-all');
         Route::post('alerts/settings', [\App\Http\Controllers\Admin\AlertController::class, 'settings'])->name('alerts.settings');
         Route::post('alerts/{alert}/done', [\App\Http\Controllers\Admin\AlertController::class, 'complete'])->name('alerts.complete');
+        // Message centre (CRM §14)
+        Route::get('messages', [\App\Http\Controllers\Admin\MessageController::class, 'index'])->name('messages.index');
+        Route::get('messages/compose', [\App\Http\Controllers\Admin\MessageController::class, 'compose'])->name('messages.compose');
+        Route::post('messages/preview', [\App\Http\Controllers\Admin\MessageController::class, 'preview'])->name('messages.preview');
+        Route::post('messages/send', [\App\Http\Controllers\Admin\MessageController::class, 'send'])->middleware('throttle:20,1')->name('messages.send');
+        Route::post('messages/{message}/resend', [\App\Http\Controllers\Admin\MessageController::class, 'resend'])->name('messages.resend');
+        Route::post('bookings/{booking}/messages-pause', [\App\Http\Controllers\Admin\MessageController::class, 'pause'])->name('bookings.messages-pause');
+        Route::get('message-templates', [\App\Http\Controllers\Admin\MessageTemplateController::class, 'index'])->name('message-templates.index');
+        Route::post('message-templates/preview', [\App\Http\Controllers\Admin\MessageTemplateController::class, 'preview'])->name('message-templates.preview');
+        Route::get('message-templates/{template}/edit', [\App\Http\Controllers\Admin\MessageTemplateController::class, 'edit'])->name('message-templates.edit');
+        Route::put('message-templates/{template}', [\App\Http\Controllers\Admin\MessageTemplateController::class, 'update'])->name('message-templates.update');
+        Route::put('message-rules/{rule}', [\App\Http\Controllers\Admin\MessageTemplateController::class, 'updateRule'])->name('message-rules.update');
+        Route::post('message-rules/{rule}/run', [\App\Http\Controllers\Admin\MessageTemplateController::class, 'runRule'])->name('message-rules.run');
         Route::get('my-trips', [\App\Http\Controllers\Admin\MyTripsController::class, 'index'])->name('my-trips.index');
         Route::get('my-trips/{departure}', [\App\Http\Controllers\Admin\MyTripsController::class, 'show'])->name('my-trips.show');
         Route::delete('tours/{tour}/departures/{departure}', [\App\Http\Controllers\Admin\TourDepartureController::class,'destroy'])->name('tour-departures.destroy');
