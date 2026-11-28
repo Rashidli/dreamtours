@@ -9,7 +9,10 @@
 
   <div class="page-title-box d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div><h4 class="mb-0">Commissions</h4><span class="text-muted">{{ \App\Models\PartnerCommission::STATUSES[$status][2] }}</span></div>
+    <div class="d-flex flex-wrap gap-2">
+      <div class="btn-group"><a class="btn btn-outline-secondary" href="{{ request()->fullUrlWithQuery(['export' => 'xlsx', 'page' => null, 'status' => $status]) }}" title="Download this tab"><i class="ri-file-excel-2-line"></i> Excel</a><a class="btn btn-outline-secondary" href="{{ request()->fullUrlWithQuery(['export' => 'csv', 'page' => null, 'status' => $status]) }}">CSV</a><a class="btn btn-outline-secondary" href="{{ request()->fullUrlWithQuery(['export' => 'xlsx', 'page' => null, 'status' => 'all']) }}" title="Every commission, all statuses">All (Excel)</a></div>
     <a class="btn btn-light" href="{{ route('partners.index') }}"><i class="ri-hand-heart-line me-1"></i>Partners</a>
+    </div>
   </div>
 
   <div class="card tl-card"><div class="card-body p-0">

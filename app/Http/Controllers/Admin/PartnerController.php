@@ -121,10 +121,15 @@ class PartnerController extends Controller
         return back()->with('message', 'Rule '.($rule->is_active ? 'switched on' : 'switched off').'.');
     }
 
-    public function commissions(Request $request): View
+    public function commissions(Request $request): View|\Symfony\Component\HttpFoundation\Response
     {
-        $f = $request->validate(['status' => ['nullable', Rule::in(array_keys(PartnerCommission::STATUSES))], 'partner' => ['nullable', 'integer']]);
-        $status = $f['status'] ?? 'eligible';
+        $f = $request->validate(['status' => ['nullable', Rule::in([...array_keys(PartnerCommission::STATUSES), 'all'])], 'partner' => ['nullable', 'integer'], 'from' => ['nullable', 'date'], 'to' => ['nullable', 'date']]);
+        if ($format = $request->query('export')) {
+            abort_unless(in_array($format, \App\Support\TableExport::FORMATS, true), 404);
+
+            return $this->exportCommissions($request, $f, $format);
+        }
+        $status = ($f['status'] ?? 'eligible') === 'all' ? 'eligible' : ($f['status'] ?? 'eligible');
 
         return view('admin.partners.commissions', [
             'rows' => PartnerCommission::with(['partner:id,name,code', 'booking:id,reference,first_name,last_name,tour_id,tour_departure_id', 'booking.tour.translations', 'booking.departure'])
@@ -135,6 +140,41 @@ class PartnerController extends Controller
             'partners' => Partner::orderBy('name')->get(['id', 'name']),
             'f' => $f,
         ]);
+    }
+
+    /** Commissions for the accountant (CRM §25): this status tab (or ?status=all), optional partner and date range. */
+    private function exportCommissions(Request $request, array $f, string $format): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $tz = \App\Http\Controllers\Admin\ActivityLogController::DISPLAY_TIMEZONE;
+        $all = $request->query('status') === 'all';
+        $rows = PartnerCommission::with(['partner:id,name,code', 'booking:id,reference,first_name,last_name,tour_id,tour_departure_id,status,payment_status', 'booking.tour.translations', 'booking.departure', 'payout'])
+            ->when(!$all, fn ($q) => $q->where('status', $f['status'] ?? 'eligible'))
+            ->when($f['partner'] ?? null, fn ($q, $id) => $q->where('partner_id', $id))
+            ->when($f['from'] ?? null, fn ($q, $d) => $q->where('created_at', '>=', \Illuminate\Support\Carbon::parse($d, $tz)->startOfDay()->utc()))
+            ->when($f['to'] ?? null, fn ($q, $d) => $q->where('created_at', '<=', \Illuminate\Support\Carbon::parse($d, $tz)->endOfDay()->utc()))
+            ->orderBy('partner_id')->orderBy('id')->get();
+        \App\Support\Activity::record('commissions_exported', null, ['rows' => $rows->count(), 'format' => strtoupper($format)], label: 'Partner commissions');
+
+        return \App\Support\TableExport::download('dreamtour-commissions-'.now($tz)->format('Y-m-d'), $rows, [
+            'Partner' => fn ($c) => $c->partner?->name,
+            'Partner code' => fn ($c) => $c->partner?->code,
+            'Booking' => fn ($c) => $c->booking?->reference,
+            'Customer' => fn ($c) => trim($c->booking?->first_name.' '.$c->booking?->last_name),
+            'Tour' => fn ($c) => $c->booking?->tour?->name,
+            'Trip date' => fn ($c) => $c->booking?->departure?->departs_at?->format('Y-m-d'),
+            'Kind' => fn ($c) => $c->kind,
+            'Rate' => fn ($c) => (string) $c->rate,
+            'Quantity' => fn ($c) => $c->quantity,
+            'Amount (CAD)' => fn ($c) => (string) $c->amount,
+            'Status' => fn ($c) => PartnerCommission::STATUSES[$c->status][0] ?? $c->status,
+            'Created' => fn ($c) => $c->created_at?->timezone($tz)->format('Y-m-d'),
+            'Eligible' => fn ($c) => $c->eligible_at?->timezone($tz)->format('Y-m-d'),
+            'Approved' => fn ($c) => $c->approved_at?->timezone($tz)->format('Y-m-d'),
+            'Paid' => fn ($c) => $c->paid_at?->timezone($tz)->format('Y-m-d'),
+            'Payout reference' => fn ($c) => $c->payout?->reference,
+            'Reversed reason' => fn ($c) => $c->reversed_reason,
+            'Note' => fn ($c) => $c->note,
+        ], $format);
     }
 
     public function approve(Request $request): RedirectResponse

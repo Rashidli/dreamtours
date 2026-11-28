@@ -138,4 +138,19 @@ class FinanceTest extends TestCase
         $admin->assignRole(Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']));
         $this->actingAs($admin)->get(route('departures.finance', $this->trip))->assertOk();
     }
+
+    public function test_the_accountant_exports_the_filtered_expenses(): void
+    {
+        $this->expense('850.00', 'vehicle', ['payee' => 'Coach Canada', 'tax_amount' => '97.79']);
+        $this->expense('40.00', 'food', ['payee' => 'Tim Hortons', 'status' => 'pending']);
+        $csv = $this->actingAs($this->accountant)->get(route('expenses.index', ['payee' => 'Coach', 'export' => 'csv']))->assertOk()->streamedContent();
+        $this->assertStringContainsString('Coach Canada', $csv);
+        $this->assertStringContainsString('850.00', $csv);
+        $this->assertStringContainsString('97.79', $csv);
+        $this->assertStringNotContainsString('Tim Hortons', $csv, 'only the filtered rows');
+        $this->actingAs($this->accountant)->get(route('expenses.index', ['export' => 'xlsx']))->assertOk()->assertHeader('content-disposition');
+        $this->actingAs($this->accountant)->get(route('expenses.index', ['export' => 'pdf']))->assertNotFound();
+        $this->assertDatabaseHas('activity_logs', ['action' => 'expenses_exported']);
+    }
 }
+

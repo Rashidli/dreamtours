@@ -28,7 +28,7 @@ class ExpenseController extends Controller
         $this->middleware('permission:manage-expense-categories')->only(['storeCategory', 'updateCategory']);
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): View|\Symfony\Component\HttpFoundation\Response
     {
         $f = $request->validate([
             'from' => ['nullable', 'date'], 'to' => ['nullable', 'date'],
@@ -44,6 +44,11 @@ class ExpenseController extends Controller
             ->when($f['scope'] ?? null, fn ($q, $s) => $q->where('scope', $s))
             ->when($f['payee'] ?? null, fn ($q, $p) => $q->where('payee', 'like', "%$p%"))
             ->when($f['departure'] ?? null, fn ($q, $d) => $q->where(fn ($w) => $w->where('tour_departure_id', $d)->orWhereHas('allocations', fn ($a) => $a->where('tour_departure_id', $d))));
+        if ($format = $request->query('export')) {
+            abort_unless(in_array($format, \App\Support\TableExport::FORMATS, true), 404);
+
+            return $this->export($request, clone $query, $format);
+        }
         // Totals of exactly the filtered rows (SQL), approved separately from waiting.
         $totals = (clone $query)->selectRaw("status, sum(amount) total, sum(tax_amount) tax, count(*) n")->groupBy('status')->get()->keyBy('status');
 
@@ -143,6 +148,35 @@ class ExpenseController extends Controller
         $category->update(['name' => $data['name'], 'is_active' => $request->boolean('is_active')]);
 
         return back()->with('message', 'Category saved.');
+    }
+
+    /** The filtered expenses for the accountant (CRM §25): one row per expense, shared ones with their split. */
+    private function export(Request $request, $query, string $format): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $tz = ActivityLogController::DISPLAY_TIMEZONE;
+        $rows = $query->with(['category', 'departure.tour.translations', 'creator:id,name', 'approver:id,name', 'allocations.departure'])->orderBy('spent_on')->orderBy('id')->get();
+        Activity::record('expenses_exported', null, ['rows' => $rows->count(), 'format' => strtoupper($format), 'filters' => http_build_query($request->except(['export', 'page']))], label: 'Expenses');
+
+        return \App\Support\TableExport::download('dreamtour-expenses-'.now($tz)->format('Y-m-d'), $rows, [
+            'Date' => fn ($e) => $e->spent_on?->format('Y-m-d'),
+            'Payee' => fn ($e) => $e->payee,
+            'Category' => fn ($e) => $e->category?->name,
+            'Description' => fn ($e) => $e->description,
+            'Amount (CAD)' => fn ($e) => (string) $e->amount,
+            'Tax included (CAD)' => fn ($e) => (string) $e->tax_amount,
+            'Status' => fn ($e) => Expense::STATUSES[$e->status][0] ?? $e->status,
+            'Counts in profit' => fn ($e) => $e->status === 'approved' ? 'Yes' : 'No',
+            'Applies to' => fn ($e) => Expense::SCOPES[$e->scope] ?? $e->scope,
+            'Trip' => fn ($e) => $e->departure ? $e->departure->tour?->name.' '.$e->departure->departs_at?->format('Y-m-d') : null,
+            'Split' => fn ($e) => $e->allocations->map(fn ($a) => $a->departure?->departs_at?->format('Y-m-d').': '.$a->amount)->implode('; ') ?: null,
+            'Method' => fn ($e) => Expense::METHODS[$e->method] ?? $e->method,
+            'Reference' => fn ($e) => $e->reference,
+            'Receipt attached' => fn ($e) => $e->receipt_path ? 'Yes' : 'No',
+            'Recorded by' => fn ($e) => $e->creator?->name,
+            'Approved / decided by' => fn ($e) => $e->approver?->name,
+            'Decided at' => fn ($e) => $e->approved_at?->timezone($tz)->format('Y-m-d H:i'),
+            'Reason' => fn ($e) => $e->status_reason,
+        ], $format);
     }
 
     private function form(Expense $expense): View

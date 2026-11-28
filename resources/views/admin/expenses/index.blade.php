@@ -12,7 +12,10 @@
 
   <div class="page-title-box d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div class="d-flex align-items-baseline gap-2"><h4 class="mb-0">Expenses</h4>@if($waiting)<span class="text-muted">{{ $waiting }} waiting for approval</span>@endif</div>
+    <div class="d-flex flex-wrap gap-2">
+      <div class="btn-group"><a class="btn btn-outline-secondary" href="{{ request()->fullUrlWithQuery(['export' => 'xlsx', 'page' => null]) }}" title="Download the expenses matching these filters"><i class="ri-file-excel-2-line"></i> Excel</a><a class="btn btn-outline-secondary" href="{{ request()->fullUrlWithQuery(['export' => 'csv', 'page' => null]) }}">CSV</a></div>
     @can('create-expenses')<a class="btn btn-primary" href="{{ route('expenses.create', array_filter(['departure' => $f['departure'] ?? null])) }}"><i class="ri-add-line me-1"></i>Record expense</a>@endcan
+    </div>
   </div>
   @include('admin.includes.flash')
   @include('admin.includes.validation_errors')

@@ -211,4 +211,19 @@ class PartnerCommissionTest extends TestCase
         $this->actingAs($this->admin)->post(route('partners.store'), ['name' => 'New Agent'])->assertRedirect();
         $this->assertMatchesRegularExpression('/^NEWAGENT\d\d$/', Partner::where('name', 'New Agent')->value('code'));
     }
+
+    public function test_commissions_export_by_tab_or_all(): void
+    {
+        $this->booking(2, '160.00');                                     // fully paid: eligible
+        $this->booking(1, '0', partner: Partner::create(['code' => 'BOB5', 'name' => 'Bob Travel', 'status' => 'active'])); // pending
+        $this->actingAs($this->admin);
+        $tab = $this->get(route('partners.commissions', ['status' => 'eligible', 'export' => 'csv']))->assertOk()->streamedContent();
+        $this->assertStringContainsString('Maria Agent', $tab);
+        $this->assertStringNotContainsString('Bob Travel', $tab);
+        $all = $this->get(route('partners.commissions', ['status' => 'all', 'export' => 'csv']))->assertOk()->streamedContent();
+        $this->assertStringContainsString('Bob Travel', $all);
+        $this->assertStringContainsString('MARIA10', $all);
+        $this->get(route('partners.commissions', ['status' => 'all']))->assertOk(); // the page itself falls back to a tab
+    }
 }
+
