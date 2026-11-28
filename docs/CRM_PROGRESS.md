@@ -248,7 +248,7 @@ sudo -u www-data php artisan up
 
 ### CRM Faza 2
 
-- **Modul 2.1 Mesaj mərkəzi (§14)** staging-də (2026-11-28), production-a çıxmayıb:
+- **Modul 2.1 Mesaj mərkəzi (§14)** production-dadır (2026-11-28, `03f85f2`, backup `*before-phase2-20261128-110615*`):
   - Cədvəllər: `message_templates` (+ `message_template_versions`, hər mətn dəyişikliyi yeni versiya), `messages` (hər cəhd: alıcı, bron, şablon versiyası, faktiki mətn, `queued/sent/delivered/read/failed/cancelled`, səbəb, `dedupe_key`, `resend_of`), `message_rules` (`payment_reminder`: 14/7/3/1 gün + son ödəniş günü, **default off**), `bookings/customers.messages_paused_at`. İcazələr: `list-messages`, `send-messages`, `edit-message-templates` (admin hamısı, Sales Manager ilk ikisi). 11 başlanğıc şablon.
   - `App\Support\Messages`: `{Customer Name}` tipli dəyişənlər (`VARIABLES`), `render`, `ineligible` (ləğv, email yox, pauza, ödəniş şablonları üçün tam ödənmiş/complimentary — AT-09), `queue`, `resend`, `dueForRule`/`runRule` (dedupe: qayda+bron+gün+səfər tarixi).
   - `App\Jobs\SendMessage`: 3 cəhd (60s, 300s), sonda `failed` + `email_failed` alert + activity. `mail.default=log` olanda status `sent`, amma "Logged only" qeydi ilə (yalan "çatdı" yoxdur).
@@ -257,14 +257,14 @@ sudo -u www-data php artisan up
   - Əmr `messages:run-rules` (09:00 Toronto, `routes/console.php`) — scheduler cron qoşulmayınca işləmir.
   - Testlər: `MessageCentreTest` (12). Brauzer: `/opt/admin-shots/bin/check-messages.py`.
 
-- **Modul 2.2 Qeydiyyat linkləri (§18)** staging-də (2026-11-28), production-a çıxmayıb:
+- **Modul 2.2 Qeydiyyat linkləri (§18)** production-dadır (2026-11-28, eyni deploy):
   - `registration_links` (token yalnız SHA-256 hash ilə axtarılır, `token_encrypted` aktiv linki yenidən kopyalamaq üçün), `bookings.registration_link_id`, tənzimləmələr `registration_link_minutes` (15) və `registration_link_grace_minutes` (30), icazə `manage-registration-links` (admin, Sales Manager).
   - **Qayda** (`App\Support\RegistrationLinks`): link ömrü ərzində **açılmalıdır**; açılandan sonra forma grace müddətində göndərilməlidir; göndərmədə yenidən yoxlanır (`claim()` linki kilidləyir). Single-use default. Müddəti bitən link yerləri azad etmir. Mesaj: "This registration link has expired. Request a new link."
   - İctimai: `GET /r/{token}` (throttle 20/dəq, naməlum token log-a IP ilə, token yox) → sessiyaya yazır → bron forması yalnız həmin tarixlə; özəl turlar yalnız linklə; eyni email + tarix ikinci bron yox; tanınan müştəri serverdən əvvəlcədən doldurulur (URL-də şəxsi məlumat yoxdur). Səhifə `front/pages/registration-link` (410/404).
   - Admin: Registration links (menyu + roster-də düymə): yarat, yeni link modalı (Copy, WhatsApp, geri sayım), Copy/Details/Revoke/New link, müddət tənzimləmələri (`edit-settings`).
   - Testlər: `RegistrationLinkTest` (9, AT-12 daxil).
 
-- **Modul 2.3 Referral partnyorlar və komissiyalar (§17)** staging-də (2026-11-28):
+- **Modul 2.3 Referral partnyorlar və komissiyalar (§17)** production-dadır (2026-11-28, eyni deploy; staging-də test partnyoru TESTAG10 var):
   - Cədvəllər: `partners` (kod → `/?ref=CODE`), `partner_commission_rules` (sərnişin başına sabit; partnyor/hamı × tur/qiymət diapazonu/istənilən; söndürülür, silinmir), `partner_commissions` (pending/eligible/approved/paid/reversed; `kind` commission|adjustment; `rule_snapshot`), `partner_payouts` (sübut `storage/app/private/payout-evidence`). `partner_id`: bookings, customers, leads, registration_links, users. Rol **Referral Partner** (`view-partner-portal`). İcazələr: `list-partners`, `edit-partners`, `approve-commissions`, `pay-commissions`, `assign-partners`. Default qayda: hamı üçün CA$5/sərnişin. Tənzimləmə `partner_referral_days` (30).
   - `App\Support\Commissions`: qazanılır = confirmed/completed + tam ödənib; complimentary sərnişin sayılmır; tarif ilk sətirdə kilidlənir. `sync()` hər `BookingMoney::sync()`-dan sonra işləyir: ödənilməmiş sətirlər hədəfə uyğunlaşır, ödənilmiş sətirlər heç vaxt dəyişmir — fərq `adjustment` sətiri (mənfi = claw back, avtomatik approved, növbəti payout-dan çıxılır). `pay()` sətirləri kilidləyir — ikiqat ödəniş mümkün deyil.
   - `App\Support\Partners`: `?ref=` cookie (30 gün), müştəri partnyorun olur və sonrakı bronları da ona gedir; admin "assign-partners" ilə səbəb yazaraq dəyişir (activity `partner_assigned`).
