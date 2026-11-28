@@ -246,6 +246,17 @@ sudo -u www-data php artisan up
 - **Production:** 2026-11-28 bir deploy ilə canlıya çıxdı (`94e71be`, backup `/root/backups/*before-full-release-20261128-091357*`). Production və `develop` yenidən eynidir; `admin-design`, `site-tasks`, `seo` kimi ayrıca xəttlərə artıq ehtiyac yoxdur.
 - **Agentlər üçün qeyd:** worktree-də `vendor` staging-ə symlink olduğundan `render.php` `App\` siniflərini staging-dən yükləyir. PHP dəyişikliyini yoxlamaq üçün `/opt/admin-shots/bin/robust-render-app.php` kimi worktree autoload-u ilə işləyən skriptdən istifadə et.
 
+### CRM Faza 2
+
+- **Modul 2.1 Mesaj mərkəzi (§14)** staging-də (2026-11-28), production-a çıxmayıb:
+  - Cədvəllər: `message_templates` (+ `message_template_versions`, hər mətn dəyişikliyi yeni versiya), `messages` (hər cəhd: alıcı, bron, şablon versiyası, faktiki mətn, `queued/sent/delivered/read/failed/cancelled`, səbəb, `dedupe_key`, `resend_of`), `message_rules` (`payment_reminder`: 14/7/3/1 gün + son ödəniş günü, **default off**), `bookings/customers.messages_paused_at`. İcazələr: `list-messages`, `send-messages`, `edit-message-templates` (admin hamısı, Sales Manager ilk ikisi). 11 başlanğıc şablon.
+  - `App\Support\Messages`: `{Customer Name}` tipli dəyişənlər (`VARIABLES`), `render`, `ineligible` (ləğv, email yox, pauza, ödəniş şablonları üçün tam ödənmiş/complimentary — AT-09), `queue`, `resend`, `dueForRule`/`runRule` (dedupe: qayda+bron+gün+səfər tarixi).
+  - `App\Jobs\SendMessage`: 3 cəhd (60s, 300s), sonda `failed` + `email_failed` alert + activity. `mail.default=log` olanda status `sent`, amma "Logged only" qeydi ilə (yalan "çatdı" yoxdur).
+  - `App\Listeners\LogSystemMail` (auto-discovery): avtomatik məktubları da jurnala yazır; `X-DreamTour-Message` başlığı olanları yox. **Diqqət:** `bootstrap/cache/events.php` köhnədirsə yeni listener görünmür — `event:clear` və ya `optimize`.
+  - Admin: Messages › Sent messages (filtr, Details modal, Resend), Templates & reminders (qaydalar + şablon redaktoru, canlı önizləmə, versiyalar), `messages/compose?departure=` və `?bookings[]=` (roster-də "Message passengers", bron səhifəsində "Send message" + Messages kartı + Pause).
+  - Əmr `messages:run-rules` (09:00 Toronto, `routes/console.php`) — scheduler cron qoşulmayınca işləmir.
+  - Testlər: `MessageCentreTest` (12). Brauzer: `/opt/admin-shots/bin/check-messages.py`.
+
 ## 5. UI qaydaları (ortaq CSS)
 
 - **Fayl:** `public/assets/css/admin-crm.css`. `admin/includes/header` vasitəsilə bütün admin səhifələrinə yüklənir.
