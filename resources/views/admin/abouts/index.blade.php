@@ -12,7 +12,6 @@
   'intro' => 'Text blocks on the About page: <b>Our story</b>, <b>Vision</b>, <b>Mission</b> and the <b>Founder</b> card.'])
 
 <div class="card tl-card"><div class="card-body p-0">
-  @if(session('message'))<div class="alert alert-success alert-dismissible fade show m-3 mb-0" role="alert">{{ session('message') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>@endif
   @include('admin.cms_ui.filters', ['action' => route('abouts.index'), 'search' => 'Search key or title', 'clearUrl' => route('abouts.index')])
 
   <div class="table-responsive"><table class="table table-hover align-middle tl-table cms-table">

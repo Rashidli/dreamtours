@@ -9,7 +9,6 @@
   'intro' => 'Button, heading and label text used across the website. Each text is swapped in place; its position on the page does not change.'])
 
 <div class="card tl-card"><div class="card-body p-0">
-  @if(session('message'))<div class="alert alert-success alert-dismissible fade show m-3 mb-0" role="alert">{{ session('message') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>@endif
   @include('admin.cms_ui.filters', ['action' => route('words.index'), 'search' => 'Search text', 'clearUrl' => route('words.index')])
 
   <div class="table-responsive"><table class="table table-hover align-middle tl-table cms-table">

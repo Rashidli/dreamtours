@@ -28,7 +28,7 @@
                     </div>
                 </div>
             </div>
-<div class="card tl-card"><div class="card-body p-0">@if(session('message'))<div class="alert alert-success m-3 mb-0">{{session('message')}}</div>@endif
+<div class="card tl-card"><div class="card-body p-0">
 <form id="booking-filters" method="get" action="{{ route('bookings.index') }}">
  <div class="tl-tabs-bar">
   <div class="tl-tabs" role="radiogroup" aria-label="Booking status"><input type="radio" class="btn-check" name="status" id="status-all" value="" @checked(!request()->filled('status')) onchange="this.form.submit()"><label class="tl-tab" for="status-all">All</label>@foreach(\App\Models\Booking::STATUSES as $key=>$label)<input type="radio" class="btn-check" name="status" id="status-{{ $key }}" value="{{ $key }}" @checked(request('status')===$key) onchange="this.form.submit()"><label class="tl-tab" for="status-{{ $key }}">{{ $label }}</label>@endforeach</div>

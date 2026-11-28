@@ -25,8 +25,7 @@
       @if($booking->email)<a class="btn btn-light" href="mailto:{{ $booking->email }}"><i class="ri-mail-line"></i>Email</a>@endif
     </div>
   </div>
-  @if(session('message'))<div class="alert alert-success">{{ session('message') }}</div>@endif
-  @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
+  @include('admin.includes.validation_errors')
   @if($booking->splitFrom || $booking->splits->isNotEmpty())
     <div class="alert alert-info py-2"><i class="ri-git-branch-line me-1"></i>
       @if($booking->splitFrom)Split from <a href="{{ route('bookings.show', $booking->splitFrom) }}">{{ $booking->splitFrom->reference }}</a>. @endif

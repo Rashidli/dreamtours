@@ -50,7 +50,6 @@
                 </div>
             </div>
 <div class="card tl-card"><div class="card-body p-0">
-  @if(session('message'))<div class="alert alert-success m-3 mb-0">{{session('message')}}</div>@endif
 
   {{-- Shopify-style index filters: view tabs, then a full-width search (Enter searches). --}}
   <form id="tour-list-filters" method="get" action="{{ route('tours.index') }}">

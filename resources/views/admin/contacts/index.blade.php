@@ -9,7 +9,6 @@
   'intro' => 'Messages sent from the website’s contact form. Opening a request marks it as read.'])
 
 <div class="card tl-card"><div class="card-body p-0">
-  @if(session('message'))<div class="alert alert-success alert-dismissible fade show m-3 mb-0" role="alert">{{ session('message') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>@endif
   @include('admin.cms_ui.filters', ['action' => route('contacts.index'), 'search' => 'Search name, phone or message', 'clearUrl' => route('contacts.index'),
     'tabs' => ['name' => 'read', 'label' => 'Read status', 'options' => ['' => 'All', '0' => 'Unread', '1' => 'Read']]])
 

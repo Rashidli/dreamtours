@@ -9,7 +9,6 @@
   'intro' => 'Pages are built into the website, so they can’t be added or removed here. Edit each page’s title, Google texts (SEO) and its sections.'])
 
 <div class="card tl-card"><div class="card-body p-0">
-  @if(session('message'))<div class="alert alert-success alert-dismissible fade show m-3 mb-0" role="alert">{{ session('message') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>@endif
   @include('admin.cms_ui.filters', ['action' => route('cms-pages.index'), 'search' => 'Search title or key', 'clearUrl' => route('cms-pages.index'),
     'tabs' => ['name' => 'status', 'label' => 'Status', 'options' => ['' => 'All', '1' => 'Active', '0' => 'Inactive']]])
 

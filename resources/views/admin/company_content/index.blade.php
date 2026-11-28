@@ -17,7 +17,6 @@
   'intro' => e($intros[$type] ?? 'Short blocks used across the website: team, partners, statistics, advantages, values and step lists.')])
 
 <div class="card tl-card"><div class="card-body p-0">
-  @if(session('message'))<div class="alert alert-success alert-dismissible fade show m-3 mb-0" role="alert">{{ session('message') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>@endif
   @include('admin.cms_ui.filters', ['action' => route('company-content.index'), 'search' => 'Search titles', 'clearUrl' => route('company-content.index', array_filter(['type' => $type])), 'ignore' => $type ? ['type'] : [],
     'tabs' => ['name' => 'status', 'label' => 'Status', 'options' => ['' => 'All', '1' => 'Active', '0' => 'Inactive']],
     'selects' => [['name' => 'type', 'label' => 'Type', 'all' => 'All types', 'options' => collect($types)->map(fn ($meta) => $meta[0])->all()]]])

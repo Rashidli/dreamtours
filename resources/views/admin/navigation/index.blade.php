@@ -11,7 +11,6 @@
   'intro' => 'The menu at the top of the website and the link columns in the footer.'])
 
 <div class="card tl-card"><div class="card-body p-0">
-  @if(session('message'))<div class="alert alert-success alert-dismissible fade show m-3 mb-0" role="alert">{{ session('message') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>@endif
   @include('admin.cms_ui.filters', ['action' => route('navigation-items.index'), 'search' => 'Search titles', 'clearUrl' => route('navigation-items.index'),
     'tabs' => ['name' => 'location', 'label' => 'Link group', 'options' => ['' => 'All'] + $groups],
     'selects' => [['name' => 'status', 'label' => 'Status', 'all' => 'All statuses', 'options' => ['1' => 'Active', '0' => 'Inactive']]]])

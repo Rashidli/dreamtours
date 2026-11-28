@@ -10,7 +10,6 @@
   'intro' => 'Phone, email, address and opening hours shown on the Contact page and in the footer.'])
 
 <div class="card tl-card"><div class="card-body p-0">
-  @if(session('message'))<div class="alert alert-success alert-dismissible fade show m-3 mb-0" role="alert">{{ session('message') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>@endif
   @include('admin.cms_ui.filters', ['action' => route('contact_items.index'), 'search' => 'Search title or value', 'clearUrl' => route('contact_items.index'),
     'tabs' => ['name' => 'status', 'label' => 'Status', 'options' => ['' => 'All', '1' => 'Active', '0' => 'Inactive']]])
 

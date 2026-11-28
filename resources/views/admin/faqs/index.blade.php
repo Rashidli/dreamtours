@@ -10,7 +10,6 @@
   'intro' => 'Trip FAQs show on the Contact page; Visa Support FAQs show on the Visa Support page. Lower order numbers come first.'])
 
 <div class="card tl-card"><div class="card-body p-0">
-  @if(session('message'))<div class="alert alert-success alert-dismissible fade show m-3 mb-0" role="alert">{{ session('message') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>@endif
   @include('admin.cms_ui.filters', ['action' => route('faqs.index'), 'search' => 'Search questions', 'clearUrl' => route('faqs.index'),
     'tabs' => ['name' => 'group', 'label' => 'FAQ group', 'options' => ['' => 'All'] + \App\Models\Faq::GROUPS],
     'selects' => [['name' => 'status', 'label' => 'Status', 'all' => 'All statuses', 'options' => ['1' => 'Active', '0' => 'Inactive']]]])

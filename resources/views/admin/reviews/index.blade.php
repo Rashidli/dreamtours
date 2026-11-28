@@ -12,7 +12,6 @@
   'intro' => 'Reviews sent from a tour page arrive as <b>Pending</b> and stay hidden until you approve them. Approved, published reviews show on their tour page.'])
 
 <div class="card tl-card"><div class="card-body p-0">
-  @if(session('message'))<div class="alert alert-success alert-dismissible fade show m-3 mb-0" role="alert">{{ session('message') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>@endif
   @include('admin.cms_ui.filters', ['action' => route('reviews.index'), 'search' => 'Search name or text', 'clearUrl' => route('reviews.index'),
     'tabs' => ['name' => 'status', 'label' => 'Review status', 'options' => ['' => 'All'] + \App\Models\Review::STATUSES],
     'selects' => [

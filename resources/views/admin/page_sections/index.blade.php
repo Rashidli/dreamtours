@@ -9,7 +9,6 @@
   'intro' => 'The blocks that make up each page. Where a section sits is built into the website; its text, button and images are editable here.'])
 
 <div class="card tl-card"><div class="card-body p-0">
-  @if(session('message'))<div class="alert alert-success alert-dismissible fade show m-3 mb-0" role="alert">{{ session('message') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>@endif
   @include('admin.cms_ui.filters', ['action' => route('page-sections.index'), 'search' => 'Search title or key', 'clearUrl' => route('page-sections.index'),
     'tabs' => ['name' => 'status', 'label' => 'Status', 'options' => ['' => 'All', '1' => 'Active', '0' => 'Inactive']],
     'selects' => [['name' => 'page_id', 'label' => 'Page', 'all' => 'All pages', 'options' => $pages->pluck('title', 'id')->all()]]])

@@ -9,7 +9,6 @@
   </div>
   <p class="cat-intro">Extra filters for the <b>One Day Tours</b> and <b>Multi Day Tours</b> pages, next to the built-in ones (destination, date, price, transport…). Create a filter group, add its options, then tick the matching options on each tour’s page. Only active options that at least one tour uses appear on the website.</p>
 
-  @if(session('message'))<div class="alert alert-success alert-dismissible fade show" role="alert"><i class="ri-check-line me-1"></i>{{ session('message') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>@endif
   @include('admin.includes.validation_errors')
 
   @forelse($filters as $filter)
