@@ -62,5 +62,13 @@
     </div>
     <p class="login-foot"><a href="{{ url('/') }}">← Back to {{ $siteName }}</a></p>
 </main>
+<script>
+// Signed out: remove the offline copies of trip pages kept on this device (my-trips-sw.js). Waiting check-in marks stay
+// (stored per user) and are sent after that person signs in again.
+try {
+  if (window.caches) caches.keys().then(function (k) { k.filter(function (n) { return n.indexOf('dt-trips-') === 0; }).forEach(function (n) { caches.delete(n); }); });
+  if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(function (r) { r.forEach(function (x) { if (x.active && /my-trips-sw\.js$/.test(x.active.scriptURL)) x.unregister(); }); });
+} catch (e) {}
+</script>
 </body>
 </html>

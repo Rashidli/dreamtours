@@ -1,4 +1,5 @@
 @include('admin.includes.header')
+@push('page-scripts')<script src="{{ asset('assets/js/admin-checkin.js') }}?v={{ @filemtime(public_path('assets/js/admin-checkin.js')) }}"></script>@endpush
 <link rel="stylesheet" href="{{ asset('assets/css/admin-roster.css') }}?v={{ @filemtime(public_path('assets/css/admin-roster.css')) }}">
 @php
   $tour = $departure->tour;
@@ -49,15 +50,15 @@
       ['missing', 'Still missing', 'Missing', $counts['missing'], 'no mark yet or not arrived', $counts['missing'] ? 'is-danger' : ($counts['expected'] ? 'is-done' : '')],
       ['no_show', 'No-show', 'No-show', $counts['no_show'], 'counted, never as missing', ''],
     ] as [$value, $label, $short, $number, $note, $tone])
-      <a href="{{ $attUrl($value ?: null) }}" class="rs-stat {{ $tone }} {{ $att === $value ? 'active' : '' }}" @if($att === $value) aria-current="true" @endif>
+      <a href="{{ $attUrl($value ?: null) }}" data-stat="{{ $value ?: 'expected' }}" class="rs-stat {{ $tone }} {{ $att === $value ? 'active' : '' }}" @if($att === $value) aria-current="true" @endif>
         <span class="rs-stat-label"><span class="d-none d-md-inline">{{ $label }}</span><span class="d-md-none">{{ $short }}</span></span>
-        <span class="rs-stat-value">{{ $number }}</span>
-        <span class="rs-stat-note">{{ $note }}</span>
+        <span class="rs-stat-value" data-sum="total:{{ $value ?: 'expected' }}">{{ $number }}</span>
+        <span class="rs-stat-note" @if($value === 'arrived') data-sum-boarded-note @endif>{{ $note }}</span>
       </a>
     @endforeach
     </div>
-    <div class="rs-progress" role="img" aria-label="{{ $counts['arrived'] }} of {{ $counts['expected'] }} arrived, {{ $counts['no_show'] }} no-show">
-      <span class="rs-seg-boarded" style="width:{{ $pct($counts['boarded']) }}%"></span><span class="rs-seg-checked" style="width:{{ $pct($counts['arrived'] - $counts['boarded']) }}%"></span><span class="rs-seg-noshow" style="width:{{ $pct($counts['no_show']) }}%"></span>
+    <div class="rs-progress" data-seg-bar role="img" aria-label="{{ $counts['arrived'] }} of {{ $counts['expected'] }} arrived, {{ $counts['no_show'] }} no-show">
+      <span class="rs-seg-boarded" data-seg="boarded" style="width:{{ $pct($counts['boarded']) }}%"></span><span class="rs-seg-checked" data-seg="checked" style="width:{{ $pct($counts['arrived'] - $counts['boarded']) }}%"></span><span class="rs-seg-noshow" data-seg="noshow" style="width:{{ $pct($counts['no_show']) }}%"></span>
     </div>
   </div>
 

@@ -1,4 +1,5 @@
 @include('admin.includes.header')
+@push('page-scripts')<script src="{{ asset('assets/js/admin-checkin.js') }}?v={{ @filemtime(public_path('assets/js/admin-checkin.js')) }}"></script>@endpush
 <link rel="stylesheet" href="{{ asset('assets/css/admin-tour-form.css') }}?v={{ @filemtime(public_path('assets/css/admin-tour-form.css')) }}">
 <link rel="stylesheet" href="{{ asset('assets/css/admin-mytrips.css') }}?v={{ @filemtime(public_path('assets/css/admin-mytrips.css')) }}">
 <div class="main-content"><div class="page-content"><div class="container-fluid mt-page">
@@ -50,9 +51,9 @@
       </div>
     </div>
     <div class="mt-stats">
-      <a class="mt-stat" href="#roster"><span class="label">Passengers</span><span class="value">{{ $counts['expected'] }}</span></a>
-      <a class="mt-stat" href="{{ route('my-trips.show', [$departure, 'attendance' => 'arrived']) }}#roster"><span class="label">Arrived</span><span class="value text-info">{{ $counts['arrived'] }}<span class="of">/ {{ $counts['expected'] }}</span></span></a>
-      <a class="mt-stat {{ $alertMissing ? 'is-alert' : '' }}" href="{{ route('my-trips.show', [$departure, 'attendance' => 'missing']) }}#roster"><span class="label">Still missing</span><span class="value {{ $alertMissing ? 'text-danger' : ($counts['missing'] ? '' : 'text-success') }}">{{ $counts['missing'] }}</span></a>
+      <a class="mt-stat" href="#roster"><span class="label">Passengers</span><span class="value" data-sum="total:expected">{{ $counts['expected'] }}</span></a>
+      <a class="mt-stat" href="{{ route('my-trips.show', [$departure, 'attendance' => 'arrived']) }}#roster"><span class="label">Arrived</span><span class="value text-info"><span data-sum="total:arrived">{{ $counts['arrived'] }}</span><span class="of">/ {{ $counts['expected'] }}</span></span></a>
+      <a class="mt-stat {{ $alertMissing ? 'is-alert' : '' }}" href="{{ route('my-trips.show', [$departure, 'attendance' => 'missing']) }}#roster"><span class="label">Still missing</span><span class="value {{ $alertMissing ? 'text-danger' : ($counts['missing'] ? '' : 'text-success') }}" data-sum="total:missing">{{ $counts['missing'] }}</span></a>
     </div>
     <div class="mt-hero-actions">
       <a class="btn btn-primary btn-lg mt-big" href="#roster"><i class="ri-checkbox-multiple-line"></i>Passenger list &amp; check-in</a>
@@ -139,7 +140,7 @@
   <div class="col-xl-8">
     <div class="card mt-section mt-summary"><div class="card-body">
       <div class="tf-head"><div class="tf-icon"><i class="ri-checkbox-multiple-line"></i></div><div><h5>Check-in by stop</h5><p>Tap a stop or a missing count to see those passengers.</p></div></div>
-      @include('admin.roster._summary', ['link' => fn (array $q) => route('my-trips.show', [$departure] + $q)])
+      @include('admin.roster._summary', ['link' => fn (array $q) => route('my-trips.show', [$departure] + $q), 'offlinePages' => true])
     </div></div>
 
     <div class="card mt-section mt-roster" id="roster"><div class="card-body">

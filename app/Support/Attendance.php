@@ -6,7 +6,9 @@ use App\Models\BookingPassenger;
 use App\Models\PassengerAttendanceEvent;
 use App\Models\TourDeparture;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -14,6 +16,10 @@ use Illuminate\Validation\ValidationException;
  * Moving forward (expected → arrived → boarded, or a late arrival) only needs check-in-passengers;
  * stepping back or clearing is an undo and needs undo-check-in, except that people may fix
  * their own mark for a few minutes.
+ *
+ * Offline (apply()): a phone without signal keeps marks and sends them later with the time they were tapped.
+ * Each carries a client id, so a resend counts once. If someone else changed the passenger after the
+ * offline tap, their (later) mark stands and the offline one is reported back as a conflict.
  */
 class Attendance
 {
@@ -26,7 +32,7 @@ class Attendance
     ];
 
     /** From a status (null = expected) to the marks that are progress rather than an undo. */
-    private const FORWARD = [
+    public const FORWARD = [
         '' => ['checked_in', 'boarded', 'not_arrived', 'no_show'],
         'not_arrived' => ['checked_in', 'boarded', 'no_show'],
         'checked_in' => ['boarded'],
@@ -53,25 +59,63 @@ class Attendance
         return $user->can('check-in-passengers') && ($user->can('list-bookings') || $departure->hasStaff($user));
     }
 
-    public static function canUndo(User $user, BookingPassenger $passenger): bool
+    /** $at: when the change is being made (the tap time for a mark sent later from offline). */
+    public static function canUndo(User $user, BookingPassenger $passenger, ?CarbonInterface $at = null): bool
     {
         return $user->can('undo-check-in')
-            || ($passenger->attendance_by === $user->id && $passenger->attendance_at?->gt(now()->subMinutes(self::OWN_UNDO_MINUTES)));
+            || ($passenger->attendance_by === $user->id && $passenger->attendance_at?->gt(($at ?? now())->copy()->subMinutes(self::OWN_UNDO_MINUTES)));
     }
 
-    public static function mark(BookingPassenger $passenger, ?string $status, User $by, ?string $note = null): void
+    /**
+     * A mark that may have been made offline.
+     *
+     * @param  string|null  $base  the status the phone showed when the mark was tapped ('' = expected); null = unknown
+     * @return array{result: 'applied'|'duplicate'|'unchanged'|'conflict', message?: string}
+     */
+    public static function apply(BookingPassenger $passenger, ?string $status, User $by, ?string $note = null, ?CarbonInterface $at = null, ?string $clientId = null, ?string $base = null): array
+    {
+        return DB::transaction(function () use ($passenger, $status, $by, $note, $at, $clientId, $base) {
+            if ($clientId && PassengerAttendanceEvent::where('client_id', $clientId)->exists()) {
+                return ['result' => 'duplicate'];
+            }
+            BookingPassenger::whereKey($passenger->id)->lockForUpdate()->first(); // one change per passenger at a time
+            $passenger->refresh();
+            $at = $at && $at->lt(now()) ? $at : null;
+            $current = $passenger->attendance_status;
+            if ($base !== null && $base !== ($current ?? '')) {
+                if ($current === $status && $note === null) {
+                    return ['result' => 'unchanged'];
+                }
+                $last = $passenger->attendanceEvents()->first();
+                $lastAt = $last ? ($last->marked_at ?? $last->created_at) : null;
+                if ($lastAt && $lastAt->gt($at ?? now())) {
+                    $who = $last->user?->name ?? 'Someone';
+
+                    return ['result' => 'conflict', 'message' => trim("{$passenger->first_name} {$passenger->last_name}").': '.$who.' changed this to “'.self::label($current).'” after your “'.self::label($status).'”. Their mark was kept.'];
+                }
+            }
+            if ($current === $status && $note === null) {
+                return ['result' => 'unchanged'];
+            }
+            self::mark($passenger, $status, $by, $note, $at, $clientId);
+
+            return ['result' => 'applied'];
+        });
+    }
+
+    public static function mark(BookingPassenger $passenger, ?string $status, User $by, ?string $note = null, ?CarbonInterface $at = null, ?string $clientId = null): void
     {
         $from = $passenger->attendance_status;
         if ($from === $status && $note === null) {
             return;
         }
-        if (self::isUndo($from, $status) && !self::canUndo($by, $passenger)) {
+        if (self::isUndo($from, $status) && !self::canUndo($by, $passenger, $at)) {
             throw ValidationException::withMessages(['attendance' => 'Changing “'.self::label($from).'” back needs the “Undo check-ins” permission (you can fix your own mark for '.self::OWN_UNDO_MINUTES.' minutes).']);
         }
         $passenger->forceFill([
             'attendance_status' => $status,
             // A note on the same mark keeps the original time and person.
-            'attendance_at' => $status ? ($from === $status ? $passenger->attendance_at : now()) : null,
+            'attendance_at' => $status ? ($from === $status ? $passenger->attendance_at : ($at ?? now())) : null,
             'attendance_by' => $status ? ($from === $status ? $passenger->attendance_by : $by->id) : null,
             'attendance_note' => $status ? ($note ?? ($from === $status ? $passenger->attendance_note : null)) : null,
         ])->saveQuietly(); // the event below is the history
@@ -82,6 +126,8 @@ class Attendance
             'previous_status' => $from,
             'note' => $note,
             'user_id' => $by->id,
+            'client_id' => $clientId,
+            'marked_at' => $at,
         ]);
     }
 

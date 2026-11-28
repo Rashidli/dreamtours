@@ -754,3 +754,23 @@ body .select2-container--bootstrap-5 .select2-selection--multiple .select2-selec
 .dt-confirm .modal-footer { border-top: 0; padding-top: 8px; }
 @media (max-width: 575px) { .dt-confirm .modal-footer .btn { flex: 1 1 0; } }
 .modal-fullscreen { max-width: none; }
+
+/* ---------- Check-in sync bar (admin-checkin.js): offline / waiting marks ---------- */
+.dt-sync { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 1075; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - 32px); padding: 10px 14px; border-radius: 12px; background: #303030; color: #fff; font-size: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); }
+.dt-sync[hidden] { display: none; }
+.dt-sync > i { font-size: 18px; flex-shrink: 0; }
+.dt-sync a { color: #fff; text-decoration: underline; }
+.dt-sync .btn { flex-shrink: 0; }
+.dt-sync.is-offline { background: #8a6116; }
+.dt-sync.is-critical { background: #b42318; }
+.dt-spin { display: inline-block; animation: dt-spin 1s linear infinite; }
+@keyframes dt-spin { to { transform: rotate(360deg); } }
+.rs-pending { color: #8a6116; font-weight: 600; white-space: nowrap; }
+.rs-mark[data-pending] .badge { opacity: .85; }
+body.has-dt-sync .page-content { padding-bottom: 96px; }
+@media (max-width: 767.98px) {
+  .dt-sync { left: 0; right: 0; bottom: 0; transform: none; max-width: none; border-radius: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  body.has-dt-sync .dt-toasts { bottom: 76px; }
+}
+@media print { .dt-sync { display: none !important; } }

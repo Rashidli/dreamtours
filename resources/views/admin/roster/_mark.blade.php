@@ -11,7 +11,7 @@
   $forward = collect($order)->filter(fn ($v) => $v !== $status && !\App\Support\Attendance::isUndo($status, $v))->values();
   $back = $mayUndo ? collect($order)->filter(fn ($v) => $v !== $status && \App\Support\Attendance::isUndo($status, $v))->values() : collect();
 @endphp
-<div class="rs-mark">
+<div class="rs-mark" data-pax="{{ $p->id }}" data-status="{{ $status ?? 'expected' }}" data-size="{{ $size }}">
 <div class="rs-state">
   @if($status)
     @php
