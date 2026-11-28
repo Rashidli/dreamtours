@@ -291,7 +291,12 @@ sudo -u www-data php artisan up
   - `App\Support\Finance::forDepartures()`: booked (`total_amount − discount_amount`, ləğv yox), collected (`amount_paid`, ləğv olunmuş bronlarda saxlanan pul daxil), outstanding, approved xərclər (birbaşa + bölgü), komissiyalar (reversed xaric), projected = booked − xərc − komissiya, cash position = collected − xərc − komissiya; tarix keçibsə "profit". Hamısı SQL cəmləri + bcmath.
   - UI: Accounting › Expenses (filtrlər, filtrlənmiş cəmlər, toplu təsdiq, Details modal, rədd/void səbəb ilə, kateqoriyalar), `/admin/departures/{id}/finance` (§21 nümunəsi formatında cədvəl + əməliyyatlar), roster-də "Finance" düyməsi.
   - Testlər: `FinanceTest` (5) — spesifikasiyanın nümunəsi (2400/2000/400/1450/100 → 850/450) dəqiq alınır.
-  - Növbəti: 3b maliyyə paneli (dövr filtrləri, overhead, reklam xərci, net profit, qrafiklər, Excel/CSV/PDF, rəqəmə klik → əməliyyatlar).
+- **Modul 3b Maliyyə paneli (§21)** staging-də (2026-11-28), production-a çıxmayıb: `/admin/finance` (`FinanceController`, `Finance::dashboard()`).
+  - İki baza qarışmır: **səfər** göstəriciləri dövrdə yola düşən tarixlərə görə (booked, outstanding, səfər xərcləri, komissiyalar, projected); **pul və overhead** ödəniş tarixinə görə (received, refunds, net collected, overhead, reklam = "Marketing / ads"). Realized = yola düşmüş səfərlərin cash position-u; **net profit = realized − overhead** (səhifədə yazılıb).
+  - Filtrlər: This month / Last month / This year / Last 12 months / Custom, tur, istiqamət (və üst istiqamət), ödəniş növü, xərc kateqoriyası, təchizatçı. Hər rəqəm əməliyyatlara aparır (Payments, Expenses, Partners, səfər cədvəli → tarix maliyyəsi).
+  - Qrafik: aylar üzrə "net cash received" və "approved expenses paid" (dataviz palitrası slot 1–2, tək ox, legend, hover tooltip, cədvəl görünüşü); kateqoriya üzrə üfüqi zolaqlar. Boş səfərlər cədvəldə default gizli.
+  - Eksport: Excel / CSV / PDF (xülasə + səfər cədvəli), activity `finance_exported`.
+  - Testlər: `FinanceDashboardTest` (3) — dekabr ssenarisi əl ilə hesablanıb (360/60/100/260; 390/40/350; 50/20; 100/50).
 
 ## 5. UI qaydaları (ortaq CSS)
 

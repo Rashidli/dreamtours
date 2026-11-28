@@ -154,4 +154,79 @@ class Finance
             ->whereBetween('departs_at', [\Illuminate\Support\Carbon::parse($from, $tz)->startOfDay()->utc(), \Illuminate\Support\Carbon::parse($to, $tz)->endOfDay()->utc()])
             ->orderBy('departs_at')->get();
     }
+
+    /**
+     * The finance dashboard for a period (CRM §21). Two bases, never mixed:
+     *  - trips: departures that leave in the period (booked, outstanding, trip expenses, commissions, margins);
+     *  - cash and overhead: money received / refunded and overhead paid in the period, by date.
+     * Net profit (the defined method) = realized profit of trips that have already left in the period − overhead paid
+     * in the period. Advertising spend = approved "Marketing / ads" expenses paid in the period (also inside the
+     * figures above when tied to a trip, or overhead).
+     *
+     * @param  array{from: string, to: string, tour?: int|null, destination?: int|null, category?: int|null, payee?: string|null, method?: string|null}  $f
+     */
+    public static function dashboard(array $f): array
+    {
+        $tz = \App\Http\Controllers\Admin\ActivityLogController::DISPLAY_TIMEZONE;
+        $departures = self::departuresBetween($f['from'], $f['to'])
+            ->when($f['tour'] ?? null, fn ($c, $tour) => $c->where('tour_id', (int) $tour))
+            ->when($f['destination'] ?? null, fn ($c, $dest) => $c->filter(fn ($d) => $d->tour && in_array((int) $dest, [(int) $d->tour->destination_id, (int) $d->tour->destination?->parent_id], true)))
+            ->values();
+        $rows = self::forDepartures($departures->pluck('id')->all());
+        $trips = self::sum($rows);
+        $left = self::sum(array_intersect_key($rows, array_flip($departures->filter(fn ($d) => $d->departs_at->isPast())->pluck('id')->all())));
+
+        $payments = DB::table('booking_payments')->join('bookings', 'bookings.id', '=', 'booking_payments.booking_id')
+            ->where('booking_payments.status', 'confirmed')->whereBetween('booking_payments.paid_on', [$f['from'], $f['to']])
+            ->when($f['method'] ?? null, fn ($q, $m) => $q->where('booking_payments.method', $m))
+            ->when($f['tour'] ?? null, fn ($q, $t) => $q->where('bookings.tour_id', $t));
+        $paid = Money::of((clone $payments)->where('booking_payments.kind', 'payment')->sum('booking_payments.amount'));
+        $refunded = Money::of((clone $payments)->where('booking_payments.kind', 'refund')->sum('booking_payments.amount'));
+
+        $spent = DB::table('expenses')->where('status', 'approved')->whereBetween('spent_on', [$f['from'], $f['to']])
+            ->when($f['category'] ?? null, fn ($q, $c) => $q->where('expense_category_id', $c))
+            ->when($f['payee'] ?? null, fn ($q, $p) => $q->where('payee', $p));
+        $overhead = Money::of((clone $spent)->where('scope', 'overhead')->sum('amount'));
+        $adsId = DB::table('expense_categories')->where('key', 'marketing')->value('id');
+        $ads = Money::of((clone $spent)->where('expense_category_id', $adsId)->sum('amount'));
+        $byCategory = (clone $spent)->join('expense_categories', 'expense_categories.id', '=', 'expenses.expense_category_id')
+            ->groupBy('expense_categories.id', 'expense_categories.name')->selectRaw('expense_categories.id, expense_categories.name, sum(expenses.amount) total')
+            ->orderByDesc('total')->get();
+
+        // Month by month: cash received (less refunds) and approved expenses paid, by date (no trip basis here).
+        $months = [];
+        $cursor = \Illuminate\Support\Carbon::parse($f['from'])->startOfMonth();
+        $end = \Illuminate\Support\Carbon::parse($f['to'])->startOfMonth();
+        for ($i = 0; $cursor->lte($end) && $i < 36; $i++, $cursor->addMonth()) {
+            $months[$cursor->format('Y-m')] = ['label' => $cursor->format('M Y'), 'cash' => '0.00', 'expenses' => '0.00'];
+        }
+        foreach ((clone $payments)->selectRaw("date_format(booking_payments.paid_on, '%Y-%m') ym, sum(case when booking_payments.kind = 'refund' then -booking_payments.amount else booking_payments.amount end) total")->groupBy('ym')->get() as $r) {
+            if (isset($months[$r->ym])) {
+                $months[$r->ym]['cash'] = Money::of($r->total);
+            }
+        }
+        foreach ((clone $spent)->selectRaw("date_format(spent_on, '%Y-%m') ym, sum(amount) total")->groupBy('ym')->get() as $r) {
+            if (isset($months[$r->ym])) {
+                $months[$r->ym]['expenses'] = Money::of($r->total);
+            }
+        }
+
+        return [
+            'departures' => $departures,
+            'rows' => $rows,
+            'trips' => $trips,
+            'paid' => $paid,
+            'refunded' => $refunded,
+            'net_collected' => Money::sub($paid, $refunded),
+            'overhead' => $overhead,
+            'ads' => $ads,
+            'operating' => Money::add($trips['expenses'], $overhead),
+            'realized' => $left['cash_position'],
+            'trips_left' => $departures->filter(fn ($d) => $d->departs_at->isPast())->count(),
+            'net_profit' => Money::sub($left['cash_position'], $overhead),
+            'by_category' => $byCategory,
+            'months' => array_values($months),
+            'tz' => $tz,
+        ];
+    }
 }

@@ -46,6 +46,7 @@
     @can('list-contacts')<li><a href="{{route('contacts.index')}}"><i class="ri-mail-line"></i><span>Contact requests</span></a></li>@endcan
 
     @canany(['list-expenses', 'view-finance-dashboard'])<li class="menu-title">Accounting</li>@endcanany
+    @can('view-finance-dashboard')<li><a href="{{ route('finance.index') }}"><i class="ri-funds-line"></i><span>Finance</span></a></li>@endcan
     @can('list-expenses')
       @php($expensesWaiting = \App\Models\Expense::where('status', 'pending')->count())
       <li><a href="{{ route('expenses.index') }}"><i class="ri-bill-line"></i>@if($expensesWaiting)<span class="badge rounded-pill bg-warning float-end" title="Expenses waiting for approval">{{ $expensesWaiting }}</span>@endif<span>Expenses</span></a></li>
