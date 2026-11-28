@@ -298,6 +298,14 @@ sudo -u www-data php artisan up
   - Eksport: Excel / CSV / PDF (xülasə + səfər cədvəli), activity `finance_exported`.
   - Testlər: `FinanceDashboardTest` (3) — dekabr ssenarisi əl ilə hesablanıb (360/60/100/260; 390/40/350; 50/20; 100/50).
 
+- **Modul 3c Marketinq razılığı və seqmentlər (§19, §24 / CASL)** staging-də (2026-11-28), production-a çıxmayıb:
+  - `customers.sms_opt_in`, `whatsapp_opt_in` (e-poçt = mövcud `marketing_opt_in`), `marketing_consents` (hər dəyişiklik: kanal, granted/withdrawn, mənbə, IP, kim; mövcud razılıqlar köçürüldü), `marketing_suppressions` (do-not-contact, email/rəqəm), `segments` (ad, AND/OR, qaydalar JSON). İcazələr `list-segments`, `edit-segments`, `manage-suppressions`.
+  - `App\Support\Consent`: yeganə yazma yolu `set()` (sayt bronu, import, admin formu, unsubscribe hamısı buradan); `blocked()` — status `blocks_marketing`, opt-in yox, ünvan yox, do-not-contact, pauza; imzalı `unsubscribeUrl()`. Bron tək başına opt-in etmir.
+  - `App\Support\Segments`: 16 sahə (qeydiyyat tarixi, yeni müştəri, doğum ayı, şəhər, dil, status, teq, heç bron etməyib, səfər sayı, ödəniş cəmi, son tur, tur, kateqoriya, son səfər tarixi, partnyor, mənbə), hamısı SQL; `audience()` = seqmentdə / qəbul edə bilər; `eligibleQuery()` kanal üzrə.
+  - Sayt: `/unsubscribe/{customer}` (signed, GET + one-click POST, CSRF istisnası `bootstrap/app.php`), "hamısından çıx" seçimi.
+  - Admin: Marketing › Segments (qurucu + canlı auditoriya + ilk 25 nəfər), Do not contact; müştəri səhifəsində kanal üzrə vəziyyət, tarixçə, "Record consent" (necə alındığı məcburi).
+  - Testlər: `MarketingSegmentTest` (5). Növbəti: 3d kampaniyalar (seqment → e-poçt, CASL footer + List-Unsubscribe, göndərmə limiti, panel).
+
 ## 5. UI qaydaları (ortaq CSS)
 
 - **Fayl:** `public/assets/css/admin-crm.css`. `admin/includes/header` vasitəsilə bütün admin səhifələrinə yüklənir.

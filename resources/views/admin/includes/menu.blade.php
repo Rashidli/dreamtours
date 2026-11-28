@@ -45,6 +45,10 @@
     @can('list-visa-enquiries')<li><a href="{{route('visa-enquiries.index')}}"><i class="ri-question-answer-line"></i><span>Visa enquiries</span></a></li>@endcan
     @can('list-contacts')<li><a href="{{route('contacts.index')}}"><i class="ri-mail-line"></i><span>Contact requests</span></a></li>@endcan
 
+    @canany(['list-segments', 'manage-suppressions'])<li class="menu-title">Marketing</li>@endcanany
+    @can('list-segments')<li><a href="{{ route('segments.index') }}"><i class="ri-group-2-line"></i><span>Segments</span></a></li>@endcan
+    @can('manage-suppressions')<li><a href="{{ route('suppressions.index') }}"><i class="ri-forbid-line"></i><span>Do not contact</span></a></li>@endcan
+
     @canany(['list-expenses', 'view-finance-dashboard'])<li class="menu-title">Accounting</li>@endcanany
     @can('view-finance-dashboard')<li><a href="{{ route('finance.index') }}"><i class="ri-funds-line"></i><span>Finance</span></a></li>@endcan
     @can('list-expenses')

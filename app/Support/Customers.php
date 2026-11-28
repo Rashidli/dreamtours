@@ -63,13 +63,14 @@ class Customers
             }
         }
         $customer->first_name = $customer->first_name ?: 'Guest';
-        if ($consentSource && !$customer->marketing_opt_in) {
-            $customer->forceFill(['marketing_opt_in' => true, 'marketing_opt_in_at' => $at, 'marketing_opt_in_source' => $consentSource]);
-        }
         if (!$customer->last_activity_at || $customer->last_activity_at->lt($at)) {
             $customer->last_activity_at = $at;
         }
         $customer->save();
+        // Only an explicit tick on the form opts someone in, and it goes into the consent history (§19, CASL).
+        if ($consentSource && !$customer->marketing_opt_in) {
+            Consent::set($customer, 'email', true, $consentSource, ip: request()?->ip());
+        }
 
         return $customer;
     }

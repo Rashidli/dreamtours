@@ -67,6 +67,9 @@ Route::get('tours/{slug}', [TourPageController::class,'show'])->middleware('fron
 Route::get('tours/{slug}/book', [BookingPageController::class, 'create'])->middleware('frontend.copy')->name('front.tours.book');
 Route::get('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'create'])->middleware('frontend.copy')->name('front.waitlist.create');
 Route::post('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'store'])->middleware('throttle:6,1')->name('front.waitlist.store');
+// Unsubscribe from promotions (signed link in every marketing email).
+Route::get('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'show'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe');
+Route::post('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'store'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe.store');
 // Published guest guides (destination guide library) and their files.
 Route::get('guides/{slug}', [\App\Http\Controllers\GuidePageController::class, 'show'])->middleware('frontend.copy')->name('front.guides.show');
 Route::get('guides/files/{file}', [\App\Http\Controllers\Admin\GuideController::class, 'file'])->middleware('throttle:60,1')->name('guides.file');
@@ -215,6 +218,17 @@ Route::prefix('admin')->group(function () {
         Route::post('alerts/done', [\App\Http\Controllers\Admin\AlertController::class, 'completeAll'])->name('alerts.complete-all');
         Route::post('alerts/settings', [\App\Http\Controllers\Admin\AlertController::class, 'settings'])->name('alerts.settings');
         Route::post('alerts/{alert}/done', [\App\Http\Controllers\Admin\AlertController::class, 'complete'])->name('alerts.complete');
+        // Marketing audiences and consent (CRM §19, §24)
+        Route::get('segments', [\App\Http\Controllers\Admin\SegmentController::class, 'index'])->name('segments.index');
+        Route::get('segments/create', [\App\Http\Controllers\Admin\SegmentController::class, 'create'])->name('segments.create');
+        Route::post('segments', [\App\Http\Controllers\Admin\SegmentController::class, 'store'])->name('segments.store');
+        Route::post('segments/preview', [\App\Http\Controllers\Admin\SegmentController::class, 'preview'])->name('segments.preview');
+        Route::get('segments/{segment}/edit', [\App\Http\Controllers\Admin\SegmentController::class, 'edit'])->name('segments.edit');
+        Route::put('segments/{segment}', [\App\Http\Controllers\Admin\SegmentController::class, 'update'])->name('segments.update');
+        Route::post('customers/{customer}/consent', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'update'])->name('customers.consent');
+        Route::get('do-not-contact', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'suppressions'])->name('suppressions.index');
+        Route::post('do-not-contact', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'suppress'])->name('suppressions.store');
+        Route::delete('do-not-contact/{suppression}', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'unsuppress'])->name('suppressions.destroy');
         // Accounting (CRM §21)
         Route::get('expenses', [\App\Http\Controllers\Admin\ExpenseController::class, 'index'])->name('expenses.index');
         Route::get('expenses/create', [\App\Http\Controllers\Admin\ExpenseController::class, 'create'])->name('expenses.create');

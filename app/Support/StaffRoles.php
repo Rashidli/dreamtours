@@ -20,7 +20,7 @@ class StaffRoles
             'list-customers', 'create-customers', 'edit-customers', 'merge-customers', 'view-customer-birthdays',
             'list-bookings', 'create-bookings', 'edit-bookings', 'list-payments', 'record-payments', 'view-financial-info',
             'list-tours', 'list-tour-departures', 'list-visa-enquiries', 'edit-visa-enquiries', 'list-contacts',
-            'list-messages', 'send-messages', 'manage-registration-links', 'list-partners', 'assign-partners', 'edit-trip-times', 'list-guides',
+            'list-messages', 'send-messages', 'manage-registration-links', 'list-partners', 'assign-partners', 'edit-trip-times', 'list-guides', 'list-segments', 'edit-segments',
         ],
         'Content Manager' => [
             'list-tours', 'create-tours', 'edit-tours', 'list-tour-content', 'create-tour-content', 'edit-tour-content', 'delete-tour-content',

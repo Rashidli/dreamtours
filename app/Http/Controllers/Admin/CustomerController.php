@@ -152,17 +152,13 @@ class CustomerController extends Controller
             unset($d['date_of_birth']); // hidden from this user, so never cleared by them either
         }
         $optIn = $r->boolean('marketing_opt_in');
-        if ($optIn !== (bool) $customer->marketing_opt_in) {
-            // Consent record: when and by whom it was given or withdrawn (§19, §24).
-            $d['marketing_opt_in_at'] = now();
-            $d['marketing_opt_in_source'] = ($optIn ? 'Recorded by ' : 'Withdrawn by ').$r->user()->name;
-        }
-        $d['marketing_opt_in'] = $optIn;
+        unset($d['marketing_opt_in']); // set below through the consent history (§19, §24)
         if (!$customer->exists) {
             $d['last_activity_at'] = now();
             $d['source'] = ($d['source'] ?? null) ?: 'manual';
         }
         $customer->fill(collect($d)->except('tag_ids')->all())->save();
+        \App\Support\Consent::set($customer, 'email', $optIn, ($optIn ? 'Recorded by ' : 'Withdrawn by ').$r->user()->name, $r->user(), $r->ip());
 
         $before = $customer->tags()->pluck('name')->all();
         $customer->tags()->sync($d['tag_ids'] ?? []);

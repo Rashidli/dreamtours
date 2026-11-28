@@ -201,11 +201,11 @@ class CustomerImport
                         $customer->{$field} = $value;
                     }
                 }
-                if ($row['consent'] && !$customer->marketing_opt_in) {
-                    $customer->forceFill(['marketing_opt_in' => true, 'marketing_opt_in_at' => $at, 'marketing_opt_in_source' => $consentSource]);
-                }
                 $isNew = !$customer->exists;
                 $customer->save();
+                if ($row['consent'] && !$customer->marketing_opt_in) {
+                    Consent::set($customer, 'email', true, $consentSource);
+                }
 
                 $tagIds = collect($row['tags'])->map(fn ($name) => CustomerTag::firstOrCreate(['name' => mb_substr($name, 0, 60)], ['color' => 'info'])->id);
                 if ($extraTag) {

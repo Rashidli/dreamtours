@@ -236,11 +236,31 @@
 
     <div class="card cd-card"><div class="card-body">
       <h5 class="cd-card-title"><i class="ri-mail-send-line"></i>Marketing</h5>
-      @if($customer->isMarketingEligible())<span class="badge bg-success bg-opacity-10 text-success cd-consent"><i class="ri-mail-send-line"></i> Can receive promotions</span>
-      @elseif($customer->status?->blocks_marketing)<span class="badge bg-dark cd-consent"><i class="ri-mail-forbid-line"></i> Do not contact — no promotions</span>
-      @else<span class="badge bg-secondary bg-opacity-10 text-secondary cd-consent"><i class="ri-mail-forbid-line"></i> No marketing consent</span>@endif
-      @if($customer->marketing_opt_in_source)<p class="cs-consent-note">Consent: {{ $customer->marketing_opt_in_source }}, {{ $customer->marketing_opt_in_at?->timezone($tz)->format('M j, Y') }}</p>
-      @elseif(!$customer->isMarketingEligible() && !$customer->status?->blocks_marketing)<p class="cs-consent-note">Only send booking messages. Ask before adding them to promotions.</p>@endif
+      {{-- Per channel (CASL, CRM §19/§24): promotions need an opt-in; booking messages are not affected. --}}
+      @foreach(\App\Models\MarketingConsent::CHANNELS as $ch => $chLabel)
+        @php($why = \App\Support\Consent::blocked($customer, $ch))
+        <div class="d-flex justify-content-between align-items-center py-1">
+          <span>{{ $chLabel }}</span>
+          @if(!$why)<span class="badge bg-success bg-opacity-10 text-success">Can receive promotions</span>@else<span class="badge bg-secondary bg-opacity-10 text-secondary" title="{{ $why }}">{{ $why }}</span>@endif
+        </div>
+      @endforeach
+      @php($consents = \App\Models\MarketingConsent::with('user:id,name')->where('customer_id', $customer->id)->latest('id')->take(8)->get())
+      @if($consents->isNotEmpty())
+        <details class="mt-2"><summary class="text-muted" style="cursor:pointer">Consent history</summary>
+          @foreach($consents as $c)<div class="cs-consent-note">{{ $c->created_at?->timezone($tz)->format('M j, Y g:i A') }} · {{ \App\Models\MarketingConsent::CHANNELS[$c->channel] }} {{ $c->status }} · {{ $c->source }}</div>@endforeach
+        </details>
+      @else
+        <p class="cs-consent-note">Only send booking messages. Ask before adding them to promotions.</p>
+      @endif
+      @can('edit-customers')@if($live)
+        <details class="mt-2"><summary class="text-primary" style="cursor:pointer">Record consent</summary>
+          <form method="post" action="{{ route('customers.consent', $customer) }}" class="mt-2">@csrf
+            <div class="d-flex gap-2 mb-2"><select class="form-select" name="channel" aria-label="Channel">@foreach(\App\Models\MarketingConsent::CHANNELS as $ch => $chLabel)<option value="{{ $ch }}">{{ $chLabel }}</option>@endforeach</select>
+              <select class="form-select" name="granted" aria-label="Consent"><option value="1">Allows promotions</option><option value="0">Does not want promotions</option></select></div>
+            <input class="form-control mb-2" name="how" maxlength="150" required placeholder="How? e.g. asked by phone on Dec 3" aria-label="How consent was given">
+            <button class="btn btn-primary btn-sm">Save</button>
+          </form></details>
+      @endif @endcan
     </div></div>
 
     <div class="card cd-card"><div class="card-body">
