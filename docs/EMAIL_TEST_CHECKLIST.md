@@ -1,0 +1,70 @@
+# E-poçt test siyahısı (SMTP qoşulanda)
+
+Saytda məktub göndərən **bütün** yerlərin siyahısı. Hazırda SMTP qoşulmayıb (production-da `MAIL_MAILER=log`): məktublar `storage/logs/mail-*.log`-a yazılır və **Messages › Sent messages**-də "Logged only" kimi görünür. SMTP qoşulandan sonra bu siyahını sətir-sətir yoxlayırıq.
+
+> **Qayda:** yeni bir funksiya məktub göndərirsə, onu bu fayla əlavə et (bölmə, kimə gedir, necə yoxlanır).
+
+Son yenilənmə: 28 noyabr 2026.
+
+---
+
+## 0. Qoşulma addımları (bir dəfə)
+
+- [ ] SMTP xidməti seçildi (Resend / Mail.ru ödənişli / başqa) və hesab açıldı.
+- [ ] DNS: SPF, DKIM (xidmətin verdiyi qeydlər) və **DMARC** (`_dmarc` TXT, hələ yoxdur) əlavə olundu.
+- [ ] `.env` (əvvəl staging, sonra production): `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` / API açarı, `MAIL_FROM_ADDRESS=noreply@dreamtourpa.com`, `MAIL_FROM_NAME=DreamTour`. Sonra `php artisan optimize` və növbə xidmətini restart.
+- [ ] Staging-də `MAIL_REDIRECT_TO` öz test ünvanımıza qalır (staging müştəriyə heç vaxt yazmır).
+- [ ] **Office ünvanı:** Settings-də `notification_email` (vergüllə bir neçə ünvan olar), yoxdursa `email`. Visa üçün `visa_email`. Jenn-in ünvanı burada olmalıdır.
+- [ ] Scheduler cron (istifadəçinin razılığı ilə): `* * * * * www-data php /var/www/dreamtourpa/artisan schedule:run` — bunsuz 4.2 və 6.2 işləmir.
+
+## 1. Ümumi yoxlamalar (hər məktubda)
+
+- [ ] Kimdən: `DreamTour <noreply@dreamtourpa.com>`; "Reply" ofisin ünvanına gedir.
+- [ ] Gmail, Outlook və telefonda görünüş səliqəlidir (layout `resources/views/emails/layout.blade.php`), linklər işləyir.
+- [ ] Spam qovluğuna düşmür; Gmail-də "Show original" → SPF/DKIM/DMARC = PASS.
+- [ ] **Messages › Sent messages**-də sətir yaranır, status `Sent` olur, "Logged only" yazısı **yoxdur**.
+- [ ] Bronla bağlı məktub bron səhifəsinin **Messages** kartında və **Activity history**-də görünür.
+- [ ] Yanlış ünvan (məs. mövcud olmayan domen): status `Failed`, səbəb yazılır, **Alerts**-də "Email not delivered" çıxır, "Resend" işləyir.
+
+---
+
+## 2. Saytdan gələn müraciətlər (avtomatik)
+
+| # | Nə vaxt | Kimə | Mailable / kod | Necə test edək | Gözlənilən |
+|---|---|---|---|---|---|
+| 2.1 | Sayt üzərindən **tur bronu** (tarixli) göndəriləndə | Müştəri + ofis | `BookingReceived` (müştəri və `forAdmin`) — `BookingMail::submitted()`; `BookingPageController@store`, `BookingController@store` | Saytda bir tura bron et | Müştəriyə "bronunuz alındı", ofisə ayrıca bildiriş; bron səhifəsində "Confirmation email sent" vaxtı |
+| 2.2 | **Əlaqə / zəng / private tur / sürətli sorğu** formu | Müştəri + ofis | `EnquiryReceived` — `BookingMail::enquiry()`; `BookingController@store` (tarixsiz) | Contact və Private tours formlarını göndər | Müştəriyə təşəkkür, ofisə sorğu mətni |
+| 2.3 | **Viza sorğusu** | Yalnız ofis (`visa_email`, yoxdursa `email`) | `VisaEnquiryReceived` — `VisaEnquiryController@store` | Visa Support səhifəsindən sorğu göndər | Ofisə sorğu; müştəriyə məktub **getmir** (qərar lazımdırsa qeyd et) |
+
+## 3. Admin əməliyyatları (avtomatik)
+
+| # | Nə vaxt | Kimə | Mailable / kod | Necə test edək | Gözlənilən |
+|---|---|---|---|---|---|
+| 3.1 | Bron statusu **Confirmed** edilir | Müştəri (bir dəfə) | `BookingConfirmed` — `BookingMail::confirmed()`; `Admin\BookingController` (status) | Bronu Confirmed et, sonra başqa statusa keçirib yenə Confirmed et | Bir dəfə gedir (`confirmed_notice_sent_at`), ikinci dəfə getmir |
+| 3.2 | **Admin paneldən yeni bron** (New booking) — status Confirmed və "Send confirmation" seçimi açıq | Müştəri | `BookingConfirmed` — `ManualBookingController@store` | Admin › New booking, e-poçt seçimi açıq | Təsdiq məktubu |
+| 3.3 | Bron səhifəsində **"Send seat numbers"** | Müştəri | `SeatAssignment` — `SeatNotices::send()`; `Admin\BookingController` | Oturacaqları təyin et, düyməni bas | Oturacaq nömrələri; dəyişməyibsə təkrar getmir |
+| 3.4 | Oturacaq planında **Publish** + "email guests" seçimi | Oturacaq dəyişən bütün müştərilər | `SeatAssignment` — `Seating::publish()` | Vehicles & seating › tarix › Publish (email açıq) | Yalnız oturacağı dəyişənlərə gedir |
+| 3.5 | Waitlist-də **"Email the offer"** | Gözləmə siyahısındakı şəxs | `WaitlistSeatAvailable` — `Waitlist::offer()` | Waitlist › ⋯ › Email the offer | "Yer boşaldı" məktubu |
+
+## 4. Planlı (scheduler cron lazımdır)
+
+| # | Nə vaxt | Kimə | Kod | Necə test edək | Gözlənilən |
+|---|---|---|---|---|---|
+| 4.1 | Hər gün 09:00 — səfərə 2 gün qalmış **oturacaq nömrələri** | Oturacağı təyin olunmuş müştərilər | `bookings:send-seat-notices --days=2` → `SeatAssignment` | `php artisan bookings:send-seat-notices --days=2` əl ilə | Yalnız dəyişən/hələ bildirilməyənlərə |
+| 4.2 | Hər gün 09:00 (Toronto) — **balans xatırlatmaları** (14/7/3/1 gün + son ödəniş günü) | Borcu olan müştərilər | `messages:run-rules` → `Messages::runRule()` → `SendMessage` | Templates & reminders › qaydanı aç › **Run now** | Tam ödənmiş, ləğv, pulsuz, pauzada olanlara **getmir** (AT-09); təkrar işə salanda ikinci dəfə getmir |
+
+## 5. Mesaj mərkəzi (əl ilə, CRM §14)
+
+| # | Nə vaxt | Kimə | Kod | Necə test edək | Gözlənilən |
+|---|---|---|---|---|---|
+| 5.1 | Roster-də **"Message passengers"** / bron səhifəsində **"Send message"** | Seçilən bronlar | `MessageController@send` → `Messages::queue()` → `SendMessage` + `TemplatedMessage` | Bir tarixə 2–3 test bronu ilə şablon göndər | Hər kəsə öz dəyişənləri ilə; ləğv olunmuşlar siyahıdan səbəbi ilə çıxır |
+| 5.2 | Sent messages-də **Resend** | Eyni alıcı | `Messages::resend()` | Bir mesajı yenidən göndər | Yeni sətir "Resent by …", eyni mətn |
+| 5.3 | **11 şablonun** hər biri | — | `message_templates` | Hər şablonu özünə göndər (General, Balance reminder, Deposit received, Fully paid, Booking confirmation, Itinerary, Seats ready, Pickup changed, Trip reminder, Trip-day time update, Trip changed) | Dəyişənlər dolu, boş "{…}" qalmır |
+| 5.4 | Bron üçün **Pause messages** | — | `MessageController@pause` | Pauza et, sonra 5.1 və 4.2-ni yoxla | Pauzadakı bron hər ikisindən çıxır |
+
+## 6. Gələcək modullar (əlavə olunduqca)
+
+- [ ] 15 dəqiqəlik qeydiyyat linkləri (§18) — link göndərmə (hazırlanır)
+- [ ] Referral partnyorlar (§17)
+- [ ] Səfər günü vaxt dəyişikliyi bildirişləri (§13)
+- [ ] WhatsApp (Meta hesabı ilə)
