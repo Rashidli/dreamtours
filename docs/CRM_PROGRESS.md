@@ -1,6 +1,6 @@
 # DreamTour CRM: iş jurnalı və davam etmək üçün qeydlər
 
-Son yenilənmə: **16 noyabr 2026**. Production commit: **`c9d5965`**. Staging (`develop`): **`4c89a78`** (Modul 7, 8, 9 və waitlist, production-a çıxmayıb).
+Son yenilənmə: **28 noyabr 2026**. Production = staging (`develop`): **`94e71be`**, hər şey canlıdadır (modullar 7–9, waitlist, admin redizaynı).
 
 Bu sənəd yeni sessiyada (və ya yeni developer üçün) işi qaldığı yerdən davam etdirmək üçündür. Hər modul bitəndə yenilənir.
 
@@ -243,7 +243,7 @@ sudo -u www-data php artisan up
   - oturacaq CSS-i (`.seat-plan`, `.pax-chip`, `.seat-legend`, `.seat-toast`) `admin-vehicles.css`-ə köçdü, `.stop-dot` `admin-crm.css`-də qaldı (My trips da işlədir).
   - Yoxlama: testlər 12 köhnə uğursuz (yeni yox); brauzer yoxlaması `/opt/admin-shots/bin/check-tasks.py` (JS xətası yox, native dialog yox).
   - Hələ açıq: xəta səhifələri ictimai saytda da Polaris görünüşündədir; saytın öz dizaynında 404 istənilsə, ayrıca etmək lazımdır.
-- **Production:** `admin-design` və `develop`-dakı hər şey hələ canlıya çıxmayıb. Növbəti addım: staging-də birlikdə baxış, sonra modullar 7–9 + waitlist + redizayn bir deploy ilə (istifadəçinin razılığı lazımdır).
+- **Production:** 2026-11-28 bir deploy ilə canlıya çıxdı (`94e71be`, backup `/root/backups/*before-full-release-20261128-091357*`). Production və `develop` yenidən eynidir; `admin-design`, `site-tasks`, `seo` kimi ayrıca xəttlərə artıq ehtiyac yoxdur.
 - **Agentlər üçün qeyd:** worktree-də `vendor` staging-ə symlink olduğundan `render.php` `App\` siniflərini staging-dən yükləyir. PHP dəyişikliyini yoxlamaq üçün `/opt/admin-shots/bin/robust-render-app.php` kimi worktree autoload-u ilə işləyən skriptdən istifadə et.
 
 ## 5. UI qaydaları (ortaq CSS)
@@ -274,7 +274,7 @@ sudo -u www-data php artisan up
 
 ## 7. Açıq məsələlər və növbəti addımlar
 
-- **Modul 7, 8, 9 və waitlist staging-dədir, production deploy gözləyir** (istifadəçi hələ çıxarmamağı dedi, 2026-11-16). Deploy: migrate `2026_11_16_000001`…`000006` (hamısı əlavə edir) → `permission:cache-reset` → `cache:clear`.
+- **Modul 7, 8, 9 və waitlist production-dadır** (2026-11-28; migration-lar `2026_11_16_000001`…`000006`).
 - **Laravel scheduler heç yerdə işləmir** (cron yoxdur): `bookings:send-seat-notices` (hər gün 09:00) heç vaxt işə düşmür. Qoşmaq üçün istifadəçinin razılığı lazımdır (`* * * * * www-data php artisan schedule:run`), çünki qonaqlara e-poçt göndərməyə başlayacaq.
 - **Modul 8:** dashboard (yalnız sayların olduğu köhnə `PageController::home`), export-lar, admin bildirişləri (§15).
 - **Check-in oflayn rejimi** (§11 "tövsiyə") hələ yoxdur.
