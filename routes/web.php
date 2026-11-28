@@ -67,6 +67,8 @@ Route::get('tours/{slug}', [TourPageController::class,'show'])->middleware('fron
 Route::get('tours/{slug}/book', [BookingPageController::class, 'create'])->middleware('frontend.copy')->name('front.tours.book');
 Route::get('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'create'])->middleware('frontend.copy')->name('front.waitlist.create');
 Route::post('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'store'])->middleware('throttle:6,1')->name('front.waitlist.store');
+// Private 15-minute registration links (CRM §18): rate-limited against guessing.
+Route::get('r/{token}', [\App\Http\Controllers\RegistrationLinkController::class, 'show'])->middleware('throttle:20,1')->name('front.registration-link');
 Route::post('tours/{slug}/book', [BookingPageController::class, 'store'])->middleware('throttle:10,1')->name('front.tours.book.store');
 Route::get('booking/{booking}', [BookingPageController::class, 'thankYou'])->middleware(['signed', 'frontend.copy'])->name('front.bookings.thank-you');
 Route::post('tours/{slug}/reviews', [FrontReviewController::class, 'store'])->middleware('throttle:5,1')->name('front.reviews.store');
@@ -210,6 +212,12 @@ Route::prefix('admin')->group(function () {
         Route::post('alerts/done', [\App\Http\Controllers\Admin\AlertController::class, 'completeAll'])->name('alerts.complete-all');
         Route::post('alerts/settings', [\App\Http\Controllers\Admin\AlertController::class, 'settings'])->name('alerts.settings');
         Route::post('alerts/{alert}/done', [\App\Http\Controllers\Admin\AlertController::class, 'complete'])->name('alerts.complete');
+        // Private registration links (CRM §18)
+        Route::get('registration-links', [\App\Http\Controllers\Admin\RegistrationLinkController::class, 'index'])->name('registration-links.index');
+        Route::post('registration-links', [\App\Http\Controllers\Admin\RegistrationLinkController::class, 'store'])->middleware('throttle:30,1')->name('registration-links.store');
+        Route::post('registration-links/settings', [\App\Http\Controllers\Admin\RegistrationLinkController::class, 'settings'])->name('registration-links.settings');
+        Route::post('registration-links/{link}/revoke', [\App\Http\Controllers\Admin\RegistrationLinkController::class, 'revoke'])->name('registration-links.revoke');
+        Route::post('registration-links/{link}/regenerate', [\App\Http\Controllers\Admin\RegistrationLinkController::class, 'regenerate'])->name('registration-links.regenerate');
         // Message centre (CRM §14)
         Route::get('messages', [\App\Http\Controllers\Admin\MessageController::class, 'index'])->name('messages.index');
         Route::get('messages/compose', [\App\Http\Controllers\Admin\MessageController::class, 'compose'])->name('messages.compose');

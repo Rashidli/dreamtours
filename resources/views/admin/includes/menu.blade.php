@@ -8,7 +8,7 @@
       <li><a href="{{route('my-trips.index')}}"><i class="ri-map-2-line"></i>@if($upcomingTrips)<span class="badge rounded-pill bg-primary float-end" title="Upcoming trips assigned to you">{{ $upcomingTrips }}</span>@endif<span>My trips</span></a></li>
     @endif
 
-    @canany(['list-leads', 'list-bookings', 'list-customers', 'list-payments', 'list-messages', 'list-visa-enquiries', 'list-contacts'])<li class="menu-title">Sales</li>@endcanany
+    @canany(['list-leads', 'list-bookings', 'list-customers', 'list-payments', 'list-messages', 'manage-registration-links', 'list-visa-enquiries', 'list-contacts'])<li class="menu-title">Sales</li>@endcanany
     @can('list-leads')
       {{-- New leads and overdue reminders, so nothing waits unnoticed. --}}
       @php($leadsWaiting = \App\Models\Lead::whereHas('stage', fn ($q) => $q->where('key', 'new'))->count() + \App\Models\Lead::followUpDue()->count())
@@ -26,6 +26,7 @@
       @php($paymentsWaiting = \App\Models\BookingPayment::where('status', 'pending')->count())
       <li><a href="{{route('payments.index')}}"><i class="ri-money-dollar-circle-line"></i>@if($paymentsWaiting)<span class="badge rounded-pill bg-warning float-end" title="Payments waiting for verification">{{ $paymentsWaiting }}</span>@endif<span>Payments & balances</span></a></li>
     @endcan
+    @can('manage-registration-links')<li><a href="{{ route('registration-links.index') }}"><i class="ri-link-m"></i><span>Registration links</span></a></li>@endcan
     @can('list-messages')
       @php($messagesFailed = \App\Models\Message::where('status', 'failed')->where('created_at', '>=', now()->subDays(7))->count())
       <li><a href="javascript:void(0)" class="has-arrow"><i class="ri-mail-send-line"></i>@if($messagesFailed)<span class="badge rounded-pill bg-danger float-end me-3" title="Messages that failed in the last 7 days">{{ $messagesFailed }}</span>@endif<span>Messages</span></a><ul class="sub-menu">

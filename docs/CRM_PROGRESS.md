@@ -257,6 +257,13 @@ sudo -u www-data php artisan up
   - Əmr `messages:run-rules` (09:00 Toronto, `routes/console.php`) — scheduler cron qoşulmayınca işləmir.
   - Testlər: `MessageCentreTest` (12). Brauzer: `/opt/admin-shots/bin/check-messages.py`.
 
+- **Modul 2.2 Qeydiyyat linkləri (§18)** staging-də (2026-11-28), production-a çıxmayıb:
+  - `registration_links` (token yalnız SHA-256 hash ilə axtarılır, `token_encrypted` aktiv linki yenidən kopyalamaq üçün), `bookings.registration_link_id`, tənzimləmələr `registration_link_minutes` (15) və `registration_link_grace_minutes` (30), icazə `manage-registration-links` (admin, Sales Manager).
+  - **Qayda** (`App\Support\RegistrationLinks`): link ömrü ərzində **açılmalıdır**; açılandan sonra forma grace müddətində göndərilməlidir; göndərmədə yenidən yoxlanır (`claim()` linki kilidləyir). Single-use default. Müddəti bitən link yerləri azad etmir. Mesaj: "This registration link has expired. Request a new link."
+  - İctimai: `GET /r/{token}` (throttle 20/dəq, naməlum token log-a IP ilə, token yox) → sessiyaya yazır → bron forması yalnız həmin tarixlə; özəl turlar yalnız linklə; eyni email + tarix ikinci bron yox; tanınan müştəri serverdən əvvəlcədən doldurulur (URL-də şəxsi məlumat yoxdur). Səhifə `front/pages/registration-link` (410/404).
+  - Admin: Registration links (menyu + roster-də düymə): yarat, yeni link modalı (Copy, WhatsApp, geri sayım), Copy/Details/Revoke/New link, müddət tənzimləmələri (`edit-settings`).
+  - Testlər: `RegistrationLinkTest` (9, AT-12 daxil).
+
 ## 5. UI qaydaları (ortaq CSS)
 
 - **Fayl:** `public/assets/css/admin-crm.css`. `admin/includes/header` vasitəsilə bütün admin səhifələrinə yüklənir.

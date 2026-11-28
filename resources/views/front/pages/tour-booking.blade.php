@@ -12,7 +12,8 @@
   $label = 'mb-1.5 block text-sm font-semibold text-ink-800';
   $wizard = [
     'departures' => $departuresPayload,
-    'old' => array_merge(session()->getOldInput(), ['tour_departure_id' => old('tour_departure_id', $selectedDepartureId)]),
+    // A registration link with a known customer pre-fills name and email (from the server, never from the URL).
+    'old' => array_merge(session()->getOldInput() ?: (($registrationLink ?? null)['prefill'] ?? []), ['tour_departure_id' => old('tour_departure_id', $selectedDepartureId)]),
     'errors' => $errors->getMessages(),
     'depositPerPerson' => $tour->deposit_per_person ? (float) $tour->deposit_per_person : null,
     'depositPercent' => min(100, max(0, (int) setting('default_deposit_percent', 50))),
@@ -55,6 +56,13 @@
         </template>
       </ol>
       <p class="mt-2 text-sm font-semibold text-brand-600 sm:hidden" x-text="'Step ' + step + ' of ' + steps.length + ': ' + steps[step - 1]"></p>
+
+      {{-- Registration links (CRM §18): the deadline, or why the link no longer works. --}}
+      @if($errors->has('registration_link') || session('warning'))
+        <div class="mt-6 rounded-2xl border border-ink-100 bg-brand-50 p-4 text-sm text-ink-900" role="alert"><span class="font-semibold">{{ $errors->first('registration_link') ?: session('warning') }}</span> You can still book any open date below, or contact us.</div>
+      @elseif(!empty($registrationLink))
+        <div class="mt-6 rounded-2xl border border-ink-100 bg-brand-50 p-4 text-sm text-ink-900" role="status"><span class="font-semibold">Private registration link.</span> This form is for the date shown and stays open until {{ $registrationLink['until']->format('g:i A') }}. Please finish your booking before then.</div>
+      @endif
 
       <form method="post" action="{{ route('front.tours.book.store', $tour->slug) }}" enctype="multipart/form-data" novalidate @submit="submit($event)"
             class="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">

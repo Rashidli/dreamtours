@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\RegistrationLinks;
 use App\Http\Controllers\Concerns\SharesFrontLayout;
 use App\Models\Booking;
 use App\Models\LegalDocument;
@@ -39,7 +40,19 @@ class BookingPageController extends Controller
         }
         $tour = $this->tour($slug);
 
-        if ($tour->is_private || !$tour->departures->contains(fn (TourDeparture $d) => $d->is_bookable)) {
+        // A private registration link (CRM §18) opened in this browser: the form is for that one date only,
+        // also on private tours. A link that ran out is dropped and the normal booking page shows.
+        $link = RegistrationLinks::fromSession($request, $tour->id);
+        if ($link && ($problem = RegistrationLinks::problem($link, submitting: true))) {
+            $request->session()->forget(RegistrationLinks::SESSION);
+            session()->now('warning', $problem);
+            $link = null;
+        }
+        if ($link) {
+            $tour->setRelation('departures', $tour->departures->where('id', $link->tour_departure_id)->values());
+        }
+
+        if ((!$link && $tour->is_private) || !$tour->departures->contains(fn (TourDeparture $d) => $d->is_bookable)) {
             return redirect()->route('front.tours.show', $slug)->with('message', 'This tour has no open dates right now — ask us and we will tell you when booking opens.');
         }
 
@@ -63,6 +76,10 @@ class BookingPageController extends Controller
                 'pickups' => $d->availablePickupPoints()->pluck('id')->map(fn ($id) => (string) $id)->values(),
             ])->values(),
             'agreements' => $this->agreements($tour),
+            'registrationLink' => $link ? [
+                'until' => ($link->opened_at ?? now())->copy()->addMinutes(RegistrationLinks::graceMinutes())->timezone(\App\Http\Controllers\Admin\ActivityLogController::DISPLAY_TIMEZONE),
+                'prefill' => $link->customer ? ['email' => $link->customer->email, 'passengers' => [['first_name' => $link->customer->first_name, 'last_name' => $link->customer->last_name]]] : [],
+            ] : null,
         ] + $this->layoutData());
     }
 
@@ -73,6 +90,23 @@ class BookingPageController extends Controller
         // A second click or a resent form must not create a second booking.
         if ($request->filled('submission_token') && ($existing = Booking::where('submission_token', $request->input('submission_token'))->first())) {
             return $this->thankYouRedirect($existing);
+        }
+
+        // Registration link (CRM §18): checked again now — the date must be the link's, and one live booking per email.
+        $link = RegistrationLinks::fromSession($request, $tour->id);
+        if ($link) {
+            if ($problem = RegistrationLinks::problem($link, submitting: true)) {
+                $request->session()->forget(RegistrationLinks::SESSION);
+                throw ValidationException::withMessages(['registration_link' => $problem]);
+            }
+            if ($request->integer('tour_departure_id') !== $link->tour_departure_id) {
+                throw ValidationException::withMessages(['tour_departure_id' => 'This registration link is for another date.']);
+            }
+            if ($request->filled('email') && RegistrationLinks::duplicate($link->departure, (string) $request->input('email'))) {
+                throw ValidationException::withMessages(['email' => 'A booking with this email already exists for this date. Please contact us if you need to change it.']);
+            }
+        } elseif ($tour->is_private) {
+            abort(404);
         }
 
         $departure = $tour->departures->firstWhere('id', $request->integer('tour_departure_id'));
@@ -142,7 +176,7 @@ class BookingPageController extends Controller
             throw ValidationException::withMessages(['whatsapp' => 'Please enter a complete WhatsApp number for the selected country.']);
         }
 
-        $booking = DB::transaction(function () use ($request, $tour, $data, $phone, $whatsapp, $emergencyPhone, $agreements) {
+        $booking = DB::transaction(function () use ($request, $tour, $data, $phone, $whatsapp, $emergencyPhone, $agreements, $link) {
             // Lock the date so two people booking the last seats at once cannot both get them.
             $departure = $tour->departures()->open()->with(['prices', 'pickupPoints', 'tour.pickupPoints'])->lockForUpdate()->find($data['tour_departure_id']);
             if (!$departure || !$departure->is_bookable) {
@@ -207,6 +241,10 @@ class BookingPageController extends Controller
                 'waiver_text' => $tour->hasWaiver() ? trim(($tour->waiver_title ? $tour->waiver_title."\n\n" : '').$tour->waiver) : null,
             ]);
 
+            if ($link) {
+                RegistrationLinks::claim($link->id, $booking); // locks and re-checks the link; a refusal undoes the booking
+            }
+
             // The deposit screenshot is a claim, not money received (§7): staff verify it in the payment ledger.
             BookingMoney::record($booking, ['amount' => $quote->deposit, 'method' => 'etransfer', 'proof_path' => $booking->payment_proof, 'note' => 'Screenshot uploaded by the customer with the booking.'], null, confirmed: false);
 
@@ -234,6 +272,9 @@ class BookingPageController extends Controller
             return $booking;
         });
 
+        if ($link) {
+            $request->session()->forget(RegistrationLinks::SESSION);
+        }
         BookingMail::submitted($booking);
         Leads::fromWebsiteBooking($booking);
 
