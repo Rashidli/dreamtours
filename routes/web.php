@@ -90,8 +90,21 @@ Route::prefix('admin')->group(function () {
     // At most 6 attempts a minute per visitor, so passwords cannot be guessed at speed.
     Route::post('/login', [AuthController::class, 'login_submit'])->middleware(['guest', 'throttle:6,1'])->name('login_submit');
 
-    Route::middleware('auth')->group(function () {
+    // Two-factor screens: signed in with a password, before the code (CRM §24).
+    Route::middleware('auth')->prefix('two-factor')->name('two-factor.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\TwoFactorController::class, 'challenge'])->name('challenge');
+        Route::post('/', [\App\Http\Controllers\Admin\TwoFactorController::class, 'verify'])->middleware('throttle:10,1')->name('verify');
+        Route::get('setup', [\App\Http\Controllers\Admin\TwoFactorController::class, 'setup'])->name('setup');
+        Route::post('setup', [\App\Http\Controllers\Admin\TwoFactorController::class, 'confirm'])->middleware('throttle:10,1')->name('confirm');
+    });
+
+    Route::middleware(['auth', 'two-factor'])->group(function () {
         Route::get('/home', [PageController::class, 'home'])->name('home');
+        Route::get('security', [\App\Http\Controllers\Admin\TwoFactorController::class, 'manage'])->name('security.manage');
+        Route::post('security/recovery-codes', [\App\Http\Controllers\Admin\TwoFactorController::class, 'newCodes'])->name('security.codes');
+        Route::post('security/disable', [\App\Http\Controllers\Admin\TwoFactorController::class, 'disable'])->name('security.disable');
+        Route::post('security/roles', [\App\Http\Controllers\Admin\TwoFactorController::class, 'roles'])->name('security.roles');
+        Route::post('users/{user}/two-factor-reset', [\App\Http\Controllers\Admin\TwoFactorController::class, 'reset'])->name('security.reset');
         Route::get('search', [\App\Http\Controllers\Admin\SearchController::class, 'index'])->name('admin.search');
         Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('activity-history', [\App\Http\Controllers\Admin\ActivityLogController::class, 'index'])->name('activity-log.index');

@@ -35,6 +35,8 @@ class User extends Authenticatable
      * @var array<int, string>
      */
     protected $hidden = [
+        'two_factor_secret',
+        'two_factor_recovery_codes',
         'password',
         'remember_token',
     ];
@@ -47,6 +49,7 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'two_factor_confirmed_at' => 'datetime',
     ];
     /** A referral partner's portal login (CRM §17). */
     public function partner() { return $this->belongsTo(Partner::class); }

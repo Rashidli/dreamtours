@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'frontend.copy' => ReplaceFrontendCopy::class,
+            'two-factor' => \App\Http\Middleware\EnsureTwoFactor::class,
         ]);
         // One-click unsubscribe from mail apps posts without a CSRF token; the link itself is signed (CASL, CRM §24).
         $middleware->validateCsrfTokens(except: ['unsubscribe/*']);

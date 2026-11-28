@@ -114,4 +114,10 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    | Two-factor sign-in for high-privilege roles (CRM §24). Always on for the website; off only in the test
+    | suite (phpunit.xml), whose two-factor tests switch it on. Never decided at config-cache time.
+    */
+    'two_factor_enforced' => (bool) env('TWO_FACTOR_ENFORCED', true),
+
 ];

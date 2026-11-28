@@ -145,6 +145,7 @@
                         </div>
                         <div class="dropdown-divider"></div>
                         <a class="dropdown-item" href="{{ url('/') }}" target="_blank" rel="noopener"><i class="ri-external-link-line align-middle me-1"></i> View website</a>
+                        <a class="dropdown-item" href="{{ route('security.manage') }}"><i class="ri-shield-keyhole-line align-middle me-1"></i> Sign-in security</a>
                         <a class="dropdown-item text-danger" href="{{route('logout')}}"><i class="ri-logout-box-r-line align-middle me-1"></i> Log out</a>
                     </div>
                 </div>

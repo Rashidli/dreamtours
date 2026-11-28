@@ -364,3 +364,12 @@ sudo -u www-data php artisan up
 - **Köhnə domen `tours.microcode.az` (2026-11-28):** bu serverdə ona heç bir keçid qalmayıb (baza hər iki mühitdə tam skan, kod, `storage/app`, canlı sitemap-dəki 38 səhifə). Düzəlişlər: rəy 3 → `reviews/review-1.jpg` (eyni fayl artıq var idi), rəy 59 (silinmiş test spamı, şəkli heç yerdə yox) → `NULL`, pickup 3 xəritəsi → Google Maps axtarışı (270 Wilson Ave), təlimat/hesabat linkləri → dreamtourpa.com. Backup: `/root/backups/*before-domain-fix-20261128-094526*`. Köhnə domen başqa serverdədir (38.242.194.203), bu serverdən oraya giriş yoxdur; bağlamaq (tövsiyə: 301 → dreamtourpa.com) istifadəçi/hostinq tərəfindən edilməlidir.
 - **SMTP:** `noreply@dreamtourpa.com` məlumatları gözlənilir. Production-da `MAIL_MAILER=log`-dur, e-poçtlar `storage/logs/mail-*.log`-a yazılır.
 - **DNS:** `_dmarc` TXT qeydi yoxdur.
+
+### §24a — İki faktorlu giriş (MFA) — staging (2026-11-28)
+- Migration `2026_11_28_000012`: `users.two_factor_secret` (şifrəli), `two_factor_recovery_codes` (yalnız SHA-256 hash), `two_factor_confirmed_at`, `two_factor_last_step`; setting `mfa_required_roles` = `superadmin,admin,Accountant`.
+- `App\Support\TwoFactor` — TOTP (RFC 6238, 6 rəqəm/30 san., ±1 addım), kod iki dəfə işləmir, 8 bərpa kodu (bir dəfəlik), 5 səhvdən sonra 5 dəq. kilid.
+- `EnsureTwoFactor` middleware (`two-factor`) bütün admin qrupunda; `/admin/two-factor` (kod), `/admin/two-factor/setup` (QR — qrcodejs cdnjs, SRI yoxlanılıb), `/admin/security` (idarə, superadmin üçün rol seçimi), istifadəçi redaktəsində "Reset two-factor" (yalnız superadmin, activity log-da).
+- Login yeni sessiyada kodu tələb edir; logout sessiyanı tam bitirir.
+- Testlərdə `TWO_FACTOR_ENFORCED=false` (phpunit.xml); `TwoFactorTest` (6) özü açır. Konsol alətləri (render.php) yoxlanılmır.
+- **DEPLOY QEYDİ:** prod-a çıxan kimi superadmin/admin/Accountant istifadəçiləri növbəti səhifədə QR quraşdırmalıdır (telefonda authenticator tətbiqi lazımdır). Telefon itərsə superadmin reset edir; superadmin özü itirərsə — bərpa kodları, yoxsa serverdə `users.two_factor_*` sahələrini NULL etmək.
+
