@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Mail\TemplatedMessage;
 use App\Models\Message;
 use App\Support\Activity;
+use App\Support\Consent;
 use App\Support\Alerts;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -35,6 +36,12 @@ class SendMessage implements ShouldQueue
         $message = Message::find($this->messageId);
         if (!$message || !in_array($message->status, ['queued', 'failed'], true)) {
             return; // already sent, or cancelled meanwhile
+        }
+        // Campaigns can take hours to go out: whoever unsubscribed (or was blocked) meanwhile is skipped (CASL).
+        if (str_starts_with($message->source, 'campaign:') && $message->customer && ($why = Consent::blocked($message->customer, 'email'))) {
+            $message->forceFill(['status' => 'cancelled', 'failure_reason' => 'Not sent: '.$why.' at the time of sending.'])->save();
+
+            return;
         }
         $message->forceFill(['attempts' => $message->attempts + 1])->save();
         Mail::to($message->recipient, $message->recipient_name)->send(new TemplatedMessage($message));

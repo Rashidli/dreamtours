@@ -229,6 +229,15 @@ Route::prefix('admin')->group(function () {
         Route::get('do-not-contact', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'suppressions'])->name('suppressions.index');
         Route::post('do-not-contact', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'suppress'])->name('suppressions.store');
         Route::delete('do-not-contact/{suppression}', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'unsuppress'])->name('suppressions.destroy');
+        Route::get('campaigns', [\App\Http\Controllers\Admin\CampaignController::class, 'index'])->name('campaigns.index');
+        Route::get('campaigns/create', [\App\Http\Controllers\Admin\CampaignController::class, 'create'])->name('campaigns.create');
+        Route::post('campaigns', [\App\Http\Controllers\Admin\CampaignController::class, 'store'])->name('campaigns.store');
+        Route::post('campaigns/preview', [\App\Http\Controllers\Admin\CampaignController::class, 'preview'])->name('campaigns.preview');
+        Route::get('campaigns/{campaign}', [\App\Http\Controllers\Admin\CampaignController::class, 'show'])->name('campaigns.show');
+        Route::put('campaigns/{campaign}', [\App\Http\Controllers\Admin\CampaignController::class, 'update'])->name('campaigns.update');
+        Route::post('campaigns/{campaign}/test', [\App\Http\Controllers\Admin\CampaignController::class, 'test'])->middleware('throttle:10,1')->name('campaigns.test');
+        Route::post('campaigns/{campaign}/send', [\App\Http\Controllers\Admin\CampaignController::class, 'send'])->name('campaigns.send');
+        Route::post('campaigns/{campaign}/cancel', [\App\Http\Controllers\Admin\CampaignController::class, 'cancel'])->name('campaigns.cancel');
         // Accounting (CRM §21)
         Route::get('expenses', [\App\Http\Controllers\Admin\ExpenseController::class, 'index'])->name('expenses.index');
         Route::get('expenses/create', [\App\Http\Controllers\Admin\ExpenseController::class, 'create'])->name('expenses.create');

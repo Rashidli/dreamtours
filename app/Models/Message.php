@@ -44,6 +44,10 @@ class Message extends Model
             'resend' => 'Resent by '.($this->creator?->name ?? 'staff'),
             'rule' => 'Rule: '.(MessageRule::where('key', strtok($rest, ':'))->value('name') ?? $rest).(str_contains($rest, ':') ? ' ('.self::offsetLabel(substr($rest, strpos($rest, ':') + 1)).')' : ''),
             'system' => 'Automatic: '.\Illuminate\Support\Str::headline($rest),
+            'campaign' => 'Campaign: '.(Campaign::whereKey((int) $rest)->value('name') ?? '#'.$rest),
+            'campaign_test' => 'Campaign test: '.(Campaign::whereKey((int) $rest)->value('name') ?? '#'.$rest),
+            'stop_change' => 'Trip time change',
+            'reminder' => 'Trip reminder',
             default => $this->source,
         };
     }

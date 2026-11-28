@@ -81,3 +81,15 @@ Son yenilənmə: 28 noyabr 2026.
 ## 8. Bələdçilər
 
 - [ ] `{Trip Guides}` dəyişəni: dərc olunmuş qonaq bələdçisi olan tur üçün **Itinerary available** şablonuna `{Trip Guides}` əlavə et, özünə göndər — link işləyir, bələdçi səhifəsi açılır. Bələdçi modulu özü məktub göndərmir.
+
+## 9. Marketinq kampaniyaları (CRM §19, CASL)
+
+| # | Nə vaxt | Kimə | Kod | Necə test edək | Gözlənilən |
+|---|---|---|---|---|---|
+| 9.1 | Kampaniyada **Send test** | Yazılan işçi ünvanı | `Campaigns::sendTest()` (source `campaign_test:`) | Özünə test göndər | Mövzu "[Test] …", nəticələrdə sayılmır |
+| 9.2 | **Send now** | Seqmentdə e-poçt razılığı olan, ünvanı düzgün, do-not-contact və bloklayan statusu olmayanlar | `Campaigns::start()` → `SendMessage` (dəqiqədə `campaign_rate_per_minute`) | 2–3 test müştərisi ilə seqment (biri razılıqsız, biri do-not-contact) | Yalnız razılığı olan alır; sonunda göndərən məlumatı və **şəxsi Unsubscribe linki** |
+| 9.3 | Gmail-də "Unsubscribe" düyməsi | — | `List-Unsubscribe` + `List-Unsubscribe-Post` başlıqları, `/unsubscribe/{id}` | 9.2 məktubunda Gmail-in yuxarıdakı "Unsubscribe" düyməsini bas | Müştərinin e-poçt razılığı geri götürülür, tarixçədə "Unsubscribe link" |
+| 9.4 | Məktubdakı Unsubscribe linki | — | `UnsubscribeController` | Linki aç → "Unsubscribe" / "email, SMS and WhatsApp" | Təsdiq səhifəsi; sonrakı kampaniya bu şəxsə getmir, bron məktubları getməyə davam edir |
+| 9.5 | **Schedule** | Eyni | `campaigns:dispatch-due` (hər dəqiqə, cron lazımdır) | 5 dəq sonraya planla | Vaxtında başlayır |
+| 9.6 | Göndərmə zamanı abunədən çıxan | — | `SendMessage` göndərmədən əvvəl `Consent::blocked()` | Böyük seqmentdə göndərmə gedərkən bir alıcını unsubscribe et | Ona getmir: "Not sent: No Email opt-in at the time of sending" |
+

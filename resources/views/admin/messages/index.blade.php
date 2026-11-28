@@ -35,7 +35,7 @@
       <input class="form-control" type="search" name="q" value="{{ $f['q'] ?? '' }}" placeholder="Search recipient, subject or booking reference" aria-label="Search">
       <select class="form-select" name="source" aria-label="Source" onchange="this.form.submit()">
         <option value="">Any source</option>
-        @foreach(['manual' => 'Sent by staff', 'rule' => 'Reminder rules', 'system' => 'Automatic emails', 'resend' => 'Resent'] as $v => $l)<option value="{{ $v }}" @selected(($f['source'] ?? '') === $v)>{{ $l }}</option>@endforeach
+        @foreach(['manual' => 'Sent by staff', 'rule' => 'Reminder rules', 'system' => 'Automatic emails', 'resend' => 'Resent', 'campaign' => 'Campaigns', 'stop_change' => 'Trip time changes', 'reminder' => 'Trip reminders'] as $v => $l)<option value="{{ $v }}" @selected(($f['source'] ?? '') === $v)>{{ $l }}</option>@endforeach
       </select>
       <button class="btn btn-primary"><i class="ri-search-line"></i><span class="d-none d-md-inline ms-1">Search</span></button>
       @if(array_filter($f))<a class="btn btn-light" href="{{ route('messages.index') }}" title="Clear filters" aria-label="Clear filters"><i class="ri-close-line"></i></a>@endif

@@ -25,3 +25,5 @@ Illuminate\Support\Facades\Schedule::command('bookings:send-seat-notices --days=
 Illuminate\Support\Facades\Schedule::command('messages:run-rules')->dailyAt('09:00')->timezone('America/Toronto');
 // Trip-day reminders (Day plan › trip alerts): checked every minute; each one only in its own 5-minute window.
 Illuminate\Support\Facades\Schedule::command('trip:send-reminders')->everyMinute()->withoutOverlapping();
+// Scheduled marketing campaigns (Marketing › Campaigns).
+Illuminate\Support\Facades\Schedule::command('campaigns:dispatch-due')->everyMinute()->withoutOverlapping();

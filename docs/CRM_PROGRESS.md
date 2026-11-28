@@ -306,6 +306,13 @@ sudo -u www-data php artisan up
   - Admin: Marketing › Segments (qurucu + canlı auditoriya + ilk 25 nəfər), Do not contact; müştəri səhifəsində kanal üzrə vəziyyət, tarixçə, "Record consent" (necə alındığı məcburi).
   - Testlər: `MarketingSegmentTest` (5). Növbəti: 3d kampaniyalar (seqment → e-poçt, CASL footer + List-Unsubscribe, göndərmə limiti, panel).
 
+- **Modul 3d Kampaniyalar (§19)** staging-də (2026-11-28), production-a çıxmayıb:
+  - `campaigns` (draft → scheduled → sending → sent | cancelled; `segment_snapshot`, `audience_count`, `rate_per_minute`), hər alıcı `messages`-də `campaign:{id}` (dedupe `campaign:{id}:{customer}`), testlər `campaign_test:{id}`. İcazələr `list/edit-campaigns` (Sales Manager), `send-campaigns` (admin). Tənzimləmə `campaign_rate_per_minute` (60).
+  - `App\Support\Campaigns`: auditoriya = `Segments::eligibleQuery` (başlayan anda), dəyişənlər `{First Name}`, `{Upcoming Tours}` (hər göndərişdə yenidən hesablanır) və s.; CASL footer (göndərən + şəxsi unsubscribe) avtomatik və redaktə olunmur; gecikmə `intdiv(n, rate)*60`; `stats()` — status sayları + alıcıların 30 gün ərzində bronları/gəliri ("possible result"); açılma/klik izlənmir.
+  - `SendMessage`: kampaniya məktubu göndərilməzdən əvvəl `Consent::blocked()` yenidən yoxlanır → `cancelled`. `TemplatedMessage`: `List-Unsubscribe` + `List-Unsubscribe-Post`. `Messages::queueTo()` (bronsuz göndəriş). Əmr `campaigns:dispatch-due` hər dəqiqə.
+  - UI: Marketing › Campaigns (siyahı, redaktor: seqment, mövzu, mətn, dəyişənlər, canlı auditoriya + önizləmə, Send test, Send now / Schedule; hesabat: alıcılar, göndərilən, gözləyən, göndərilməyən/uğursuz, 30 günlük bronlar, Stop sending). Sent messages-də "Campaigns" filtri.
+  - Testlər: `CampaignTest` (4). `docs/EMAIL_TEST_CHECKLIST.md` §9.
+
 ## 5. UI qaydaları (ortaq CSS)
 
 - **Fayl:** `public/assets/css/admin-crm.css`. `admin/includes/header` vasitəsilə bütün admin səhifələrinə yüklənir.

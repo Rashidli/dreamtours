@@ -29,7 +29,7 @@ class MessageController extends Controller
         $f = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(array_keys(Message::STATUSES))],
-            'source' => ['nullable', Rule::in(['manual', 'rule', 'system', 'resend'])],
+            'source' => ['nullable', Rule::in(['manual', 'rule', 'system', 'resend', 'campaign', 'stop_change', 'reminder'])],
             'booking' => ['nullable', 'integer'],
             'departure' => ['nullable', 'integer'],
         ]);

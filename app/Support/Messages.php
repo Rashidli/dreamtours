@@ -180,6 +180,25 @@ class Messages
         return $message;
     }
 
+    /**
+     * A message to a person rather than about a booking (campaigns, tests). $delay spreads large sends out.
+     */
+    public static function queueTo(string $email, ?string $name, string $subject, string $body, string $source, ?User $by = null, ?\App\Models\Customer $customer = null, ?string $dedupeKey = null, int $delaySeconds = 0): ?Message
+    {
+        try {
+            $message = Message::create([
+                'channel' => 'email', 'source' => $source, 'recipient' => $email, 'recipient_name' => $name,
+                'customer_id' => $customer?->id, 'subject' => $subject, 'body' => $body, 'status' => 'queued',
+                'dedupe_key' => $dedupeKey, 'created_by' => $by?->id,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return null;
+        }
+        SendMessage::dispatch($message->id)->delay($delaySeconds)->afterCommit();
+
+        return $message;
+    }
+
     /** Send the same text again (a failed message, or one the guest says they never got). */
     public static function resend(Message $original, User $by): Message
     {
