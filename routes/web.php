@@ -215,6 +215,19 @@ Route::prefix('admin')->group(function () {
         Route::post('alerts/done', [\App\Http\Controllers\Admin\AlertController::class, 'completeAll'])->name('alerts.complete-all');
         Route::post('alerts/settings', [\App\Http\Controllers\Admin\AlertController::class, 'settings'])->name('alerts.settings');
         Route::post('alerts/{alert}/done', [\App\Http\Controllers\Admin\AlertController::class, 'complete'])->name('alerts.complete');
+        // Accounting (CRM §21)
+        Route::get('expenses', [\App\Http\Controllers\Admin\ExpenseController::class, 'index'])->name('expenses.index');
+        Route::get('expenses/create', [\App\Http\Controllers\Admin\ExpenseController::class, 'create'])->name('expenses.create');
+        Route::post('expenses', [\App\Http\Controllers\Admin\ExpenseController::class, 'store'])->name('expenses.store');
+        Route::post('expenses/approve', [\App\Http\Controllers\Admin\ExpenseController::class, 'approve'])->name('expenses.approve');
+        Route::post('expense-categories', [\App\Http\Controllers\Admin\ExpenseController::class, 'storeCategory'])->name('expense-categories.store');
+        Route::put('expense-categories/{category}', [\App\Http\Controllers\Admin\ExpenseController::class, 'updateCategory'])->name('expense-categories.update');
+        Route::get('expenses/{expense}/edit', [\App\Http\Controllers\Admin\ExpenseController::class, 'edit'])->name('expenses.edit');
+        Route::put('expenses/{expense}', [\App\Http\Controllers\Admin\ExpenseController::class, 'update'])->name('expenses.update');
+        Route::post('expenses/{expense}/reject', [\App\Http\Controllers\Admin\ExpenseController::class, 'reject'])->name('expenses.reject');
+        Route::post('expenses/{expense}/void', [\App\Http\Controllers\Admin\ExpenseController::class, 'void'])->name('expenses.void');
+        Route::get('expenses/{expense}/receipt', [\App\Http\Controllers\Admin\ExpenseController::class, 'receipt'])->name('expenses.receipt');
+        Route::get('departures/{departure}/finance', [\App\Http\Controllers\Admin\DepartureFinanceController::class, 'show'])->name('departures.finance');
         // Destination guide library
         Route::get('guides', [\App\Http\Controllers\Admin\GuideController::class, 'index'])->name('guides.index');
         Route::get('guides/create', [\App\Http\Controllers\Admin\GuideController::class, 'create'])->name('guides.create');

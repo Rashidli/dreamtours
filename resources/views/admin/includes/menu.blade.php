@@ -45,6 +45,12 @@
     @can('list-visa-enquiries')<li><a href="{{route('visa-enquiries.index')}}"><i class="ri-question-answer-line"></i><span>Visa enquiries</span></a></li>@endcan
     @can('list-contacts')<li><a href="{{route('contacts.index')}}"><i class="ri-mail-line"></i><span>Contact requests</span></a></li>@endcan
 
+    @canany(['list-expenses', 'view-finance-dashboard'])<li class="menu-title">Accounting</li>@endcanany
+    @can('list-expenses')
+      @php($expensesWaiting = \App\Models\Expense::where('status', 'pending')->count())
+      <li><a href="{{ route('expenses.index') }}"><i class="ri-bill-line"></i>@if($expensesWaiting)<span class="badge rounded-pill bg-warning float-end" title="Expenses waiting for approval">{{ $expensesWaiting }}</span>@endif<span>Expenses</span></a></li>
+    @endcan
+
     @canany(['list-tours', 'list-guides', 'list-tour-categories', 'list-tour-filters', 'list-inclusions', 'list-destinations', 'list-transportations', 'list-pickup-points', 'list-visa-services'])<li class="menu-title">Tours</li>@endcanany
     @can('list-tours')<li><a href="{{route('tours.index')}}"><i class="ri-suitcase-line"></i><span>Tours & cruises</span></a></li>@endcan
     @if(Route::has('vehicle-layouts.index'))

@@ -284,6 +284,15 @@ sudo -u www-data php artisan up
   - Admin: Guides (Tours qrupunda), forma (CKEditor `js-editor`, fayllar, auditoriya, istiqamət, turlar). My trips-də "Guides" kartı. Sayt: `/guides/{slug}` (sitemap-də). Mesaj dəyişəni `{Trip Guides}`.
   - Testlər: `GuideLibraryTest` (4). Staging-də test bələdçisi `staging-test-guide`.
 
+### CRM Faza 3
+
+- **Modul 3a Xərclər və tarix üzrə mənfəət (§21)** staging-də (2026-11-28), production-a çıxmayıb:
+  - `expense_categories` (15 default, söndürülür), `expenses` (departure | shared | overhead; pending → approved / rejected; approved yalnız `void` olunur — silinmir, redaktə olunmur; qəbz `storage/app/private/expense-receipts`), `expense_allocations` (bölünən xərcin hissələri; `Finance::split` bərabər və ya sərnişinə görə, qəpik qalığı ilk tarixlərə — cəm həmişə dəqiq). İcazələr `list/create/approve-expenses`, `view-finance-dashboard`, `manage-expense-categories` (admin, Accountant). Sales/Content/Leader/Partner — 403.
+  - `App\Support\Finance::forDepartures()`: booked (`total_amount − discount_amount`, ləğv yox), collected (`amount_paid`, ləğv olunmuş bronlarda saxlanan pul daxil), outstanding, approved xərclər (birbaşa + bölgü), komissiyalar (reversed xaric), projected = booked − xərc − komissiya, cash position = collected − xərc − komissiya; tarix keçibsə "profit". Hamısı SQL cəmləri + bcmath.
+  - UI: Accounting › Expenses (filtrlər, filtrlənmiş cəmlər, toplu təsdiq, Details modal, rədd/void səbəb ilə, kateqoriyalar), `/admin/departures/{id}/finance` (§21 nümunəsi formatında cədvəl + əməliyyatlar), roster-də "Finance" düyməsi.
+  - Testlər: `FinanceTest` (5) — spesifikasiyanın nümunəsi (2400/2000/400/1450/100 → 850/450) dəqiq alınır.
+  - Növbəti: 3b maliyyə paneli (dövr filtrləri, overhead, reklam xərci, net profit, qrafiklər, Excel/CSV/PDF, rəqəmə klik → əməliyyatlar).
+
 ## 5. UI qaydaları (ortaq CSS)
 
 - **Fayl:** `public/assets/css/admin-crm.css`. `admin/includes/header` vasitəsilə bütün admin səhifələrinə yüklənir.

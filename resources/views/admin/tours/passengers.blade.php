@@ -36,6 +36,7 @@
       <a class="btn btn-outline-primary" href="{{ route('seating.show', $departure) }}"><i class="ri-layout-grid-line me-1"></i>Seating{{ $departure->vehicles->isNotEmpty() ? ' ('.$departure->vehicles->count().' '.str('bus')->plural($departure->vehicles->count()).')' : '' }}</a>
       <a class="btn btn-light" href="{{ route('my-trips.show', $departure) }}"><i class="ri-map-2-line me-1"></i>Leader view</a>
       <a class="btn btn-light" href="{{ route('trip-plan.show', $departure) }}"><i class="ri-route-line me-1"></i>Day plan</a>
+      @can('view-finance-dashboard')<a class="btn btn-light" href="{{ route('departures.finance', $departure) }}"><i class="ri-funds-line me-1"></i>Finance</a>@endcan
       @can('send-messages')<a class="btn btn-light" href="{{ route('messages.compose', ['departure' => $departure->id]) }}"><i class="ri-mail-send-line me-1"></i>Message passengers</a>@endcan
       @can('manage-registration-links')<a class="btn btn-light" href="{{ route('registration-links.index', ['departure' => $departure->id]) }}"><i class="ri-link-m me-1"></i>Registration link</a>@endcan
       @unless($tourGone)
@@ -88,7 +89,7 @@
         <div class="btn-group">
           <a class="btn btn-light" href="{{ request()->fullUrlWithQuery(['export' => 'xlsx']) }}"><i class="ri-file-excel-2-line me-1"></i>Excel</a>
           <a class="btn btn-light" href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}">CSV</a>
-          <a class="btn btn-light" href="{{ request()->fullUrlWithQuery(['export' => 'pdf']) }}"><i class="ri-file-pdf-2-line me-1"></i>PDF</a>
+          <a class="btn btn-light" href="{{ request()->fullUrlWithQuery(['export' => 'pdf']) }}"><i class="ri-file-pdf-line me-1"></i>PDF</a>
         </div>
         <button type="button" class="btn btn-light" onclick="window.print()"><i class="ri-printer-line me-1"></i>Print</button>
       </div>

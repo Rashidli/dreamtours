@@ -43,6 +43,7 @@ class StaffRoles
             'list-bookings', 'list-payments', 'record-payments', 'confirm-payments', 'refund-payments', 'apply-discounts', 'view-financial-info', 'export-bookings',
             'list-customers', 'export-customers', 'list-tours', 'list-tour-departures',
             'list-partners', 'approve-commissions', 'pay-commissions',
+            'list-expenses', 'create-expenses', 'approve-expenses', 'view-finance-dashboard', 'manage-expense-categories',
         ],
         'Tour Leader' => ['list-assigned-departures', 'check-in-passengers', 'edit-trip-times'],
         'Referral Partner' => ['view-partner-portal'],

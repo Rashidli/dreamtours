@@ -180,7 +180,7 @@
         <h5 class="mb-0">Passengers <span class="text-muted fw-normal">({{ $rows->count() }}{{ $rows->count() !== $all->count() ? ' of '.$all->count() : '' }})</span></h5>
         <div class="d-flex gap-2 d-print-none">
           <a class="btn btn-outline-primary" href="{{ route('seating.show', $departure) }}"><i class="ri-layout-grid-line me-1"></i>Seat chart</a>
-          <div class="btn-group"><a class="btn btn-light" href="{{ request()->fullUrlWithQuery(['export' => 'pdf']) }}"><i class="ri-file-pdf-2-line me-1"></i>PDF</a><a class="btn btn-light" href="{{ request()->fullUrlWithQuery(['export' => 'xlsx']) }}">Excel</a></div>
+          <div class="btn-group"><a class="btn btn-light" href="{{ request()->fullUrlWithQuery(['export' => 'pdf']) }}"><i class="ri-file-pdf-line me-1"></i>PDF</a><a class="btn btn-light" href="{{ request()->fullUrlWithQuery(['export' => 'xlsx']) }}">Excel</a></div>
           <button class="btn btn-light" onclick="window.print()"><i class="ri-printer-line me-1"></i>Print</button>
         </div>
       </div>
