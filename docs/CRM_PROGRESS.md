@@ -242,7 +242,7 @@ sudo -u www-data php artisan up
   - `capacity_override` switch görünüşündədir;
   - oturacaq CSS-i (`.seat-plan`, `.pax-chip`, `.seat-legend`, `.seat-toast`) `admin-vehicles.css`-ə köçdü, `.stop-dot` `admin-crm.css`-də qaldı (My trips da işlədir).
   - Yoxlama: testlər 12 köhnə uğursuz (yeni yox); brauzer yoxlaması `/opt/admin-shots/bin/check-tasks.py` (JS xətası yox, native dialog yox).
-  - Hələ açıq: xəta səhifələri ictimai saytda da Polaris görünüşündədir; saytın öz dizaynında 404 istənilsə, ayrıca etmək lazımdır.
+  - Saytın xəta səhifələri (2026-11-28): `errors/front.blade.php` saytın header/footer-i ilə; `errors/layout` admin olmayan ünvanlarda onu try/catch içində render edir, alınmasa müstəqil səhifəyə düşür. `FrontPageController::globals()` public oldu. Testlər: `FrontErrorPageTest`.
 - **Production:** 2026-11-28 bir deploy ilə canlıya çıxdı (`94e71be`, backup `/root/backups/*before-full-release-20261128-091357*`). Production və `develop` yenidən eynidir; `admin-design`, `site-tasks`, `seo` kimi ayrıca xəttlərə artıq ehtiyac yoxdur.
 - **Agentlər üçün qeyd:** worktree-də `vendor` staging-ə symlink olduğundan `render.php` `App\` siniflərini staging-dən yükləyir. PHP dəyişikliyini yoxlamaq üçün `/opt/admin-shots/bin/robust-render-app.php` kimi worktree autoload-u ilə işləyən skriptdən istifadə et.
 
