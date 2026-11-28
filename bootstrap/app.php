@@ -30,5 +30,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('web', \App\Http\Middleware\RememberAttribution::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Error reporting (CRM §25): every reported error is also counted in Admin › System health (and still logged).
+        $exceptions->report(fn (\Throwable $e) => \App\Support\SystemHealth::recordError($e));
     })->create();

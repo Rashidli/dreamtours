@@ -381,3 +381,11 @@ sudo -u www-data php artisan up
 - `docs/PRIVACY_AND_DATA.md`: təchizatçılar, saxlama cədvəli (avtomatik silmə yoxdur), hüquqi yoxlama üçün açıq suallar.
 - Testlər: `PrivacyRequestTest` (5).
 
+### §25 — Eksportlar və etibarlılıq — staging (2026-11-28)
+- Eksport: xərclər (`/admin/expenses?export=xlsx|csv`, filtrə uyğun) və partnyor komissiyaları (tab və ya `status=all`). Qalıq borclar və ödəniş ledger CSV artıq var idi (Payments).
+- Migration `2026_11_28_000014`: `system_errors`, `system_heartbeats`, icazə `view-system-health`.
+- `App\\Support\\SystemHealth` + `/admin/system-health` (Team & access): scheduler, hər planlı iş (ScheduledTaskFinished/Failed listener), queue ping (`health:tick` hər dəqiqə, 5 dəqiqədən bir `QueuePing`), failed jobs, mail rejimi, xətalar (qruplaşdırılmış, "Mark fixed", yeni xəta → alert `system_error`), backup, bərpa testi, disk, debug.
+- `backup:database` — gündəlik 03:30 Toronto, `storage/app/backups`, 14 nüsxə. `scripts/restore-test.sh` (root, aylıq) — staging-də ilk test OK.
+- Düzəliş: `bookings:send-seat-notices` UTC 09:00 (Toronto 04:00) işləyirdi → indi Toronto 09:00.
+- `docs/DISASTER_RECOVERY.md`. **Cron hələ quraşdırılmayıb** — sağlamlıq səhifəsi bunu "Problem" kimi göstərir.
+

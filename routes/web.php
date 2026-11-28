@@ -253,6 +253,8 @@ Route::prefix('admin')->group(function () {
             return back()->with('message', 'New trip page link made — the old one no longer works.');
         })->name('bookings.trip-link');
         Route::post('customers/{customer}/consent', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'update'])->name('customers.consent');
+        Route::get('system-health', [\App\Http\Controllers\Admin\SystemHealthController::class, 'index'])->name('system-health.index');
+        Route::post('system-health/errors/{error}/resolve', [\App\Http\Controllers\Admin\SystemHealthController::class, 'resolve'])->whereNumber('error')->name('system-health.resolve');
         Route::get('privacy-requests', [\App\Http\Controllers\Admin\PrivacyRequestController::class, 'index'])->name('privacy-requests.index');
         Route::post('privacy-requests', [\App\Http\Controllers\Admin\PrivacyRequestController::class, 'store'])->name('privacy-requests.store');
         Route::post('privacy-requests/{privacyRequest}/link', [\App\Http\Controllers\Admin\PrivacyRequestController::class, 'link'])->name('privacy-requests.link');

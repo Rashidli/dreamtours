@@ -34,6 +34,7 @@ class Alerts
         'email_failed' => ['Email not delivered', 'ri-mail-close-line', 'danger', 'list-bookings'],
         'support_request' => ['Contact request', 'ri-mail-line', 'primary', 'list-contacts'],
         'privacy_request' => ['Privacy request', 'ri-shield-user-line', 'warning', 'manage-privacy-requests'],
+        'system_error' => ['Website error', 'ri-bug-line', 'danger', 'view-system-health'],
     ];
 
     /** How often the time-based checks (balance due, upcoming tours) run while staff use the admin. */

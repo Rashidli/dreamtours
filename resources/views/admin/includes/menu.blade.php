@@ -102,14 +102,15 @@
     @can('list-navigation')<li><a href="{{route('navigation-items.index')}}"><i class="ri-menu-line"></i><span>Navigation & footer</span></a></li>@endcan
     @can('list-legal-documents')<li><a href="{{route('legal-documents.index')}}"><i class="ri-file-shield-2-line"></i><span>Legal documents</span></a></li>@endcan
 
-    @canany(['list-settings', 'list-words', 'list-bookings', 'list-users', 'list-roles', 'list-permissions', 'list-activity-log'])<li class="menu-title">Settings</li>@endcanany
+    @canany(['list-settings', 'list-words', 'list-bookings', 'list-users', 'list-roles', 'list-permissions', 'list-activity-log', 'view-system-health'])<li class="menu-title">Settings</li>@endcanany
     @can('list-settings')<li><a href="{{route('settings.index')}}"><i class="ri-settings-3-line"></i><span>General settings</span></a></li>@endcan
-    @canany(['list-users','list-roles','list-permissions','list-activity-log'])
+    @canany(['list-users','list-roles','list-permissions','list-activity-log','view-system-health'])
     <li><a href="javascript:void(0)" class="has-arrow"><i class="ri-shield-user-line"></i><span>Team & access</span></a><ul class="sub-menu">
         @can('list-users')<li><a href="{{route('users.index')}}">Users</a></li>@endcan
         @can('list-roles')<li><a href="{{route('roles.index')}}">Roles</a></li>@endcan
         @can('list-permissions')<li><a href="{{route('permissions.index')}}">Permissions</a></li>@endcan
         @can('list-activity-log')<li><a href="{{route('activity-log.index')}}">Activity history</a></li>@endcan
+        @can('view-system-health')<li><a href="{{ route('system-health.index') }}">System health</a></li>@endcan
     </ul></li>
     @endcanany
     @can('list-bookings')<li><a href="{{route('email-previews.index')}}"><i class="ri-mail-open-line"></i><span>Email templates</span></a></li>@endcan

@@ -20,10 +20,13 @@ Artisan::command('inspire', function () {
 
 // Seat numbers go out 1–2 days before departure. Requires the standard
 // `* * * * * php artisan schedule:run` cron entry on the server.
-Illuminate\Support\Facades\Schedule::command('bookings:send-seat-notices --days=2')->dailyAt('09:00');
+Illuminate\Support\Facades\Schedule::command('bookings:send-seat-notices --days=2')->dailyAt('09:00')->timezone('America/Toronto');
 // Balance and other reminder rules (Messages › Reminder rules), once a day in the morning, Toronto time.
 Illuminate\Support\Facades\Schedule::command('messages:run-rules')->dailyAt('09:00')->timezone('America/Toronto');
 // Trip-day reminders (Day plan › trip alerts): checked every minute; each one only in its own 5-minute window.
 Illuminate\Support\Facades\Schedule::command('trip:send-reminders')->everyMinute()->withoutOverlapping();
 // Scheduled marketing campaigns (Marketing › Campaigns).
 Illuminate\Support\Facades\Schedule::command('campaigns:dispatch-due')->everyMinute()->withoutOverlapping();
+// System health (Admin › System health): scheduler heartbeat + queue worker ping, and a daily database dump.
+Illuminate\Support\Facades\Schedule::command('health:tick')->everyMinute();
+Illuminate\Support\Facades\Schedule::command('backup:database')->dailyAt('03:30')->timezone('America/Toronto')->withoutOverlapping();
