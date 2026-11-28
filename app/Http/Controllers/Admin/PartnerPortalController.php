@@ -52,7 +52,7 @@ class PartnerPortalController extends Controller
             'leads' => Lead::where('partner_id', $partner->id)->with('stage')->latest('id')->take(20)->get(),
             'commissions' => PartnerCommission::with(['booking:id,reference,tour_id,tour_departure_id', 'booking.tour.translations', 'booking.departure'])->where('partner_id', $partner->id)->latest('id')->take(100)->get(),
             'payouts' => $partner->payouts()->get(),
-            'departures' => TourDeparture::with('tour.translations')->where('departs_at', '>=', now())->orderBy('departs_at')->limit(150)->get()->filter(fn ($d) => $d->tour && $d->is_bookable),
+            'departures' => TourDeparture::with('tour.translations')->where('departs_at', '>=', \App\Support\TripTime::now())->orderBy('departs_at')->limit(150)->get()->filter(fn ($d) => $d->tour && $d->is_bookable),
             'links' => RegistrationLink::with('departure.tour.translations')->where('partner_id', $partner->id)->where('created_at', '>=', now()->subDay())->latest('id')->take(10)->get(),
         ]);
     }

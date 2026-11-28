@@ -208,7 +208,7 @@ class ManualBookingController extends Controller
     public static function departureOptions(): array
     {
         return TourDeparture::with(['tour.translations', 'tour.pickupPoints.translations', 'pickupPoints.translations', 'prices'])
-            ->where('departs_at', '>=', now())->whereNotIn('status', ['cancelled'])->orderBy('departs_at')->get()
+            ->where('departs_at', '>=', \App\Support\TripTime::now())->whereNotIn('status', ['cancelled'])->orderBy('departs_at')->get()
             ->mapWithKeys(fn (TourDeparture $d) => [$d->id => [
                 'id' => $d->id,
                 'tour' => $d->tour?->name,

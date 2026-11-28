@@ -59,7 +59,7 @@ class LandingPageController extends Controller
     {
         return view('admin.landing.form', [
             'page' => $page,
-            'tours' => Tour::with(['translations', 'departures' => fn ($q) => $q->where('departs_at', '>', now())->orderBy('departs_at')])->where('status', 'published')->get()->sortBy('name'),
+            'tours' => Tour::with(['translations', 'departures' => fn ($q) => $q->where('departs_at', '>', \App\Support\TripTime::now())->orderBy('departs_at')])->where('status', 'published')->get()->sortBy('name'),
             'staff' => User::whereHas('roles', fn ($q) => $q->whereIn('name', ['superadmin', 'admin', 'Sales Manager']))->orderBy('name')->get(['id', 'name']),
             'types' => LandingPages::SECTIONS,
         ]);

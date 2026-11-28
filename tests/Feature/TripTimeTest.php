@@ -86,4 +86,17 @@ class TripTimeTest extends TestCase
         $rule->update(['is_active' => true, 'days_before' => [7], 'on_due_date' => false]);
         $this->assertSame([$booking->id], Messages::dueForRule($rule->fresh())->pluck('booking.id')->all());
     }
+
+    public function test_a_trip_later_today_is_still_open_in_php_and_in_sql(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-12 07:00', 'America/Toronto')); // 12:00 UTC
+        $later = $this->trip('2026-12-12 10:00:00');  // 10 AM Toronto — still 3 hours away
+        $gone = $this->trip('2026-12-12 06:00:00');   // 6 AM Toronto — has left
+        $this->assertTrue($later->fresh()->departs_at->isFuture());
+        $this->assertTrue($gone->fresh()->departs_at->isPast());
+        $this->assertTrue($later->fresh()->departs_at->isToday());
+        $this->assertSame([$later->id], TourDeparture::upcoming()->pluck('id')->all());
+        $this->assertSame('10:00 AM', $later->fresh()->departs_at->format('g:i A'), 'shown exactly as typed');
+        $this->assertSame('2026-12-12 10:00:00', \Illuminate\Support\Facades\DB::table('tour_departures')->where('id', $later->id)->value('departs_at'), 'stored exactly as typed');
+    }
 }

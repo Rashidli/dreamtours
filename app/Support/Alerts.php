@@ -149,11 +149,11 @@ class Alerts
             ->update(['completed_at' => now(), 'completed_note' => 'Paid or cancelled', 'updated_at' => now()]);
 
         $days = (int) setting('alert_upcoming_tour_days', 2);
-        TourDeparture::whereBetween('departs_at', [now(), now()->addDays($days)->endOfDay()])->whereNotIn('status', ['cancelled', 'hidden'])
+        TourDeparture::whereBetween('departs_at', [\App\Support\TripTime::now(), now(\App\Support\TripTime::tz())->addDays($days)->endOfDay()->format('Y-m-d H:i:s')])->whereNotIn('status', ['cancelled', 'hidden'])
             ->whereHas('bookings', fn ($q) => $q->where('status', '!=', 'cancelled'))->with('tour.translations')->get()
             ->each(fn ($d) => self::raise('upcoming_tour', "upcoming:{$d->id}", 'Leaving '.($d->departs_at->isToday() ? 'today' : ($d->departs_at->isTomorrow() ? 'tomorrow' : $d->departs_at->format('D, M j'))).': '.$d->tour?->name, $d->bookedSeats().' passengers · departs '.$d->departs_at->format('g:i A'), route('tour-departures.passengers', $d), $d));
         StaffAlert::open()->where('type', 'upcoming_tour')->where('subject_type', (new TourDeparture)->getMorphClass())
-            ->whereIn('subject_id', TourDeparture::where('departs_at', '<', now()->subDay())->select('id'))
+            ->whereIn('subject_id', TourDeparture::where('departs_at', '<', now(\App\Support\TripTime::tz())->subDay()->format('Y-m-d H:i:s'))->select('id'))
             ->update(['completed_at' => now(), 'completed_note' => 'Trip has left', 'updated_at' => now()]);
     }
 

@@ -81,7 +81,7 @@ class Dashboard
             ->selectSub($pax(true), 'seated_count')
             ->selectSub(DepartureVehicle::selectRaw('count(*)')->whereColumn('tour_departure_id', 'tour_departures.id'), 'vehicles_count')
             ->selectSub(Booking::selectRaw('count(*)')->whereColumn('tour_departure_id', 'tour_departures.id')->where('status', '!=', 'cancelled')->where('outstanding_amount', '>', 0), 'unpaid_count')
-            ->whereBetween('departs_at', [now()->startOfDay(), now()->addDays(self::TRIP_DAYS)->endOfDay()])
+            ->whereBetween('departs_at', [\App\Support\TripTime::today().' 00:00:00', now(\App\Support\TripTime::tz())->addDays(self::TRIP_DAYS)->endOfDay()->format('Y-m-d H:i:s')])
             ->whereNotIn('status', ['cancelled', 'hidden'])
             ->with(['tour.translations', 'staff.user'])
             ->orderBy('departs_at')->limit(12)->get();

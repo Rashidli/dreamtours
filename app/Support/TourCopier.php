@@ -23,7 +23,7 @@ class TourCopier
         $source->load([
             'translations', 'categories', 'transportations', 'pickupPoints', 'filterOptions', 'inclusions', 'cruiseDetail',
             'itineraryDays.translations', 'itineraryDays.items.translations', 'contentItems.translations',
-            'departures' => fn ($q) => $q->where('departs_at', '>', now())->orderBy('departs_at'),
+            'departures' => fn ($q) => $q->where('departs_at', '>', \App\Support\TripTime::now())->orderBy('departs_at'),
             'departures.prices', 'departures.pickupPoints',
         ]);
 

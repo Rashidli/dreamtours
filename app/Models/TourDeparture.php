@@ -35,7 +35,7 @@ class TourDeparture extends Model
     ];
 
     protected $fillable = ['tour_id', 'departs_at', 'returns_at', 'price', 'old_price', 'currency', 'capacity', 'reserved_seats', 'held_seats', 'status'];
-    protected $casts = ['trip_alerts_on' => 'boolean', 'departs_at' => 'datetime', 'returns_at' => 'datetime', 'price' => 'decimal:2', 'old_price' => 'decimal:2', 'capacity' => 'integer', 'reserved_seats' => 'integer', 'held_seats' => 'integer'];
+    protected $casts = ['trip_alerts_on' => 'boolean', 'departs_at' => \App\Casts\TripWallClock::class, 'returns_at' => \App\Casts\TripWallClock::class, 'price' => 'decimal:2', 'old_price' => 'decimal:2', 'capacity' => 'integer', 'reserved_seats' => 'integer', 'held_seats' => 'integer'];
     protected $appends = ['available_seats'];
 
     public function tour() { return $this->belongsTo(Tour::class); }
@@ -43,7 +43,7 @@ class TourDeparture extends Model
     public function bookings() { return $this->hasMany(Booking::class); }
     public function pickupPoints() { return $this->belongsToMany(PickupPoint::class, 'tour_departure_pickup_point')->withPivot('sort_order')->orderByPivot('sort_order'); }
 
-    public function scopeUpcoming($query) { return $query->where('departs_at', '>=', now()); }
+    public function scopeUpcoming($query) { return $query->where('departs_at', '>=', \App\Support\TripTime::now()); }
 
     /** Dates a visitor may see (bookable or not), in the future. */
     public function scopeVisible($query) { return $query->upcoming()->whereIn('status', self::statusesWhere(1)); }

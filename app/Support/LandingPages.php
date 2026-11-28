@@ -94,7 +94,7 @@ class LandingPages
     {
         $ids = $page->kind === 'multi' ? array_map('intval', $page->tour_ids ?? []) : array_filter([$page->tour_id]);
 
-        return Tour::with(['translations', 'inclusions.translations', 'itineraryDays.items.translations', 'departures' => fn ($q) => $q->where('departs_at', '>', now())->orderBy('departs_at')])
+        return Tour::with(['translations', 'inclusions.translations', 'itineraryDays.items.translations', 'departures' => fn ($q) => $q->where('departs_at', '>', \App\Support\TripTime::now())->orderBy('departs_at')])
             ->whereIn('id', $ids ?: [0])->where('status', 'published')->get()->sortBy(fn ($t) => array_search($t->id, $ids))->values();
     }
 

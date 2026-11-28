@@ -71,7 +71,7 @@ class LeadController extends Controller
             'users' => User::orderBy('name')->get(['id', 'name']),
             'tours' => Tour::withTranslation()->get()->sortBy('name'),
             'tags' => CustomerTag::active()->get()->merge($lead->tags)->unique('id'),
-            'departures' => TourDeparture::with('tour.translations')->where('departs_at', '>=', now())->when($lead->tour_id, fn ($q) => $q->orderByRaw('tour_id = ? desc', [$lead->tour_id]))->orderBy('departs_at')->limit(200)->get(),
+            'departures' => TourDeparture::with('tour.translations')->where('departs_at', '>=', \App\Support\TripTime::now())->when($lead->tour_id, fn ($q) => $q->orderByRaw('tour_id = ? desc', [$lead->tour_id]))->orderBy('departs_at')->limit(200)->get(),
             'activity' => \App\Models\ActivityLog::where(['subject_type' => Lead::class, 'subject_id' => $lead->id])->whereNotIn('action', ['note_added', 'contact_logged'])->latest('id')->limit(30)->get(),
         ]);
     }

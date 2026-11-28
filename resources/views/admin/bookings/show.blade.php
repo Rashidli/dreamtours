@@ -274,7 +274,7 @@
   </div></div>
 @if(auth()->user()->can('edit-bookings') && $booking->tour_departure_id && $booking->status !== 'cancelled')
 {{-- Inline @php only: this view already uses @php(...) at the top, and Blade cannot mix the two forms. --}}
-@php($moveTo = \App\Models\TourDeparture::with('tour.translations')->where('departs_at', '>=', now())->whereNotIn('status', ['cancelled'])->whereKeyNot($booking->tour_departure_id)->orderBy('departs_at')->get()->sortBy(fn ($d) => [$d->tour_id === $booking->tour_id ? 0 : 1, $d->departs_at->timestamp]))
+@php($moveTo = \App\Models\TourDeparture::with('tour.translations')->where('departs_at', '>=', \App\Support\TripTime::now())->whereNotIn('status', ['cancelled'])->whereKeyNot($booking->tour_departure_id)->orderBy('departs_at')->get()->sortBy(fn ($d) => [$d->tour_id === $booking->tour_id ? 0 : 1, $d->departs_at->timestamp]))
 {{-- Move or cancel one passenger (CRM §6). One dialog, filled by the buttons in the passenger table. --}}
 <div class="modal fade" id="splitPassenger" tabindex="-1" aria-labelledby="splitTitle" aria-hidden="true"><div class="modal-dialog"><form class="modal-content" method="post" action="">@csrf
   <div class="modal-header"><h5 class="modal-title" id="splitTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>

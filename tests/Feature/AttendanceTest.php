@@ -41,7 +41,7 @@ class AttendanceTest extends TestCase
         $this->leader->assignRole('Tour Leader');
 
         $tour = Tour::create(['duration_days' => 1, 'duration_nights' => 0, 'status' => 'published', 'en' => ['name' => 'Niagara Falls', 'slug' => 'niagara-'.uniqid()]]);
-        $this->trip = TourDeparture::create(['tour_id' => $tour->id, 'departs_at' => now()->addHours(2), 'price' => 150, 'currency' => 'CAD', 'capacity' => 50, 'reserved_seats' => 0, 'status' => 'available']);
+        $this->trip = TourDeparture::create(['tour_id' => $tour->id, 'departs_at' => now('America/Toronto')->addHours(2), 'price' => 150, 'currency' => 'CAD', 'capacity' => 50, 'reserved_seats' => 0, 'status' => 'available']);
         $this->union = PickupPoint::create(['address' => '65 Front St W', 'is_active' => true, 'en' => ['name' => 'Union Station']]);
         $this->mississauga = PickupPoint::create(['address' => '100 City Centre Dr', 'is_active' => true, 'en' => ['name' => 'Square One']]);
         $this->trip->pickupPoints()->sync([$this->union->id => ['sort_order' => 1], $this->mississauga->id => ['sort_order' => 2]]);

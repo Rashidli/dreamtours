@@ -39,7 +39,7 @@ class Campaigns
     /** The next 5 open public tours, one line each (worked out once per send, never cached across sends). */
     public static function upcoming(): string
     {
-        return Tour::with(['translations', 'departures' => fn ($q) => $q->where('departs_at', '>', now())->orderBy('departs_at')])
+        return Tour::with(['translations', 'departures' => fn ($q) => $q->where('departs_at', '>', \App\Support\TripTime::now())->orderBy('departs_at')])
             ->where('status', 'published')->where('is_private', false)->get()
             ->map(fn ($t) => ['tour' => $t, 'next' => $t->departures->first(fn ($d) => $d->is_bookable)])
             ->filter(fn ($r) => $r['next'])->sortBy(fn ($r) => $r['next']->departs_at)->take(5)

@@ -22,7 +22,7 @@ class MyTripsController extends Controller
     {
         $past = $request->query('show') === 'past';
         $assignments = DepartureStaff::where('user_id', $request->user()->id)
-            ->whereHas('departure', fn ($q) => $past ? $q->where('departs_at', '<', now()->startOfDay()) : $q->where('departs_at', '>=', now()->startOfDay()))
+            ->whereHas('departure', fn ($q) => $past ? $q->where('departs_at', '<', \App\Support\TripTime::today().' 00:00:00') : $q->where('departs_at', '>=', \App\Support\TripTime::today().' 00:00:00'))
             ->with(['departure.tour' => fn ($q) => $q->withTrashed(), 'departure.tour.translations', 'departure.staff.user'])
             ->get()
             ->sortBy(fn ($a) => $a->departure->departs_at->timestamp * ($past ? -1 : 1))

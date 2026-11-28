@@ -48,7 +48,7 @@ class VehicleLayoutController extends Controller
             ->selectSub($passengers(true), 'seated_count')
             ->selectSub(DepartureVehicle::selectRaw('count(*)')->whereColumn('tour_departure_id', 'tour_departures.id'), 'vehicles_count')
             ->selectSub(DepartureVehicle::selectRaw('count(*)')->whereColumn('tour_departure_id', 'tour_departures.id')->where(fn ($q) => $q->whereNull('published_at')->orWhereNotNull('seats_changed_at')), 'draft_count')
-            ->where('departs_at', '>=', now()->startOfDay())->where('status', '!=', 'cancelled')
+            ->where('departs_at', '>=', \App\Support\TripTime::today().' 00:00:00')->where('status', '!=', 'cancelled')
             ->with('tour.translations')
             ->when(!$all, fn ($q) => $q->having('passengers_count', '>', 0))
             ->get();

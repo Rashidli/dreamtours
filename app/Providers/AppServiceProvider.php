@@ -51,7 +51,7 @@ class AppServiceProvider extends ServiceProvider
             $view->with([
                 'footerTours' => Tour::query()
                     ->where('status', 'published')
-                    ->with(['translations', 'departures' => fn ($q) => $q->where('departs_at', '>=', now())->orderBy('departs_at')])
+                    ->with(['translations', 'departures' => fn ($q) => $q->where('departs_at', '>=', \App\Support\TripTime::now())->orderBy('departs_at')])
                     ->orderByDesc('show_on_home')
                     ->orderBy('sort_order')
                     ->take(5)

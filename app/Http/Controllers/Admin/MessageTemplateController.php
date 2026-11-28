@@ -114,7 +114,7 @@ class MessageTemplateController extends Controller
     private function sampleBooking(): ?Booking
     {
         return Booking::whereNotNull('tour_departure_id')->where('status', '!=', 'cancelled')
-            ->whereHas('departure', fn ($q) => $q->where('departs_at', '>=', now()))->latest('id')->first()
+            ->whereHas('departure', fn ($q) => $q->where('departs_at', '>=', \App\Support\TripTime::now()))->latest('id')->first()
             ?? Booking::whereNotNull('tour_departure_id')->latest('id')->first();
     }
 }

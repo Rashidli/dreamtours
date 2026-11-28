@@ -29,7 +29,7 @@ class TourController extends Controller
   $when=$r->input('when');
   $departures=fn($q)=>$q->when($r->filled('year'),fn($x)=>$x->whereYear('departs_at',$r->integer('year')))->when($r->filled('month'),fn($x)=>$x->whereMonth('departs_at',$r->integer('month')))->when($r->filled('date'),fn($x)=>$x->whereDate('departs_at',$r->date('date')))
    ->when($r->filled('date_from'),fn($x)=>$x->whereDate('departs_at','>=',$r->date('date_from')))->when($r->filled('date_to'),fn($x)=>$x->whereDate('departs_at','<=',$r->date('date_to')))
-   ->when($when==='upcoming',fn($x)=>$x->where('departs_at','>=',now()))->when($when==='past',fn($x)=>$x->where('departs_at','<',now()));
+   ->when($when==='upcoming',fn($x)=>$x->where('departs_at','>=',\App\Support\TripTime::now()))->when($when==='past',fn($x)=>$x->where('departs_at','<',\App\Support\TripTime::now()));
   $filtersDepartures=collect($r->only(['year','month','date','date_from','date_to']))->filter()->isNotEmpty()||in_array($when,['upcoming','past'],true);
   $tours=Tour::with(['translations','destination.translations','categories.translations','departures'=>fn($q)=>$q->select('id','tour_id','departs_at')->orderBy('departs_at')])->withCount(['departures','itineraryDays','contentItems'])
    ->when($r->filled('q'),fn($q)=>$q->whereTranslationLike('name','%'.$r->string('q').'%'))

@@ -17,7 +17,7 @@ class SendSeatNotices extends Command
             ->whereNull('seat_notice_sent_at')
             ->whereIn('payment_status', ['paid', 'complimentary'])
             ->whereNotIn('status', ['cancelled'])
-            ->whereHas('departure', fn ($q) => $q->whereBetween('departs_at', [now(), now()->addDays((int) $this->option('days'))->endOfDay()]))
+            ->whereHas('departure', fn ($q) => $q->whereBetween('departs_at', [\App\Support\TripTime::now(), now(\App\Support\TripTime::tz())->addDays((int) $this->option('days'))->endOfDay()]))
             ->get();
 
         foreach ($bookings as $booking) {

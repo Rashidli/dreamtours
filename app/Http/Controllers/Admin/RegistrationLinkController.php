@@ -37,7 +37,7 @@ class RegistrationLinkController extends Controller
             'links' => $links,
             'departure' => $departure,
             'live' => $live,
-            'departures' => TourDeparture::with('tour.translations')->where('departs_at', '>=', now())->orderBy('departs_at')->limit(200)->get(),
+            'departures' => TourDeparture::with('tour.translations')->where('departs_at', '>=', \App\Support\TripTime::now())->orderBy('departs_at')->limit(200)->get(),
             'minutes' => RegistrationLinks::minutes(),
             'grace' => RegistrationLinks::graceMinutes(),
         ]);

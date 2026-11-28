@@ -27,13 +27,13 @@ class WaitlistController extends Controller
         $entries = WaitlistEntry::query()
             ->when($closed, fn ($q) => $q->whereIn('status', ['booked', 'removed'])->latest('updated_at'), fn ($q) => $q->active())
             ->when($f['departure'] ?? null, fn ($q, $id) => $q->where('tour_departure_id', $id))
-            ->whereHas('departure', fn ($q) => $closed ? $q : $q->where('departs_at', '>=', now()))
+            ->whereHas('departure', fn ($q) => $closed ? $q : $q->where('departs_at', '>=', \App\Support\TripTime::now()))
             ->with(['departure.tour.translations', 'booking', 'offeredBy'])->get();
 
         return view('admin.waitlist.index', [
             'groups' => $entries->groupBy('tour_departure_id')->sortBy(fn ($g) => $g->first()->departure->departs_at),
             'f' => ['departure' => $f['departure'] ?? null, 'show' => $closed ? 'closed' : 'active'],
-            'departures' => TourDeparture::with('tour.translations')->where('departs_at', '>=', now())->whereNotIn('status', ['cancelled'])->orderBy('departs_at')->get(),
+            'departures' => TourDeparture::with('tour.translations')->where('departs_at', '>=', \App\Support\TripTime::now())->whereNotIn('status', ['cancelled'])->orderBy('departs_at')->get(),
         ]);
     }
 

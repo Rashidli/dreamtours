@@ -150,7 +150,7 @@ class ExpenseController extends Controller
         return view('admin.expenses.form', [
             'expense' => $expense,
             'categories' => ExpenseCategory::where('is_active', true)->orWhere('id', $expense->expense_category_id)->orderBy('sort_order')->get(),
-            'departures' => TourDeparture::with('tour.translations')->whereHas('tour')->where('departs_at', '>=', now()->subMonths(6))->orderByDesc('departs_at')->limit(300)->get(),
+            'departures' => TourDeparture::with('tour.translations')->whereHas('tour')->where('departs_at', '>=', now(\App\Support\TripTime::tz())->subMonths(6)->format('Y-m-d H:i:s'))->orderByDesc('departs_at')->limit(300)->get(),
             'payees' => Expense::query()->distinct()->orderBy('payee')->limit(300)->pluck('payee'),
             'shared' => $expense->exists ? $expense->allocations->pluck('tour_departure_id')->all() : [],
         ]);

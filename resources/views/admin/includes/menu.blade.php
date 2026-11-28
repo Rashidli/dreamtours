@@ -7,7 +7,7 @@
     @else
     <li><a href="{{route('home')}}"><i class="ri-home-5-line"></i><span>Dashboard</span></a></li>
     @endif
-    @php($upcomingTrips = auth()->user()->tripAssignments()->whereHas('departure', fn ($q) => $q->where('departs_at', '>=', now()->startOfDay()))->distinct()->count('tour_departure_id'))
+    @php($upcomingTrips = auth()->user()->tripAssignments()->whereHas('departure', fn ($q) => $q->where('departs_at', '>=', \App\Support\TripTime::today().' 00:00:00'))->distinct()->count('tour_departure_id'))
     @if($upcomingTrips || auth()->user()->can('list-assigned-departures'))
       <li><a href="{{route('my-trips.index')}}"><i class="ri-map-2-line"></i>@if($upcomingTrips)<span class="badge rounded-pill bg-primary float-end" title="Upcoming trips assigned to you">{{ $upcomingTrips }}</span>@endif<span>My trips</span></a></li>
     @endif
@@ -21,7 +21,7 @@
     @can('list-bookings')<li><a href="{{route('bookings.index')}}"><i class="ri-calendar-check-line"></i><span>Bookings & enquiries</span></a></li>@endcan
     @if(Route::has('waitlist.index') && class_exists(\App\Models\WaitlistEntry::class))
       @can('list-bookings')
-        @php($waiting = \App\Models\WaitlistEntry::where('status', 'waiting')->whereHas('departure', fn ($q) => $q->where('departs_at', '>=', now()))->count())
+        @php($waiting = \App\Models\WaitlistEntry::where('status', 'waiting')->whereHas('departure', fn ($q) => $q->where('departs_at', '>=', \App\Support\TripTime::now()))->count())
         <li><a href="{{route('waitlist.index')}}"><i class="ri-list-ordered"></i>@if($waiting)<span class="badge rounded-pill bg-secondary float-end" title="People waiting for a seat">{{ $waiting }}</span>@endif<span>Waitlist</span></a></li>
       @endcan
     @endif
