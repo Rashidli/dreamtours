@@ -235,14 +235,15 @@ sudo -u www-data php artisan up
     - Turun sətri bazadan tamamilə silinibsə, səhifə 404 qaytarır.
     - Testlər: `DeletedTourDepartureTest`, `RobustDeletedRecordsTest`, `AlertsCompleteAllTest`.
   - **Yoxlama:** staging-də 152 admin URL açıldı, 500 və PHP xətası yoxdur. Test dəstində yalnız 12 köhnə uğursuz test qalır.
-- **Qalan kiçik işlər:**
-  - view-ların öz `<script>` bloklarındakı `confirm()` çağırışları hələ brauzer pəncərəsini açır;
-  - view-ların özlərinin çap etdiyi `session('message')` alert-ləri silinməlidir (indi təkrar mesaj avtomatik gizlədilir);
-  - `includes/media_field` önizləməsi;
-  - `capacity_override` switch görünüşünə keçməlidir;
-  - `admin-crm.css`-dəki `.seat-plan`, `.pax-chip` və `.stop-dot` qaydaları `admin-vehicles.css`-ə köçürülməlidir;
-  - xəta səhifələri ictimai saytda da Polaris görünüşündədir; saytın öz dizaynında 404 istənilsə, ayrıca etmək lazımdır.
-- **Production:** `admin-design` hələ canlıya çıxmayıb, istifadəçinin razılığı lazımdır.
+- **Kiçik işlər bağlandı (2026-11-28, `develop`):**
+  - skriptlərdəki `confirm()` əvəzinə `window.dtConfirm(message, onOk, {title, button, tone})` (maşın planı "Build", waitlist "Email the offer");
+  - səhifələrin öz `session('message')` alert-ləri silindi, uğur mesajını yalnız footer toast-u göstərir; bron səhifəsi ortaq `validation_errors` bannerini işlədir;
+  - `cms_ui/media_field`: seçilən fayl və ya yapışdırılan URL dərhal önizlənir (HEIC üçün "önizləmə saxlayandan sonra" qeydi); istifadə olunmayan `includes/media_field` silindi;
+  - `capacity_override` switch görünüşündədir;
+  - oturacaq CSS-i (`.seat-plan`, `.pax-chip`, `.seat-legend`, `.seat-toast`) `admin-vehicles.css`-ə köçdü, `.stop-dot` `admin-crm.css`-də qaldı (My trips da işlədir).
+  - Yoxlama: testlər 12 köhnə uğursuz (yeni yox); brauzer yoxlaması `/opt/admin-shots/bin/check-tasks.py` (JS xətası yox, native dialog yox).
+  - Hələ açıq: xəta səhifələri ictimai saytda da Polaris görünüşündədir; saytın öz dizaynında 404 istənilsə, ayrıca etmək lazımdır.
+- **Production:** `admin-design` və `develop`-dakı hər şey hələ canlıya çıxmayıb. Növbəti addım: staging-də birlikdə baxış, sonra modullar 7–9 + waitlist + redizayn bir deploy ilə (istifadəçinin razılığı lazımdır).
 - **Agentlər üçün qeyd:** worktree-də `vendor` staging-ə symlink olduğundan `render.php` `App\` siniflərini staging-dən yükləyir. PHP dəyişikliyini yoxlamaq üçün `/opt/admin-shots/bin/robust-render-app.php` kimi worktree autoload-u ilə işləyən skriptdən istifadə et.
 
 ## 5. UI qaydaları (ortaq CSS)
