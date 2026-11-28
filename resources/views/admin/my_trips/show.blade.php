@@ -35,6 +35,23 @@
             </div>
 
 @include('admin.includes.flash')
+{{-- Day plan (CRM §13): what is next, straight from the dated plan; the full plan and time changes are one tap away. --}}
+<div class="card mt-section mt-dayplan"><div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
+  <div>
+    <div class="fw-semibold"><i class="ri-route-line me-1"></i>Day plan</div>
+    @if($departure->stops->isEmpty())
+      <div class="text-muted">No dated plan yet.</div>
+    @else
+      <div class="text-muted">
+        @if($dayNext['current'])Now: <b>{{ $dayNext['current']->name }}</b>@if($dayNext['current']->return_at) · bus leaves {{ \App\Support\TripDay::fmt($dayNext['current']->return_at) }}@endif
+        @elseif($dayNext['next'])Next: <b>{{ $dayNext['next']->name }}</b>@if($dayNext['next']->arrive_at) at {{ \App\Support\TripDay::fmt($dayNext['next']->arrive_at) }}@endif
+        @else{{ $departure->stops->count() }} stops @endif
+      </div>
+    @endif
+  </div>
+  <a class="btn btn-primary" href="{{ route('trip-plan.show', $departure) }}">Open day plan</a>
+</div></div>
+
 @include('admin.includes.validation_errors')
 @if($mine->isEmpty())
   <div class="alert alert-info mt-office-note"><i class="ri-eye-line me-1"></i>You are viewing this trip as office staff. Assigned leaders and drivers see exactly this page.</div>

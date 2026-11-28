@@ -212,6 +212,15 @@ Route::prefix('admin')->group(function () {
         Route::post('alerts/done', [\App\Http\Controllers\Admin\AlertController::class, 'completeAll'])->name('alerts.complete-all');
         Route::post('alerts/settings', [\App\Http\Controllers\Admin\AlertController::class, 'settings'])->name('alerts.settings');
         Route::post('alerts/{alert}/done', [\App\Http\Controllers\Admin\AlertController::class, 'complete'])->name('alerts.complete');
+        // Tour-day plan, time changes and trip alerts (CRM §13)
+        Route::get('departures/{departure}/plan', [\App\Http\Controllers\Admin\TripPlanController::class, 'show'])->name('trip-plan.show');
+        Route::post('departures/{departure}/plan/prepare', [\App\Http\Controllers\Admin\TripPlanController::class, 'prepare'])->name('trip-plan.prepare');
+        Route::post('departures/{departure}/plan/stops', [\App\Http\Controllers\Admin\TripPlanController::class, 'saveStop'])->name('trip-plan.stops.store');
+        Route::put('departures/{departure}/plan/stops/{stop}', [\App\Http\Controllers\Admin\TripPlanController::class, 'saveStop'])->name('trip-plan.stops.update');
+        Route::post('departures/{departure}/plan/stops/{stop}/time', [\App\Http\Controllers\Admin\TripPlanController::class, 'changeTime'])->middleware('throttle:60,1')->name('trip-plan.stops.time');
+        Route::post('departures/{departure}/plan/stops/{stop}/cancel', [\App\Http\Controllers\Admin\TripPlanController::class, 'cancelStop'])->name('trip-plan.stops.cancel');
+        Route::post('departures/{departure}/plan/alerts', [\App\Http\Controllers\Admin\TripPlanController::class, 'alerts'])->name('trip-plan.alerts');
+        Route::post('trip-plan/settings', [\App\Http\Controllers\Admin\TripPlanController::class, 'settings'])->name('trip-plan.settings');
         // Referral partners and commissions (CRM §17)
         Route::get('partners', [\App\Http\Controllers\Admin\PartnerController::class, 'index'])->name('partners.index');
         Route::post('partners', [\App\Http\Controllers\Admin\PartnerController::class, 'store'])->name('partners.store');

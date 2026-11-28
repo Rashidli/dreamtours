@@ -56,7 +56,7 @@
   function preview() {
     clearTimeout(timer);
     timer = setTimeout(function () {
-      var fd = new FormData(); fd.append('subject', subject.value); fd.append('body', body.value);
+      var fd = new FormData(); fd.append('subject', subject.value); fd.append('body', body.value); fd.append('key', @json($template->key));
       fd.append('_token', document.querySelector('#tpl-form input[name=_token]').value);
       fetch(@json(route('message-templates.preview')), { method: 'POST', body: fd, headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {

@@ -46,6 +46,26 @@ class Messages
         'DreamTour WhatsApp' => 'Office WhatsApp',
     ];
 
+    /** Extra details for trip-day templates (CRM §13), filled from the stop. */
+    public const STOP_VARIABLES = [
+        'Stop Name' => 'The stop, e.g. Niagara Falls',
+        'Meeting Place' => 'Where to meet the bus',
+        'Return Time' => 'When the bus leaves the stop',
+        'Old Time' => 'The time before the change',
+        'New Time' => 'The time after the change',
+        'Time Label' => '“arrival” or “the bus leaves”',
+        'Stop Instructions' => 'The note for guests at this stop',
+    ];
+
+    /** Templates that use the stop details. */
+    public const STOP_TEMPLATES = ['stop_timing', 'return_reminder'];
+
+    /** Every detail a template may use. @return array<string, string> */
+    public static function variablesFor(?string $templateKey): array
+    {
+        return in_array($templateKey, self::STOP_TEMPLATES, true) ? self::VARIABLES + self::STOP_VARIABLES : self::VARIABLES;
+    }
+
     /** Templates about money: never for bookings with nothing left to pay. */
     public const PAYMENT_TEMPLATES = ['balance_due'];
 
@@ -98,11 +118,11 @@ class Messages
     }
 
     /** Placeholders in a text that are not known variables (for the editor's warning). */
-    public static function unknownVariables(?string $text): array
+    public static function unknownVariables(?string $text, ?string $templateKey = null): array
     {
         preg_match_all('/\{([^{}]{1,60})\}/', (string) $text, $m);
 
-        return array_values(array_unique(array_diff($m[1], array_keys(self::VARIABLES))));
+        return array_values(array_unique(array_diff($m[1], array_keys(self::variablesFor($templateKey)))));
     }
 
     /**
@@ -129,9 +149,9 @@ class Messages
      * Log a message for a booking and queue it. Returns null when the dedupe key was used before
      * (a rule that already sent this reminder) — the earlier message stands.
      */
-    public static function queue(Booking $booking, MessageTemplate $template, string $source, ?User $by = null, ?string $subject = null, ?string $body = null, ?string $dedupeKey = null, ?int $resendOf = null): ?Message
+    public static function queue(Booking $booking, MessageTemplate $template, string $source, ?User $by = null, ?string $subject = null, ?string $body = null, ?string $dedupeKey = null, ?int $resendOf = null, array $extra = []): ?Message
     {
-        $vars = self::variables($booking);
+        $vars = $extra + self::variables($booking);
         try {
             $message = Message::create([
                 'channel' => 'email',
@@ -153,7 +173,7 @@ class Messages
         } catch (UniqueConstraintViolationException) {
             return null;
         }
-        SendMessage::dispatch($message->id);
+        SendMessage::dispatch($message->id)->afterCommit(); // the worker must find the row
 
         return $message;
     }
@@ -163,7 +183,7 @@ class Messages
     {
         $copy = $original->replicate(['status', 'provider', 'provider_id', 'failure_reason', 'attempts', 'dedupe_key', 'sent_at', 'delivered_at', 'failed_at', 'created_at', 'updated_at']);
         $copy->forceFill(['status' => 'queued', 'source' => 'resend', 'resend_of' => $original->id, 'created_by' => $by->id, 'attempts' => 0])->save();
-        SendMessage::dispatch($copy->id);
+        SendMessage::dispatch($copy->id)->afterCommit();
 
         return $copy;
     }

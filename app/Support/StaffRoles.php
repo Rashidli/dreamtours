@@ -20,6 +20,7 @@ class StaffRoles
             'list-customers', 'create-customers', 'edit-customers', 'merge-customers', 'view-customer-birthdays',
             'list-bookings', 'create-bookings', 'edit-bookings', 'list-payments', 'record-payments', 'view-financial-info',
             'list-tours', 'list-tour-departures', 'list-visa-enquiries', 'edit-visa-enquiries', 'list-contacts',
+            'list-messages', 'send-messages', 'manage-registration-links', 'list-partners', 'assign-partners', 'edit-trip-times',
         ],
         'Content Manager' => [
             'list-tours', 'create-tours', 'edit-tours', 'list-tour-content', 'create-tour-content', 'edit-tour-content', 'delete-tour-content',
@@ -40,8 +41,10 @@ class StaffRoles
         'Accountant' => [
             'list-bookings', 'list-payments', 'record-payments', 'confirm-payments', 'refund-payments', 'apply-discounts', 'view-financial-info', 'export-bookings',
             'list-customers', 'export-customers', 'list-tours', 'list-tour-departures',
+            'list-partners', 'approve-commissions', 'pay-commissions',
         ],
-        'Tour Leader' => ['list-assigned-departures', 'check-in-passengers'],
+        'Tour Leader' => ['list-assigned-departures', 'check-in-passengers', 'edit-trip-times'],
+        'Referral Partner' => ['view-partner-portal'],
     ];
 
     /**

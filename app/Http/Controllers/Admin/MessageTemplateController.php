@@ -36,7 +36,7 @@ class MessageTemplateController extends Controller
     {
         return view('admin.messages.template-form', [
             'template' => $template->load('versions.user:id,name'),
-            'variables' => Messages::VARIABLES,
+            'variables' => Messages::variablesFor($template->key),
             'sample' => $this->sampleBooking(),
         ]);
     }
@@ -49,7 +49,7 @@ class MessageTemplateController extends Controller
             'body' => ['required', 'string', 'max:10000'],
             'is_active' => ['nullable', 'boolean'],
         ]);
-        if ($unknown = Messages::unknownVariables($data['subject'].' '.$data['body'])) {
+        if ($unknown = Messages::unknownVariables($data['subject'].' '.$data['body'], $template->key)) {
             return back()->withInput()->withErrors(['body' => 'Unknown variable: {'.implode('}, {', $unknown).'}. Pick one from the list on the right.']);
         }
         DB::transaction(function () use ($template, $data, $request) {
@@ -68,14 +68,16 @@ class MessageTemplateController extends Controller
     /** Live preview in the editor, filled with a real upcoming booking. */
     public function preview(Request $request): JsonResponse
     {
-        $data = $request->validate(['subject' => ['nullable', 'string', 'max:200'], 'body' => ['nullable', 'string', 'max:10000']]);
+        $data = $request->validate(['subject' => ['nullable', 'string', 'max:200'], 'body' => ['nullable', 'string', 'max:10000'], 'key' => ['nullable', 'string', 'max:60']]);
         $sample = $this->sampleBooking();
         $vars = $sample ? Messages::variables($sample) : array_combine(array_keys(Messages::VARIABLES), array_map(fn ($k) => '['.$k.']', array_keys(Messages::VARIABLES)));
+        // Trip-day templates: an example stop.
+        $vars += ['Stop Name' => 'Niagara Falls', 'Meeting Place' => 'Table Rock parking, bus bay 3', 'Return Time' => '3:30 PM', 'Old Time' => '3:00 PM', 'New Time' => '3:30 PM', 'Time Label' => 'the bus leaves', 'Stop Instructions' => 'Bring your ticket for the boat cruise.'];
 
         return response()->json([
             'subject' => Messages::render($data['subject'] ?? '', $vars),
             'body' => Messages::render($data['body'] ?? '', $vars),
-            'unknown' => Messages::unknownVariables(($data['subject'] ?? '').' '.($data['body'] ?? '')),
+            'unknown' => Messages::unknownVariables(($data['subject'] ?? '').' '.($data['body'] ?? ''), $data['key'] ?? null),
             'sample' => $sample ? $sample->reference : null,
         ]);
     }

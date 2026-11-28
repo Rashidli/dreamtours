@@ -50,6 +50,7 @@ class MyTripsController extends Controller
         $departure->loadMissing('tour.itineraryDays.translations');
 
         return view('admin.my_trips.show', [
+            'dayNext' => \App\Support\TripDay::nextUp($departure->loadMissing('stops')),
             'departure' => $departure, 'mine' => $mine, 'all' => $all, 'rows' => $rows, 'stops' => $stops, 'f' => $f,
             'byStop' => $all->groupBy(fn ($row) => $row['passenger']->pickup_point_id ?? 0),
             'canMark' => Attendance::canMark($request->user(), $departure),

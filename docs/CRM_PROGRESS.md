@@ -271,6 +271,13 @@ sudo -u www-data php artisan up
   - Admin: Partners (siyahı + default tariflər), partnyor səhifəsi (göstəricilər, referral link, login yaratma, Commissions/Bookings/Rates/Payouts, Pay modalı), Commissions (status üzrə, toplu təsdiq), bron səhifəsində Partner kartı. Portal `/admin/partner`: yalnız öz məlumatı, öz qeydiyyat linkləri; ana səhifə ora yönləndirir.
   - Testlər: `PartnerCommissionTest` (9, AT-13 daxil).
 
+- **Modul 2.4 Səfər günü planı və xatırlatmalar (§13)** staging-də (2026-11-28), production-a çıxmayıb:
+  - `departure_stops` (tarixin real planı; turun marşrutundan `TripDay::prepare()` ilə — gün + `arrival_time`, qayıdış = `departure_time` və ya `+duration_minutes`, Toronto vaxtı), `departure_stop_changes` (köhnə/yeni/kim/səbəb/neçə qonaq), `tour_departures.trip_alerts_on` (default off). Tənzimləmələr `trip_return_reminder_minutes` (30,15), `trip_departure_reminder_minutes` (120). İcazə `edit-trip-times` (admin, Sales Manager, Tour Leader — rəhbər yalnız öz tarixində). Şablonlar: `stop_timing` (v2, dayanacaq dəyişənləri), `return_reminder`, `departure_reminder`; `Messages::STOP_VARIABLES`/`variablesFor()`.
+  - `App\Support\TripDay`: vaxt dəyişəndə növbədəki köhnə xatırlatmalar `cancelled` olur; xatırlatma dedupe açarına vaxtın özü daxildir; yalnız öz 5 dəqiqəlik pəncərəsində gedir (gecikmiş yox); dəyişiklik bildirişindən sonra 10 dəq susur (AT-11). `SendMessage` artıq `afterCommit` ilə göndərilir.
+  - Əmr `trip:send-reminders` hər dəqiqə (`routes/console.php`) — cron lazımdır.
+  - UI: `/admin/departures/{id}/plan` (ofis + rəhbər, mobil): Now / Next stop / bus countdown / Still missing, dayanacaqlar, Change time modalı (±dəq düymələri, səbəb, "Tell guests"), Details, Cancel stop, Trip alerts, Changes today. My trips-də "Day plan" kartı, roster-də düymə.
+  - Testlər: `TripDayTest` (6); `StaffRolesTest` gözləntisi yeniləndi (Tour Leader + edit-trip-times).
+
 ## 5. UI qaydaları (ortaq CSS)
 
 - **Fayl:** `public/assets/css/admin-crm.css`. `admin/includes/header` vasitəsilə bütün admin səhifələrinə yüklənir.

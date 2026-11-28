@@ -35,7 +35,7 @@ class TourDeparture extends Model
     ];
 
     protected $fillable = ['tour_id', 'departs_at', 'returns_at', 'price', 'old_price', 'currency', 'capacity', 'reserved_seats', 'held_seats', 'status'];
-    protected $casts = ['departs_at' => 'datetime', 'returns_at' => 'datetime', 'price' => 'decimal:2', 'old_price' => 'decimal:2', 'capacity' => 'integer', 'reserved_seats' => 'integer', 'held_seats' => 'integer'];
+    protected $casts = ['trip_alerts_on' => 'boolean', 'departs_at' => 'datetime', 'returns_at' => 'datetime', 'price' => 'decimal:2', 'old_price' => 'decimal:2', 'capacity' => 'integer', 'reserved_seats' => 'integer', 'held_seats' => 'integer'];
     protected $appends = ['available_seats'];
 
     public function tour() { return $this->belongsTo(Tour::class); }
@@ -119,4 +119,7 @@ class TourDeparture extends Model
         $this->forceFill(['reserved_seats' => $this->held_seats + $this->bookedSeats()])->saveQuietly();
         \App\Support\Alerts::checkCapacity($this);
     }
+
+    /** The real day plan of this date (CRM §13). */
+    public function stops() { return $this->hasMany(DepartureStop::class)->orderBy('day_number')->orderByRaw('arrive_at is null, arrive_at')->orderBy('sort_order'); }
 }

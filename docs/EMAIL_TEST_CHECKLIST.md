@@ -66,5 +66,15 @@ Son yenilənmə: 28 noyabr 2026.
 
 - [x] 15 dəqiqəlik qeydiyyat linkləri (§18) — **məktub göndərmir**: link admin-dən kopyalanır və ya WhatsApp ilə paylaşılır. Linklə edilən bron adi bron kimi 2.1-dəki məktubları göndərir (müştəri + ofis) — SMTP qoşulanda linklə bir bron edib 2.1-i yoxla.
 - [x] Referral partnyorlar (§17) — **məktub göndərmir** (partnyor login-i admin tərəfindən parol ilə yaradılır, ödəniş bildirişi yoxdur). Partnyor linki ilə edilən bron 2.1-dəki adi məktubları göndərir.
-- [ ] Səfər günü vaxt dəyişikliyi bildirişləri (§13)
+- [x] Səfər günü (§13) — aşağıdakı 7-ci bölməyə bax.
 - [ ] WhatsApp (Meta hesabı ilə)
+
+## 7. Səfər günü (CRM §13)
+
+| # | Nə vaxt | Kimə | Kod | Necə test edək | Gözlənilən |
+|---|---|---|---|---|---|
+| 7.1 | Day plan-da **"Change time"** + "Tell the guests now" | Tarixin bütün aktiv bronları (ləğv, pauza, hamısı no-show olanlar xaric) | `TripPlanController@changeTime` → `TripDay::changeTime()` → şablon **Trip-day time update** (`stop_timing`) | Test tarixində dayanacaq vaxtını dəyiş | Köhnə və yeni vaxt, görüş yeri, qonaq qeydi məktubda; Day plan-da "N guests told — N sent" |
+| 7.2 | **Avtobusa qayıdışdan** 30 və 15 dəq əvvəl (tənzimlənir) | Eyni | `trip:send-reminders` (hər dəqiqə, cron lazımdır) → şablon **Back-to-bus reminder** | Tarixdə "Switch alerts on", dayanacağın "bus leaves" vaxtını 31 dəq sonraya qoy, 1–2 dəq gözlə | Bir dəfə gəlir; vaxt dəyişsə köhnə xatırlatma getmir (AT-11) |
+| 7.3 | **Gedişdən** 120 dəq əvvəl (tənzimlənir) | Eyni | `trip:send-reminders` → şablon **Departure reminder** | Alerts açıq, gediş vaxtı 2 saat sonra olan test tarixi | Bir dəfə gəlir, pickup və oturacaq məlumatı ilə |
+| 7.4 | Vaxt dəyişikliyindən sonrakı 10 dəq | — | `TripDay::sendDue()` | 7.1-dən dərhal sonra 7.2 pəncərəsinə düşən vaxt | Qonaq ikinci (təkrar) məktub **almır** |
+

@@ -58,7 +58,8 @@ class MessageController extends Controller
             ->when($departure, fn ($q) => $q->where('tour_departure_id', $departure->id))
             ->when(!$departure, fn ($q) => $q->whereIn('id', $data['bookings'] ?? [0]))
             ->orderBy('last_name')->orderBy('first_name')->get();
-        $templates = MessageTemplate::where('is_active', true)->where('channel', 'email')->orderBy('name')->get();
+        // Trip-day templates need a stop; they are sent from the day plan, not from here.
+        $templates = MessageTemplate::where('is_active', true)->where('channel', 'email')->whereNotIn('key', Messages::STOP_TEMPLATES)->orderBy('name')->get();
         $template = $templates->firstWhere('key', $data['template'] ?? 'general') ?? $templates->first();
 
         return view('admin.messages.compose', compact('departure', 'bookings', 'templates', 'template'));
