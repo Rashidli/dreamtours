@@ -62,4 +62,6 @@ class Lead extends Model
     public function scopeOpen(Builder $query): Builder { return $query->whereHas('stage', fn ($q) => $q->where('kind', 'open')); }
 
     public function scopeFollowUpDue(Builder $query): Builder { return $query->open()->whereNotNull('next_follow_up_at')->where('next_follow_up_at', '<=', now()); }
+    public function partner() { return $this->belongsTo(Partner::class); }
+
 }

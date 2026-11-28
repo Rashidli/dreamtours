@@ -49,6 +49,7 @@ class RegistrationLinks
             'token_encrypted' => Crypt::encryptString($token),
             'tour_departure_id' => $departure->id,
             'customer_id' => $options['customer_id'] ?? null,
+            'partner_id' => $options['partner_id'] ?? null,
             'source' => $options['source'] ?? null,
             'note' => $options['note'] ?? null,
             'single_use' => $options['single_use'] ?? true,
@@ -74,7 +75,7 @@ class RegistrationLinks
     /** Revoke this link and issue a fresh one with the same settings. */
     public static function regenerate(RegistrationLink $old, User $by): array
     {
-        [$link, $url] = self::create($old->departure, $by, ['customer_id' => $old->customer_id, 'source' => $old->source, 'note' => $old->note, 'single_use' => $old->single_use]);
+        [$link, $url] = self::create($old->departure, $by, ['customer_id' => $old->customer_id, 'partner_id' => $old->partner_id, 'source' => $old->source, 'note' => $old->note, 'single_use' => $old->single_use]);
         $old->forceFill(['revoked_at' => $old->revoked_at ?? now(), 'revoked_by' => $old->revoked_by ?? $by->id, 'replaced_by' => $link->id])->save();
 
         return [$link, $url];
@@ -143,7 +144,9 @@ class RegistrationLinks
             throw \Illuminate\Validation\ValidationException::withMessages(['registration_link' => $problem ?? self::EXPIRED_MESSAGE]);
         }
         $link->forceFill(['uses' => $link->uses + 1, 'used_at' => now(), 'booking_id' => $link->booking_id ?? $booking->id])->save();
-        $booking->forceFill(['registration_link_id' => $link->id, 'source' => $link->source ?: 'registration_link'])->saveQuietly();
+        $booking->forceFill(['registration_link_id' => $link->id, 'source' => $link->source ?: 'registration_link', 'partner_id' => $link->partner_id ?? $booking->partner_id])->saveQuietly();
+        Partners::claimCustomer($booking);
+        Commissions::sync($booking);
     }
 
     /** Duplicate check for link bookings: the same email already holds a live booking on this date. */

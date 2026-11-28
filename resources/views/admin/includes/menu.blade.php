@@ -2,13 +2,17 @@
      Long lists (website content, catalogue setup, access) fold into sub-menus. Items of modules that
      are not deployed everywhere yet (vehicles, waitlist) only show when their route exists. --}}
 <ul class="metismenu list-unstyled" id="side-menu">
+    @if(auth()->user()->can('view-partner-portal') && !auth()->user()->can('list-bookings'))
+      <li><a href="{{ route('partner-portal.index') }}"><i class="ri-hand-heart-line"></i><span>My partner page</span></a></li>
+    @else
     <li><a href="{{route('home')}}"><i class="ri-home-5-line"></i><span>Dashboard</span></a></li>
+    @endif
     @php($upcomingTrips = auth()->user()->tripAssignments()->whereHas('departure', fn ($q) => $q->where('departs_at', '>=', now()->startOfDay()))->distinct()->count('tour_departure_id'))
     @if($upcomingTrips || auth()->user()->can('list-assigned-departures'))
       <li><a href="{{route('my-trips.index')}}"><i class="ri-map-2-line"></i>@if($upcomingTrips)<span class="badge rounded-pill bg-primary float-end" title="Upcoming trips assigned to you">{{ $upcomingTrips }}</span>@endif<span>My trips</span></a></li>
     @endif
 
-    @canany(['list-leads', 'list-bookings', 'list-customers', 'list-payments', 'list-messages', 'manage-registration-links', 'list-visa-enquiries', 'list-contacts'])<li class="menu-title">Sales</li>@endcanany
+    @canany(['list-leads', 'list-bookings', 'list-customers', 'list-payments', 'list-messages', 'manage-registration-links', 'list-partners', 'list-visa-enquiries', 'list-contacts'])<li class="menu-title">Sales</li>@endcanany
     @can('list-leads')
       {{-- New leads and overdue reminders, so nothing waits unnoticed. --}}
       @php($leadsWaiting = \App\Models\Lead::whereHas('stage', fn ($q) => $q->where('key', 'new'))->count() + \App\Models\Lead::followUpDue()->count())
@@ -25,6 +29,10 @@
     @can('list-payments')
       @php($paymentsWaiting = \App\Models\BookingPayment::where('status', 'pending')->count())
       <li><a href="{{route('payments.index')}}"><i class="ri-money-dollar-circle-line"></i>@if($paymentsWaiting)<span class="badge rounded-pill bg-warning float-end" title="Payments waiting for verification">{{ $paymentsWaiting }}</span>@endif<span>Payments & balances</span></a></li>
+    @endcan
+    @can('list-partners')
+      @php($commissionsToApprove = \App\Models\PartnerCommission::where('status', 'eligible')->count())
+      <li><a href="{{ route('partners.index') }}"><i class="ri-hand-heart-line"></i>@if($commissionsToApprove)<span class="badge rounded-pill bg-info float-end" title="Commissions waiting for approval">{{ $commissionsToApprove }}</span>@endif<span>Partners</span></a></li>
     @endcan
     @can('manage-registration-links')<li><a href="{{ route('registration-links.index') }}"><i class="ri-link-m"></i><span>Registration links</span></a></li>@endcan
     @can('list-messages')

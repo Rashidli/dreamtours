@@ -20,6 +20,10 @@ class PageController extends Controller
 
     public function home()
     {
+        // Referral partners only have their own page (CRM §17).
+        if (auth()->user()->can('view-partner-portal') && !auth()->user()->can('list-bookings')) {
+            return redirect()->route('partner-portal.index');
+        }
         // Trip staff (a tour leader, a driver) land on their own trips, not on company-wide figures.
         $user = auth()->user();
         if (!$user->can('list-bookings') && !$user->can('list-tours') && ($user->can('list-assigned-departures') || $user->tripAssignments()->exists())) {

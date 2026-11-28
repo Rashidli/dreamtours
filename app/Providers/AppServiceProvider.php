@@ -29,6 +29,15 @@ class AppServiceProvider extends ServiceProvider
         // Lets the activity history tell staff and visitors (HTTP) apart from the system (queue, artisan).
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Routing\Events\RouteMatched::class, fn () => app()->instance('activity.http', true));
 
+        // Partner attribution (CRM §17): referral cookie or the customer's partner; the customer becomes theirs.
+        \App\Models\Booking::creating(function ($b): void { $b->partner_id = \App\Support\Partners::forNewBooking($b); });
+        \App\Models\Booking::saved(function ($b): void {
+            if ($b->wasRecentlyCreated || $b->wasChanged('partner_id')) {
+                \App\Support\Partners::claimCustomer($b);
+            }
+        });
+        \App\Models\Lead::creating(function ($l): void { $l->partner_id = \App\Support\Partners::forNewLead($l); });
+
         // Staff alerts follow model events, so every path (website, admin, commands) raises them (CRM §15).
         \App\Support\Alerts::listen();
 

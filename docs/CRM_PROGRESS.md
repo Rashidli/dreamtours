@@ -264,6 +264,13 @@ sudo -u www-data php artisan up
   - Admin: Registration links (menyu + roster-də düymə): yarat, yeni link modalı (Copy, WhatsApp, geri sayım), Copy/Details/Revoke/New link, müddət tənzimləmələri (`edit-settings`).
   - Testlər: `RegistrationLinkTest` (9, AT-12 daxil).
 
+- **Modul 2.3 Referral partnyorlar və komissiyalar (§17)** staging-də (2026-11-28):
+  - Cədvəllər: `partners` (kod → `/?ref=CODE`), `partner_commission_rules` (sərnişin başına sabit; partnyor/hamı × tur/qiymət diapazonu/istənilən; söndürülür, silinmir), `partner_commissions` (pending/eligible/approved/paid/reversed; `kind` commission|adjustment; `rule_snapshot`), `partner_payouts` (sübut `storage/app/private/payout-evidence`). `partner_id`: bookings, customers, leads, registration_links, users. Rol **Referral Partner** (`view-partner-portal`). İcazələr: `list-partners`, `edit-partners`, `approve-commissions`, `pay-commissions`, `assign-partners`. Default qayda: hamı üçün CA$5/sərnişin. Tənzimləmə `partner_referral_days` (30).
+  - `App\Support\Commissions`: qazanılır = confirmed/completed + tam ödənib; complimentary sərnişin sayılmır; tarif ilk sətirdə kilidlənir. `sync()` hər `BookingMoney::sync()`-dan sonra işləyir: ödənilməmiş sətirlər hədəfə uyğunlaşır, ödənilmiş sətirlər heç vaxt dəyişmir — fərq `adjustment` sətiri (mənfi = claw back, avtomatik approved, növbəti payout-dan çıxılır). `pay()` sətirləri kilidləyir — ikiqat ödəniş mümkün deyil.
+  - `App\Support\Partners`: `?ref=` cookie (30 gün), müştəri partnyorun olur və sonrakı bronları da ona gedir; admin "assign-partners" ilə səbəb yazaraq dəyişir (activity `partner_assigned`).
+  - Admin: Partners (siyahı + default tariflər), partnyor səhifəsi (göstəricilər, referral link, login yaratma, Commissions/Bookings/Rates/Payouts, Pay modalı), Commissions (status üzrə, toplu təsdiq), bron səhifəsində Partner kartı. Portal `/admin/partner`: yalnız öz məlumatı, öz qeydiyyat linkləri; ana səhifə ora yönləndirir.
+  - Testlər: `PartnerCommissionTest` (9, AT-13 daxil).
+
 ## 5. UI qaydaları (ortaq CSS)
 
 - **Fayl:** `public/assets/css/admin-crm.css`. `admin/includes/header` vasitəsilə bütün admin səhifələrinə yüklənir.

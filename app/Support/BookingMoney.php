@@ -81,6 +81,8 @@ class BookingMoney
         // A plain query: no model events or dirty-checking (sync runs inside the booking's own created/updated events).
         Booking::whereKey($booking->id)->update($values);
         $booking->forceFill($values)->syncOriginalAttributes(array_keys($values));
+        // Partner commission follows every money or status change (§17).
+        Commissions::sync($booking);
 
         return $s;
     }

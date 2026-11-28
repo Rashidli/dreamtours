@@ -212,6 +212,21 @@ Route::prefix('admin')->group(function () {
         Route::post('alerts/done', [\App\Http\Controllers\Admin\AlertController::class, 'completeAll'])->name('alerts.complete-all');
         Route::post('alerts/settings', [\App\Http\Controllers\Admin\AlertController::class, 'settings'])->name('alerts.settings');
         Route::post('alerts/{alert}/done', [\App\Http\Controllers\Admin\AlertController::class, 'complete'])->name('alerts.complete');
+        // Referral partners and commissions (CRM §17)
+        Route::get('partners', [\App\Http\Controllers\Admin\PartnerController::class, 'index'])->name('partners.index');
+        Route::post('partners', [\App\Http\Controllers\Admin\PartnerController::class, 'store'])->name('partners.store');
+        Route::get('partners/commissions', [\App\Http\Controllers\Admin\PartnerController::class, 'commissions'])->name('partners.commissions');
+        Route::post('partners/commissions/approve', [\App\Http\Controllers\Admin\PartnerController::class, 'approve'])->name('partners.approve');
+        Route::post('partners/rules', [\App\Http\Controllers\Admin\PartnerController::class, 'storeRule'])->name('partners.rules.store');
+        Route::post('partners/rules/{rule}/toggle', [\App\Http\Controllers\Admin\PartnerController::class, 'toggleRule'])->name('partners.rules.toggle');
+        Route::get('partners/payouts/{payout}/evidence', [\App\Http\Controllers\Admin\PartnerController::class, 'evidence'])->name('partners.payouts.evidence');
+        Route::get('partners/{partner}', [\App\Http\Controllers\Admin\PartnerController::class, 'show'])->name('partners.show');
+        Route::put('partners/{partner}', [\App\Http\Controllers\Admin\PartnerController::class, 'update'])->name('partners.update');
+        Route::post('partners/{partner}/pay', [\App\Http\Controllers\Admin\PartnerController::class, 'pay'])->name('partners.pay');
+        Route::post('partners/{partner}/portal-user', [\App\Http\Controllers\Admin\PartnerController::class, 'portalUser'])->name('partners.portal-user');
+        Route::post('bookings/{booking}/partner', [\App\Http\Controllers\Admin\PartnerController::class, 'assign'])->name('bookings.partner');
+        Route::get('partner', [\App\Http\Controllers\Admin\PartnerPortalController::class, 'index'])->name('partner-portal.index');
+        Route::post('partner/links', [\App\Http\Controllers\Admin\PartnerPortalController::class, 'link'])->middleware('throttle:20,1')->name('partner-portal.link');
         // Private registration links (CRM §18)
         Route::get('registration-links', [\App\Http\Controllers\Admin\RegistrationLinkController::class, 'index'])->name('registration-links.index');
         Route::post('registration-links', [\App\Http\Controllers\Admin\RegistrationLinkController::class, 'store'])->middleware('throttle:30,1')->name('registration-links.store');

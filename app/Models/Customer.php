@@ -79,4 +79,6 @@ class Customer extends Model
             'last_trip_at' => $trips('max(tour_departures.departs_at)')->join('tour_departures', 'tour_departures.id', '=', 'bookings.tour_departure_id')->where('tour_departures.departs_at', '<', DB::raw('now()')),
         ]);
     }
+    public function partner() { return $this->belongsTo(Partner::class); }
+
 }

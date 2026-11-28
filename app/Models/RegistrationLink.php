@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class RegistrationLink extends Model
 {
-    protected $fillable = ['token_hash', 'token_encrypted', 'tour_departure_id', 'customer_id', 'source', 'note', 'single_use', 'expires_at', 'opened_at', 'uses', 'used_at', 'booking_id', 'revoked_at', 'revoked_by', 'replaced_by', 'created_by'];
+    protected $fillable = ['token_hash', 'token_encrypted', 'tour_departure_id', 'customer_id', 'partner_id', 'source', 'note', 'single_use', 'expires_at', 'opened_at', 'uses', 'used_at', 'booking_id', 'revoked_at', 'revoked_by', 'replaced_by', 'created_by'];
 
     protected $hidden = ['token_hash', 'token_encrypted'];
 
@@ -21,6 +21,8 @@ class RegistrationLink extends Model
     public function customer() { return $this->belongsTo(Customer::class); }
 
     public function booking() { return $this->belongsTo(Booking::class); }
+
+    public function partner() { return $this->belongsTo(Partner::class); }
 
     public function creator() { return $this->belongsTo(User::class, 'created_by'); }
 

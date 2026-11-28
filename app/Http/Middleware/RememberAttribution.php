@@ -19,6 +19,9 @@ class RememberAttribution
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->isMethod('GET') && !$request->is('admin', 'admin/*') && $request->hasSession()) {
+            if ($request->filled('ref')) {
+                \App\Support\Partners::remember($request); // permanent partner referral link (§17)
+            }
             $tags = array_filter(array_map(fn ($v) => is_string($v) ? mb_substr(trim($v), 0, 150) : null, $request->only(self::KEYS)));
             // Ad clicks without UTM tags still say where they came from.
             if (!isset($tags['utm_source']) && ($request->filled('gclid') || $request->filled('fbclid'))) {

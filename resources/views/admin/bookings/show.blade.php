@@ -188,6 +188,30 @@
       </div></div>
       @endcan
 
+      @canany(['list-partners', 'assign-partners'])
+      @php($bookingCommissions = \App\Models\PartnerCommission::where('booking_id', $booking->id)->latest('id')->get())
+      <div class="card"><div class="card-body">
+        <h5 class="card-title mb-2">Partner</h5>
+        @if($booking->partner)
+          <p class="mb-2">@can('list-partners')<a class="fw-semibold" href="{{ route('partners.show', $booking->partner) }}">{{ $booking->partner->name }}</a>@else<span class="fw-semibold">{{ $booking->partner->name }}</span>@endcan <span class="text-muted">{{ $booking->partner->code }}</span>@if($booking->registrationLink)<span class="d-block text-muted">Came through a registration link</span>@endif</p>
+        @else
+          <p class="text-muted mb-2">No partner — a direct booking.</p>
+        @endif
+        @foreach($bookingCommissions as $c)
+          <div class="bk-msg"><span class="badge rounded-pill bg-{{ \App\Models\PartnerCommission::STATUSES[$c->status][1] }} bg-opacity-10 text-{{ \App\Models\PartnerCommission::STATUSES[$c->status][1] }}">{{ \App\Models\PartnerCommission::STATUSES[$c->status][0] }}</span>
+            <span class="bk-msg-text"><span class="fw-semibold">{{ money($c->amount, $c->currency) }}</span> <span class="text-muted">{{ $c->quantity }} × {{ money($c->rate, $c->currency) }}{{ $c->note ? ' · '.$c->note : '' }}{{ $c->reversed_reason ? ' · '.$c->reversed_reason : '' }}</span></span></div>
+        @endforeach
+        @can('assign-partners')
+          <details class="mt-2"><summary class="text-primary" style="cursor:pointer">{{ $booking->partner ? 'Change partner' : 'Set a partner' }}</summary>
+            <form method="post" action="{{ route('bookings.partner', $booking) }}" class="mt-2">@csrf
+              <select class="form-select mb-2" name="partner_id" aria-label="Partner"><option value="">No partner</option>@foreach(\App\Models\Partner::orderBy('name')->get(['id', 'name', 'code']) as $p)<option value="{{ $p->id }}" @selected($booking->partner_id === $p->id)>{{ $p->name }} ({{ $p->code }})</option>@endforeach</select>
+              <input class="form-control mb-2" name="reason" maxlength="255" required placeholder="Why? Kept in the history" aria-label="Reason">
+              <button class="btn btn-primary btn-sm">Save</button>
+            </form></details>
+        @endcan
+      </div></div>
+      @endcanany
+
       @can('list-messages')
       @php($recentMessages = \App\Models\Message::where('booking_id', $booking->id)->latest('id')->take(5)->get())
       <div class="card"><div class="card-body">

@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Booking;
+use App\Models\Partner;
+use App\Models\PartnerCommission;
+use App\Models\PartnerCommissionRule;
+use App\Models\Tour;
+use App\Models\User;
+use App\Support\Activity;
+use App\Support\Commissions;
+use App\Support\Money;
+use App\Support\Partners;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/** Referral partners, commission rules, the commission ledger and payouts (CRM §17). */
+class PartnerController extends Controller
+{
+    public const METHODS = ['etransfer' => 'Interac e-Transfer', 'bank' => 'Bank transfer', 'cash' => 'Cash', 'cheque' => 'Cheque', 'other' => 'Other'];
+
+    public function __construct()
+    {
+        $this->middleware('permission:list-partners')->only(['index', 'show', 'commissions', 'evidence']);
+        $this->middleware('permission:edit-partners')->only(['store', 'update', 'storeRule', 'toggleRule', 'portalUser']);
+        $this->middleware('permission:approve-commissions')->only('approve');
+        $this->middleware('permission:pay-commissions')->only('pay');
+        $this->middleware('permission:assign-partners')->only('assign');
+    }
+
+    public function index(Request $request): View
+    {
+        $f = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', Rule::in(array_keys(Partner::STATUSES))]]);
+        $partners = Partner::query()
+            ->when($f['q'] ?? null, fn ($q, $t) => $q->where(fn ($w) => $w->where('name', 'like', "%$t%")->orWhere('company', 'like', "%$t%")->orWhere('code', 'like', "%$t%")->orWhere('email', 'like', "%$t%")))
+            ->when($f['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
+            ->withCount(['bookings' => fn ($q) => $q->where('status', '!=', 'cancelled'), 'customers'])
+            ->withSum(['commissions as owed' => fn ($q) => $q->whereIn('status', ['eligible', 'approved'])], 'amount')
+            ->withSum(['commissions as paid_total' => fn ($q) => $q->where('status', 'paid')], 'amount')
+            ->orderBy('name')->paginate(30)->withQueryString();
+
+        return view('admin.partners.index', [
+            'partners' => $partners,
+            'f' => $f,
+            'defaults' => PartnerCommissionRule::with('tour.translations')->whereNull('partner_id')->orderByDesc('is_active')->orderBy('id')->get(),
+            'tours' => Tour::with('translations')->orderByDesc('status')->get()->sortBy('name'),
+            'toApprove' => PartnerCommission::where('status', 'eligible')->count(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $this->validated($request);
+        $partner = Partner::create($data + ['code' => Partners::newCode($data['name']), 'created_by' => $request->user()->id]);
+
+        return redirect()->route('partners.show', $partner)->with('message', $partner->name.' added. Their referral link is ready to copy.');
+    }
+
+    public function show(Request $request, Partner $partner): View
+    {
+        $tab = $request->validate(['tab' => ['nullable', Rule::in(['commissions', 'bookings', 'rules', 'payouts'])]])['tab'] ?? 'commissions';
+
+        return view('admin.partners.show', [
+            'partner' => $partner->load(['users:id,name,email,partner_id', 'rules.tour.translations']),
+            'tab' => $tab,
+            'totals' => Commissions::totals($partner),
+            'commissions' => PartnerCommission::with(['booking:id,reference,first_name,last_name,tour_id,tour_departure_id,status', 'booking.tour.translations', 'booking.departure', 'payout:id,paid_on'])->where('partner_id', $partner->id)->latest('id')->paginate(50, ['*'], 'cpage')->withQueryString(),
+            'bookings' => Booking::with(['tour.translations', 'departure'])->where('partner_id', $partner->id)->latest('id')->paginate(30, ['*'], 'bpage')->withQueryString(),
+            'payouts' => $partner->payouts()->withCount('commissions')->with('creator:id,name')->get(),
+            'payable' => PartnerCommission::with('booking:id,reference')->where(['partner_id' => $partner->id, 'status' => 'approved'])->whereNull('payout_id')->orderBy('id')->get(),
+            'tours' => Tour::with('translations')->get()->sortBy('name'),
+            'methods' => self::METHODS,
+        ]);
+    }
+
+    public function update(Request $request, Partner $partner): RedirectResponse
+    {
+        $partner->update($this->validated($request, $partner));
+
+        return back()->with('message', 'Partner details saved.');
+    }
+
+    /** A commission rule for this partner, or (no partner) a default for everyone. */
+    public function storeRule(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'partner_id' => ['nullable', 'integer', 'exists:partners,id'],
+            'scope' => ['required', Rule::in(['any', 'tour', 'band'])],
+            'tour_id' => ['nullable', 'required_if:scope,tour', 'integer', 'exists:tours,id'],
+            'min_price' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'max_price' => ['nullable', 'numeric', 'min:0', 'max:100000', 'gte:min_price'],
+            'amount_per_passenger' => ['required', 'numeric', 'min:0', 'max:10000'],
+        ], ['tour_id.required_if' => 'Choose the tour this rate is for.']);
+        if ($data['scope'] === 'band' && !isset($data['min_price']) && !isset($data['max_price'])) {
+            return back()->withInput()->withErrors(['min_price' => 'Give the lowest and/or highest trip price for this band.']);
+        }
+        $rule = PartnerCommissionRule::create([
+            'partner_id' => $data['partner_id'] ?? null,
+            'tour_id' => $data['scope'] === 'tour' ? $data['tour_id'] : null,
+            'min_price' => $data['scope'] === 'band' ? ($data['min_price'] ?? null) : null,
+            'max_price' => $data['scope'] === 'band' ? ($data['max_price'] ?? null) : null,
+            'amount_per_passenger' => Money::of($data['amount_per_passenger']),
+            'updated_by' => $request->user()->id,
+        ]);
+
+        return back()->with('message', money($rule->amount_per_passenger).' per passenger for '.strtolower($rule->scopeLabel()).' saved. It applies to bookings that get their first commission from now on.');
+    }
+
+    /** Rules are switched off, never deleted: commissions keep a copy of the rule they used. */
+    public function toggleRule(Request $request, PartnerCommissionRule $rule): RedirectResponse
+    {
+        $rule->update(['is_active' => !$rule->is_active, 'updated_by' => $request->user()->id]);
+
+        return back()->with('message', 'Rule '.($rule->is_active ? 'switched on' : 'switched off').'.');
+    }
+
+    public function commissions(Request $request): View
+    {
+        $f = $request->validate(['status' => ['nullable', Rule::in(array_keys(PartnerCommission::STATUSES))], 'partner' => ['nullable', 'integer']]);
+        $status = $f['status'] ?? 'eligible';
+
+        return view('admin.partners.commissions', [
+            'rows' => PartnerCommission::with(['partner:id,name,code', 'booking:id,reference,first_name,last_name,tour_id,tour_departure_id', 'booking.tour.translations', 'booking.departure'])
+                ->where('status', $status)->when($f['partner'] ?? null, fn ($q, $id) => $q->where('partner_id', $id))
+                ->latest('id')->paginate(50)->withQueryString(),
+            'status' => $status,
+            'counts' => PartnerCommission::selectRaw('status, count(*) n')->groupBy('status')->pluck('n', 'status'),
+            'partners' => Partner::orderBy('name')->get(['id', 'name']),
+            'f' => $f,
+        ]);
+    }
+
+    public function approve(Request $request): RedirectResponse
+    {
+        $ids = $request->validate(['ids' => ['required', 'array', 'min:1'], 'ids.*' => ['integer']], ['ids.required' => 'Tick the commissions to approve.'])['ids'];
+        $n = Commissions::approve(PartnerCommission::whereIn('id', $ids)->get(), $request->user());
+
+        return back()->with('message', $n.' '.str('commission')->plural($n).' approved.');
+    }
+
+    public function pay(Request $request, Partner $partner): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'], 'ids.*' => ['integer'],
+            'paid_on' => ['required', 'date', 'before_or_equal:today'],
+            'method' => ['required', Rule::in(array_keys(self::METHODS))],
+            'reference' => ['nullable', 'string', 'max:120'],
+            'note' => ['nullable', 'string', 'max:500'],
+            'evidence' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,heic,pdf', 'max:10240'],
+        ], ['ids.required' => 'Tick the commissions in this payout.']);
+        $data['evidence_path'] = $request->hasFile('evidence') ? $request->file('evidence')->store('payout-evidence', 'local') : null;
+        $payout = Commissions::pay($partner, $data['ids'], $data, $request->user());
+
+        return redirect()->route('partners.show', [$partner, 'tab' => 'payouts'])->with('message', 'Payout of '.money($payout->amount, $payout->currency).' recorded.');
+    }
+
+    public function evidence(\App\Models\PartnerPayout $payout): StreamedResponse
+    {
+        abort_unless($payout->evidence_path && Storage::disk('local')->exists($payout->evidence_path), 404);
+
+        return Storage::disk('local')->response($payout->evidence_path);
+    }
+
+    /** Change who brought a booking (audited); the commission ledger follows. */
+    public function assign(Request $request, Booking $booking): RedirectResponse
+    {
+        $data = $request->validate(['partner_id' => ['nullable', 'integer', 'exists:partners,id'], 'reason' => ['required', 'string', 'max:255']], ['reason.required' => 'Say why the partner changes — it is kept in the history.']);
+        Commissions::assign($booking, isset($data['partner_id']) ? Partner::find($data['partner_id']) : null, $request->user(), $data['reason']);
+
+        return back()->with('message', 'Partner updated for '.$booking->reference.'.');
+    }
+
+    /** A portal login for the partner: sees only their own customers, bookings and commissions. */
+    public function portalUser(Request $request, Partner $partner): RedirectResponse
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'email' => ['required', 'email', 'max:255', 'unique:users,email'], 'password' => ['required', 'string', 'min:10', 'max:100']]);
+        $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'password' => Hash::make($data['password'])]);
+        $user->forceFill(['partner_id' => $partner->id])->save();
+        $user->assignRole('Referral Partner');
+        Activity::record('partner_login_created', $partner, ['email' => $user->email]);
+
+        return back()->with('message', 'Login created for '.$user->email.'. Give them the password you typed; they sign in at '.url('/admin').'.');
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request, ?Partner $partner = null): array
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'company' => ['nullable', 'string', 'max:150'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'status' => [$partner ? 'required' : 'nullable', Rule::in(array_keys(Partner::STATUSES))],
+            'payout_instructions' => ['nullable', 'string', 'max:2000'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $data['status'] ??= 'active';
+
+        return $data;
+    }
+}

@@ -48,4 +48,7 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
     ];
+    /** A referral partner's portal login (CRM §17). */
+    public function partner() { return $this->belongsTo(Partner::class); }
+
 }

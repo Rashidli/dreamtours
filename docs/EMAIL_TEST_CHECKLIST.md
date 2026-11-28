@@ -65,6 +65,6 @@ Son yenilənmə: 28 noyabr 2026.
 ## 6. Gələcək modullar (əlavə olunduqca)
 
 - [x] 15 dəqiqəlik qeydiyyat linkləri (§18) — **məktub göndərmir**: link admin-dən kopyalanır və ya WhatsApp ilə paylaşılır. Linklə edilən bron adi bron kimi 2.1-dəki məktubları göndərir (müştəri + ofis) — SMTP qoşulanda linklə bir bron edib 2.1-i yoxla.
-- [ ] Referral partnyorlar (§17)
+- [x] Referral partnyorlar (§17) — **məktub göndərmir** (partnyor login-i admin tərəfindən parol ilə yaradılır, ödəniş bildirişi yoxdur). Partnyor linki ilə edilən bron 2.1-dəki adi məktubları göndərir.
 - [ ] Səfər günü vaxt dəyişikliyi bildirişləri (§13)
 - [ ] WhatsApp (Meta hesabı ilə)
