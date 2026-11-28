@@ -277,7 +277,13 @@ sudo -u www-data php artisan up
 - **Modul 7, 8, 9 və waitlist production-dadır** (2026-11-28; migration-lar `2026_11_16_000001`…`000006`).
 - **Laravel scheduler heç yerdə işləmir** (cron yoxdur): `bookings:send-seat-notices` (hər gün 09:00) heç vaxt işə düşmür. Qoşmaq üçün istifadəçinin razılığı lazımdır (`* * * * * www-data php artisan schedule:run`), çünki qonaqlara e-poçt göndərməyə başlayacaq.
 - **Modul 8:** dashboard (yalnız sayların olduğu köhnə `PageController::home`), export-lar, admin bildirişləri (§15).
-- **Check-in oflayn rejimi** (§11 "tövsiyə") hələ yoxdur.
+- **Check-in oflayn rejimi** (§11) staging-də hazırdır (2026-11-28), production-a çıxmayıb:
+  - `Attendance::apply()`: `client_id` (təkrar göndəriş bir dəfə sayılır), `client_at` (toxunma vaxtı, 3 gündən köhnə və ya gələcək vaxt qəbul edilmir), `base` (telefonun gördüyü status). Başqası oflayn toxunmadan **sonra** dəyişibsə, onun işarəsi qalır, cavab `conflict` olur. Öz undo pəncərəsi toxunma vaxtlarına görə hesablanır.
+  - Endpoint JSON qaytarır (`_mark` yenidən render olunur). Səhifədə sayğaclar `#rs-roster-data` və `data-sum` atributları ilə canlı yenilənir.
+  - `public/assets/js/admin-checkin.js`: localStorage növbəsi istifadəçiyə görə (`dt-checkin-queue-<user>`), aşağıda sinxron zolağı, 20 saniyədən bir və `online` hadisəsində göndərir.
+  - `public/my-trips-sw.js`: yalnız `/admin/my-trips…` səhifələri və onların CSS/JS/CDN faylları, network-first. Login səhifəsi keşi və worker-i silir.
+  - Migration `2026_11_28_000001` (əlavə edir). Testlər: `OfflineCheckInTest`. Brauzer: `/opt/admin-shots/bin/check-offline.py`, `check-sw.py` (`PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1`).
 - **Referral Partner rolu** Faza 2-yə (partnyor portalı) aiddir.
+- **Köhnə domen məlumatda:** production-da pickup `North York, No Frills` (id 3) xəritə linki `tours.microcode.az/contact`-a, rəylər 3 və 59 şəkli `tours.microcode.az/storage/...`-a baxır. İstifadəçinin qərarı lazımdır.
 - **SMTP:** `noreply@dreamtourpa.com` məlumatları gözlənilir. Production-da `MAIL_MAILER=log`-dur, e-poçtlar `storage/logs/mail-*.log`-a yazılır.
 - **DNS:** `_dmarc` TXT qeydi yoxdur.
