@@ -284,6 +284,6 @@ sudo -u www-data php artisan up
   - `public/my-trips-sw.js`: yalnız `/admin/my-trips…` səhifələri və onların CSS/JS/CDN faylları, network-first. Login səhifəsi keşi və worker-i silir.
   - Migration `2026_11_28_000001` (əlavə edir). Testlər: `OfflineCheckInTest`. Brauzer: `/opt/admin-shots/bin/check-offline.py`, `check-sw.py` (`PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1`).
 - **Referral Partner rolu** Faza 2-yə (partnyor portalı) aiddir.
-- **Köhnə domen məlumatda:** production-da pickup `North York, No Frills` (id 3) xəritə linki `tours.microcode.az/contact`-a, rəylər 3 və 59 şəkli `tours.microcode.az/storage/...`-a baxır. İstifadəçinin qərarı lazımdır.
+- **Köhnə domen `tours.microcode.az` (2026-11-28):** bu serverdə ona heç bir keçid qalmayıb (baza hər iki mühitdə tam skan, kod, `storage/app`, canlı sitemap-dəki 38 səhifə). Düzəlişlər: rəy 3 → `reviews/review-1.jpg` (eyni fayl artıq var idi), rəy 59 (silinmiş test spamı, şəkli heç yerdə yox) → `NULL`, pickup 3 xəritəsi → Google Maps axtarışı (270 Wilson Ave), təlimat/hesabat linkləri → dreamtourpa.com. Backup: `/root/backups/*before-domain-fix-20261128-094526*`. Köhnə domen başqa serverdədir (38.242.194.203), bu serverdən oraya giriş yoxdur; bağlamaq (tövsiyə: 301 → dreamtourpa.com) istifadəçi/hostinq tərəfindən edilməlidir.
 - **SMTP:** `noreply@dreamtourpa.com` məlumatları gözlənilir. Production-da `MAIL_MAILER=log`-dur, e-poçtlar `storage/logs/mail-*.log`-a yazılır.
 - **DNS:** `_dmarc` TXT qeydi yoxdur.

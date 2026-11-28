@@ -1,7 +1,7 @@
 # DreamTour — Website Improvement Brief: completion report
 
 Reference: *DreamTour_Website_Improvement_Developer_Brief.docx* and the owner's voice note (14 October 2026).
-Staging site: https://tours.microcode.az — admin: https://tours.microcode.az/admin
+Staging site: https://dreamtourpa.com — admin: https://dreamtourpa.com/admin
 
 Every item below was tested from the admin save through to the public page, on desktop (1280 px) and mobile (390 px), and re-checked after a page refresh.
 
