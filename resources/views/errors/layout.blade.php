@@ -1,5 +1,27 @@
-{{-- Shared error page for the public site and the admin. Self-contained: no includes, no queries
+{{-- Shared error page for the public site and the admin.
+     Website URLs first try errors.front (the site's own header, footer and buttons); if that cannot render,
+     this self-contained page is used. Self-contained: no includes, no queries
      that can fail (settings are read inside try/catch with fallbacks). --}}
+@php
+  $frontHtml = null;
+  if (!request()->is('admin', 'admin/*')) {
+      try {
+          $frontCode = trim($__env->yieldContent('code'));
+          $frontHtml = view('errors.front', array_merge(app(\App\Http\Controllers\FrontPageController::class)->globals(), [
+              'code' => $frontCode,
+              'title' => trim($__env->yieldContent('title')),
+              'message' => trim(html_entity_decode($__env->yieldContent('message'), ENT_QUOTES)),
+              'hint' => trim(html_entity_decode($__env->yieldContent('hint'), ENT_QUOTES)),
+              'reference' => $frontCode === '500' ? now()->utc()->format('Y-m-d H:i:s').' UTC · '.substr(request()->path(), 0, 80) : null,
+          ]))->render();
+      } catch (\Throwable $e) {
+          $frontHtml = null;
+      }
+  }
+@endphp
+@if($frontHtml)
+{!! $frontHtml !!}
+@else
 @php
   $isAdmin = request()->is('admin*');
   $siteName = 'DreamTour';
@@ -79,3 +101,4 @@
   <p class="er-foot">{{ $siteName }}@if(!$isAdmin) · <a href="{{ $homeUrl }}">{{ preg_replace('#^https?://#', '', $homeUrl) }}</a>@endif</p>
 </body>
 </html>
+@endif
