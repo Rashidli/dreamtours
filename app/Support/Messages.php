@@ -44,6 +44,7 @@ class Messages
         'DreamTour Phone' => 'Office phone',
         'DreamTour Email' => 'Office email',
         'DreamTour WhatsApp' => 'Office WhatsApp',
+        'Trip Guides' => 'Links to the published guest guides for this tour',
     ];
 
     /** Extra details for trip-day templates (CRM §13), filled from the stop. */
@@ -106,6 +107,7 @@ class Messages
             'DreamTour Phone' => (string) setting('phone'),
             'DreamTour Email' => (string) setting('email'),
             'DreamTour WhatsApp' => (string) setting('whatsapp'),
+            'Trip Guides' => Guides::forTour($booking->tour, 'guests')->filter->isPublic()->map(fn ($g) => $g->title.': '.$g->publicUrl())->implode("\n"),
         ];
     }
 

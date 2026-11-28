@@ -67,6 +67,9 @@ Route::get('tours/{slug}', [TourPageController::class,'show'])->middleware('fron
 Route::get('tours/{slug}/book', [BookingPageController::class, 'create'])->middleware('frontend.copy')->name('front.tours.book');
 Route::get('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'create'])->middleware('frontend.copy')->name('front.waitlist.create');
 Route::post('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'store'])->middleware('throttle:6,1')->name('front.waitlist.store');
+// Published guest guides (destination guide library) and their files.
+Route::get('guides/{slug}', [\App\Http\Controllers\GuidePageController::class, 'show'])->middleware('frontend.copy')->name('front.guides.show');
+Route::get('guides/files/{file}', [\App\Http\Controllers\Admin\GuideController::class, 'file'])->middleware('throttle:60,1')->name('guides.file');
 // Private 15-minute registration links (CRM §18): rate-limited against guessing.
 Route::get('r/{token}', [\App\Http\Controllers\RegistrationLinkController::class, 'show'])->middleware('throttle:20,1')->name('front.registration-link');
 Route::post('tours/{slug}/book', [BookingPageController::class, 'store'])->middleware('throttle:10,1')->name('front.tours.book.store');
@@ -212,6 +215,14 @@ Route::prefix('admin')->group(function () {
         Route::post('alerts/done', [\App\Http\Controllers\Admin\AlertController::class, 'completeAll'])->name('alerts.complete-all');
         Route::post('alerts/settings', [\App\Http\Controllers\Admin\AlertController::class, 'settings'])->name('alerts.settings');
         Route::post('alerts/{alert}/done', [\App\Http\Controllers\Admin\AlertController::class, 'complete'])->name('alerts.complete');
+        // Destination guide library
+        Route::get('guides', [\App\Http\Controllers\Admin\GuideController::class, 'index'])->name('guides.index');
+        Route::get('guides/create', [\App\Http\Controllers\Admin\GuideController::class, 'create'])->name('guides.create');
+        Route::post('guides', [\App\Http\Controllers\Admin\GuideController::class, 'store'])->name('guides.store');
+        Route::get('guides/{guide}/edit', [\App\Http\Controllers\Admin\GuideController::class, 'edit'])->name('guides.edit');
+        Route::put('guides/{guide}', [\App\Http\Controllers\Admin\GuideController::class, 'update'])->name('guides.update');
+        Route::delete('guides/{guide}', [\App\Http\Controllers\Admin\GuideController::class, 'destroy'])->name('guides.destroy');
+        Route::delete('guides/{guide}/files/{file}', [\App\Http\Controllers\Admin\GuideController::class, 'deleteFile'])->name('guides.files.destroy');
         // Tour-day plan, time changes and trip alerts (CRM §13)
         Route::get('departures/{departure}/plan', [\App\Http\Controllers\Admin\TripPlanController::class, 'show'])->name('trip-plan.show');
         Route::post('departures/{departure}/plan/prepare', [\App\Http\Controllers\Admin\TripPlanController::class, 'prepare'])->name('trip-plan.prepare');

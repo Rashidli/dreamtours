@@ -278,6 +278,12 @@ sudo -u www-data php artisan up
   - UI: `/admin/departures/{id}/plan` (ofis + rəhbər, mobil): Now / Next stop / bus countdown / Still missing, dayanacaqlar, Change time modalı (±dəq düymələri, səbəb, "Tell guests"), Details, Cancel stop, Trip alerts, Changes today. My trips-də "Day plan" kartı, roster-də düymə.
   - Testlər: `TripDayTest` (6); `StaffRolesTest` gözləntisi yeniləndi (Tour Leader + edit-trip-times).
 
+- **Modul 2.5 Bələdçi kitabxanası** staging-də (2026-11-28), production-a çıxmayıb:
+  - `guides` (staff | guests, `is_published`, istiqamət, soft delete), `guide_files` (private `storage/app/private/guides`, `guides.file` route-u giriş yoxlaması ilə), `guide_tour`. İcazələr `list/create/edit/delete-guides` (admin, Content Manager; Sales Manager yalnız list).
+  - `App\Support\Guides`: tura aid = birbaşa bağlı və ya turun istiqaməti/üst istiqamətləri; `canSee` (ofis icazəsi, ya da həmin turun tarixinə təyin olunmuş işçi; dərc olunmuş qonaq bələdçisi hamıya); `clean()` HTML-dən script/on*/javascript: silir.
+  - Admin: Guides (Tours qrupunda), forma (CKEditor `js-editor`, fayllar, auditoriya, istiqamət, turlar). My trips-də "Guides" kartı. Sayt: `/guides/{slug}` (sitemap-də). Mesaj dəyişəni `{Trip Guides}`.
+  - Testlər: `GuideLibraryTest` (4). Staging-də test bələdçisi `staging-test-guide`.
+
 ## 5. UI qaydaları (ortaq CSS)
 
 - **Fayl:** `public/assets/css/admin-crm.css`. `admin/includes/header` vasitəsilə bütün admin səhifələrinə yüklənir.

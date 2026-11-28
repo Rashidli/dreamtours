@@ -144,6 +144,21 @@
     </div></div>
     @endif
 
+    @if($guides->isNotEmpty())
+    {{-- Destination guides for this trip (staff notes and the guides guests can get). --}}
+    <div class="card mt-section" id="mt-guides"><div class="card-body">
+      <div class="tf-head"><div class="tf-icon"><i class="ri-book-open-line"></i></div><div><h5>Guides</h5><p>Notes for this trip's destinations.</p></div></div>
+      @foreach($guides as $g)
+        <details class="mt-guide border-bottom py-2"><summary><span class="fw-semibold">{{ $g->title }}</span> <span class="text-muted"><i class="{{ \App\Models\Guide::AUDIENCES[$g->audience][1] }}"></i> {{ \App\Models\Guide::AUDIENCES[$g->audience][0] }}</span></summary>
+          @if($g->summary)<p class="text-muted mt-2 mb-1">{{ $g->summary }}</p>@endif
+          <div class="mt-2 mt-guide-body">{!! $g->body !!}</div>
+          @foreach($g->files as $file)<a class="d-block" href="{{ route('guides.file', $file) }}" target="_blank" rel="noopener"><i class="ri-attachment-2 me-1"></i>{{ $file->original_name }}</a>@endforeach
+          @if($g->publicUrl())<a class="d-block mt-1" href="{{ $g->publicUrl() }}" target="_blank" rel="noopener"><i class="ri-external-link-line me-1"></i>Guest page</a>@endif
+        </details>
+      @endforeach
+    </div></div>
+    @endif
+
     @if($tour->itineraryDays->isNotEmpty())
     <div class="card mt-section" id="mt-itinerary"><div class="card-body">
       <div class="tf-head"><div class="tf-icon"><i class="ri-route-line"></i></div><div><h5>Itinerary</h5><p>{{ $tour->itineraryDays->unique('day_number')->count() }} {{ str('day')->plural($tour->itineraryDays->unique('day_number')->count()) }} at a glance</p></div></div>

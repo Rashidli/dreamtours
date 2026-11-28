@@ -45,7 +45,7 @@
     @can('list-visa-enquiries')<li><a href="{{route('visa-enquiries.index')}}"><i class="ri-question-answer-line"></i><span>Visa enquiries</span></a></li>@endcan
     @can('list-contacts')<li><a href="{{route('contacts.index')}}"><i class="ri-mail-line"></i><span>Contact requests</span></a></li>@endcan
 
-    @canany(['list-tours', 'list-tour-categories', 'list-tour-filters', 'list-inclusions', 'list-destinations', 'list-transportations', 'list-pickup-points', 'list-visa-services'])<li class="menu-title">Tours</li>@endcanany
+    @canany(['list-tours', 'list-guides', 'list-tour-categories', 'list-tour-filters', 'list-inclusions', 'list-destinations', 'list-transportations', 'list-pickup-points', 'list-visa-services'])<li class="menu-title">Tours</li>@endcanany
     @can('list-tours')<li><a href="{{route('tours.index')}}"><i class="ri-suitcase-line"></i><span>Tours & cruises</span></a></li>@endcan
     @if(Route::has('vehicle-layouts.index'))
       @can('list-vehicle-layouts')<li><a href="{{route('vehicle-layouts.index')}}"><i class="ri-bus-2-line"></i><span>Vehicles & seating</span></a></li>@endcan
@@ -60,6 +60,7 @@
         @can('list-pickup-points')<li><a href="{{route('tour-catalogue.index','pickup-points')}}">Pickup points</a></li>@endcan
     </ul></li>
     @endcanany
+    @can('list-guides')<li><a href="{{ route('guides.index') }}"><i class="ri-book-open-line"></i><span>Guides</span></a></li>@endcan
     @can('list-visa-services')<li><a href="{{route('domain-content.index','visa-services')}}"><i class="ri-passport-line"></i><span>Visa support pricing</span></a></li>@endcan
 
     @canany(['list-pages', 'list-page-sections', 'list-navigation', 'list-legal-documents', 'list-company-content', 'list-abouts', 'list-reviews', 'list-faqs', 'list-gallery-albums', 'list-gallery-categories', 'list-contact_items', 'list-socials', 'list-words'])<li class="menu-title">Website</li>@endcanany

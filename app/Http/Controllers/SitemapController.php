@@ -49,6 +49,10 @@ class SitemapController extends Controller
                 }
             });
 
+        // Published guest guides (destination guide library).
+        \App\Models\Guide::where('audience', 'guests')->where('is_published', true)->get(['slug', 'updated_at'])
+            ->each(function ($guide) use (&$urls, $base) { $urls[] = ['loc' => $base.'/guides/'.$guide->slug, 'lastmod' => $guide->updated_at, 'priority' => 0.5]; });
+
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
         foreach ($urls as $url) {
             $xml .= '  <url><loc>'.e($url['loc']).'</loc>'

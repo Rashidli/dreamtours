@@ -78,3 +78,6 @@ Son yenilənmə: 28 noyabr 2026.
 | 7.3 | **Gedişdən** 120 dəq əvvəl (tənzimlənir) | Eyni | `trip:send-reminders` → şablon **Departure reminder** | Alerts açıq, gediş vaxtı 2 saat sonra olan test tarixi | Bir dəfə gəlir, pickup və oturacaq məlumatı ilə |
 | 7.4 | Vaxt dəyişikliyindən sonrakı 10 dəq | — | `TripDay::sendDue()` | 7.1-dən dərhal sonra 7.2 pəncərəsinə düşən vaxt | Qonaq ikinci (təkrar) məktub **almır** |
 
+## 8. Bələdçilər
+
+- [ ] `{Trip Guides}` dəyişəni: dərc olunmuş qonaq bələdçisi olan tur üçün **Itinerary available** şablonuna `{Trip Guides}` əlavə et, özünə göndər — link işləyir, bələdçi səhifəsi açılır. Bələdçi modulu özü məktub göndərmir.
