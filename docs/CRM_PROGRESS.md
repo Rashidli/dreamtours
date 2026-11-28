@@ -277,7 +277,7 @@ sudo -u www-data php artisan up
 - **Modul 7, 8, 9 və waitlist production-dadır** (2026-11-28; migration-lar `2026_11_16_000001`…`000006`).
 - **Laravel scheduler heç yerdə işləmir** (cron yoxdur): `bookings:send-seat-notices` (hər gün 09:00) heç vaxt işə düşmür. Qoşmaq üçün istifadəçinin razılığı lazımdır (`* * * * * www-data php artisan schedule:run`), çünki qonaqlara e-poçt göndərməyə başlayacaq.
 - **Modul 8:** dashboard (yalnız sayların olduğu köhnə `PageController::home`), export-lar, admin bildirişləri (§15).
-- **Check-in oflayn rejimi** (§11) staging-də hazırdır (2026-11-28), production-a çıxmayıb:
+- **Check-in oflayn rejimi** (§11) production-dadır (2026-11-28, `4e23f49`, backup `*before-offline-checkin-20261128-100618*`; saytın xəta səhifələri və sənəd linkləri də bu deploy-da):
   - `Attendance::apply()`: `client_id` (təkrar göndəriş bir dəfə sayılır), `client_at` (toxunma vaxtı, 3 gündən köhnə və ya gələcək vaxt qəbul edilmir), `base` (telefonun gördüyü status). Başqası oflayn toxunmadan **sonra** dəyişibsə, onun işarəsi qalır, cavab `conflict` olur. Öz undo pəncərəsi toxunma vaxtlarına görə hesablanır.
   - Endpoint JSON qaytarır (`_mark` yenidən render olunur). Səhifədə sayğaclar `#rs-roster-data` və `data-sum` atributları ilə canlı yenilənir.
   - `public/assets/js/admin-checkin.js`: localStorage növbəsi istifadəçiyə görə (`dt-checkin-queue-<user>`), aşağıda sinxron zolağı, 20 saniyədən bir və `online` hadisəsində göndərir.
