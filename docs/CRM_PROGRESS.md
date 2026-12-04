@@ -393,7 +393,7 @@ sudo -u www-data php artisan up
 ## 8. Qalan işlər (2026-11-28 vəziyyəti) — sonra baxılacaq
 
 **Kənar hesab / istifadəçi qərarı gözləyir:**
-1. SMTP — e-poçtlar hələ yalnız log-a yazılır. Qoşulanda `docs/EMAIL_TEST_CHECKLIST.md` üzrə hamısını test et.
+1. SMTP — **staging-də qoşulub (2026-12-04)**: Purelymail `smtp.purelymail.com:465` (smtps), `noreply@dreamtourpa.com`, SMTP-only App Password; `MAIL_REDIRECT_TO=rashidliseymur@gmail.com` (bütün staging məktubları yalnız ora). DNS (MX, SPF, DKIM x3, DMARC p=reject) hazırdır. Növbəti: `docs/EMAIL_TEST_CHECKLIST.md` üzrə test, sonra App Password-u yeniləyib production.
 2. WhatsApp Business inteqrasiyası (Faza 2) — Meta Business hesabı + təsdiqli şablonlar lazımdır.
 3. SMS (Faza 3, istəyə bağlı) — provayder seçilməlidir (məs. Twilio).
 4. Onlayn ödəniş (Faza 4) — depozit/balans kartla, ödəniş linkləri, webhook uzlaşdırma, refund/chargeback. Tövsiyə: Stripe.
