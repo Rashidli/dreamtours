@@ -1,11 +1,17 @@
-{{-- A message from the message centre: the stored text, paragraphs kept, links clickable. --}}
+{{-- A message from the message centre: the stored text, laid out as designed blocks (App\Support\EmailBody). --}}
 @extends('emails.layout')
+@php($parsed = \App\Support\EmailBody::parse((string) $record->body))
+@php($pill = $record->template?->name ?? $record->booking?->tour?->name)
 
 @section('tone', 'info')
+@if($pill)@section('status', preg_replace('/\s*\(.*\)$/', '', $pill))@endif
 @section('title', $record->subject)
 @section('preheader', \Illuminate\Support\Str::limit(preg_replace('/\s+/', ' ', (string) $record->body), 110))
+@if($parsed['footer'])
+  @section('footer_note')
+    {!! collect(explode("\n", $parsed['footer']))->map(fn ($l) => preg_match('~^Unsubscribe:\s*(https?://\S+)~i', $l, $u) ? '<a href="'.e($u[1]).'" style="color:#ffffff;font-weight:600;">Unsubscribe</a>' : e($l))->implode('<br>') !!}
+  @endsection
+@endif
 @section('body')
-  @foreach(preg_split("/\n{2,}/", trim((string) $record->body)) as $paragraph)
-    <p style="margin:0 0 14px;color:#4b5263;line-height:1.6;">{!! preg_replace('~(https?://[^\s<]+)~', '<a href="$1" style="color:#b0034b;">$1</a>', nl2br(e($paragraph))) !!}</p>
-  @endforeach
+  @include('emails.partials.blocks', ['blocks' => $parsed['blocks']])
 @endsection

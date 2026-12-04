@@ -24,15 +24,15 @@
   'Payment status' => \App\Models\Booking::PAYMENT_STATUSES[$booking->payment_status] ?? null,
 ]])
 @if($booking->passengers->isNotEmpty())
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 0;border:1px solid #ebe7e0;border-radius:12px;border-collapse:separate;">
-    <tr><td style="padding:14px 18px 4px;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#9aa0ad;">Passengers</td></tr>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 0;background:#f4f6fb;border-radius:14px;border-collapse:separate;">
+    <tr><td style="padding:14px 18px 4px;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#6b7aa3;">Passengers</td></tr>
     @foreach($booking->passengers as $passenger)
-      <tr><td style="padding:10px 18px;font-size:14px;color:#141824;border-top:1px solid #f1eee8;">
+      <tr><td style="padding:10px 18px;font-size:14px;color:#0b1120;border-top:1px solid #e6eaf3;">
         <strong>{{ $passenger->first_name }} {{ $passenger->last_name }}</strong>
         @php($ageBand = $booking->tour && in_array($passenger->category, ['adult', 'child', 'infant'], true) ? $booking->tour->priceLabel($passenger->category) : str($passenger->category ?: 'adult')->replace('_', ' ')->ucfirst())
         @php($room = \App\Models\TourDeparturePrice::CODES[$passenger->price_code] ?? null)
-        <span style="color:#6b7280;"> · {{ $ageBand }}@if($room && $room[1]) · {{ $room[0] }}@endif @if($passenger->room_number) · room {{ $passenger->room_number }}@endif</span>
-        @if($mixedPickups && $passenger->pickupPoint)<br><span style="color:#6b7280;">Pick-up: {{ $passenger->pickupPoint->name }}</span>@endif
+        <span style="color:#6b7aa3;"> · {{ $ageBand }}@if($room && $room[1]) · {{ $room[0] }}@endif @if($passenger->room_number) · room {{ $passenger->room_number }}@endif</span>
+        @if($mixedPickups && $passenger->pickupPoint)<br><span style="color:#6b7aa3;">Pick-up: {{ $passenger->pickupPoint->name }}</span>@endif
       </td></tr>
     @endforeach
   </table>

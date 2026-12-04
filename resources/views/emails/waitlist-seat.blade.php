@@ -9,6 +9,6 @@
 @endsection
 
 @section('body')
-  <p style="margin:0 0 14px;color:#4b5263;">Reply to this email or call us to confirm, and we will book it in your name. Seats are held for the next person on the list if we don't hear from you soon.</p>
-  @if(setting('phone'))<p style="margin:0;color:#4b5263;">Phone: <strong>{{ setting('phone') }}</strong></p>@endif
+  <p style="margin:0 0 14px;color:#363f60;">Reply to this email or call us to confirm, and we will book it in your name. Seats are held for the next person on the list if we don't hear from you soon.</p>
+  @if(setting('phone'))<p style="margin:0;color:#363f60;">Phone: <strong>{{ setting('phone') }}</strong></p>@endif
 @endsection

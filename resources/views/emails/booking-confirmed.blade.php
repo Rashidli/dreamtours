@@ -23,11 +23,15 @@
   @endif
 
   <p style="margin:22px 0 0;"><strong>Before you go</strong></p>
-  <ul style="margin:6px 0 0;padding-left:20px;color:#4b5263;">
+  <ul style="margin:6px 0 0;padding-left:20px;color:#363f60;">
     <li>Your seat numbers arrive by email 1–2 days before departure.</li>
     <li>Please be at your pick-up point 15 minutes early with a photo ID.</li>
   </ul>
+  @if($booking->departure && !\App\Support\GuestTrip::problem($booking, (int) ($booking->trip_link_version ?? 1)))
+    @include('emails.partials.button', ['url' => \App\Support\GuestTrip::url($booking), 'label' => 'Open your trip page'])
+    <p style="margin:2px 0 0;font-size:13px;color:#6b7aa3;">Times, pickup and seats — always up to date.</p>
+  @endif
   @if($booking->tour?->slug && !$booking->tour->trashed())
-  @include('emails.partials.button', ['url' => rtrim(config('app.url'), '/').'/tours/'.$booking->tour->slug, 'label' => 'View trip details'])
+    <p style="margin:14px 0 0;font-size:14px;"><a href="{{ rtrim(config('app.url'), '/').'/tours/'.$booking->tour->slug }}" style="color:#d0045a;font-weight:600;">See the full tour description</a></p>
   @endif
 @endsection

@@ -41,7 +41,7 @@
       'Food allergies' => $booking->food_allergies,
     ]])
     @include('emails.partials.button', ['url' => route('bookings.show', $booking), 'label' => 'Review booking in admin'])
-    <p style="margin:8px 0 0;font-size:13px;color:#6b7280;">The link opens the admin panel; you will be asked to sign in if you aren't already.</p>
+    <p style="margin:8px 0 0;font-size:13px;color:#6b7aa3;">The link opens the admin panel; you will be asked to sign in if you aren't already.</p>
   @else
     @if(setting('payment_instructions'))
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 0;background:#fff4e0;border-radius:12px;">
@@ -53,7 +53,7 @@
       </table>
     @endif
     <p style="margin:22px 0 0;"><strong>What happens next</strong></p>
-    <ol style="margin:6px 0 0;padding-left:20px;color:#4b5263;">
+    <ol style="margin:6px 0 0;padding-left:20px;color:#363f60;">
       <li>We check your request and payment.</li>
       <li>You receive a <strong>booking confirmation</strong> email.</li>
       <li>1–2 days before departure we email your seat numbers.</li>
