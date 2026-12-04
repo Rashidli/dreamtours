@@ -22,6 +22,7 @@ class EmailBodyTest extends TestCase
         $parsed = EmailBody::parse("Hi Bo,\n\n- One\n- Two\n\nYour remaining balance is CA\$100.\nBooking: DT-1\nTotal: CA\$200\n\n—\nYou are receiving this because…\nUnsubscribe: https://x.test/u/1");
         $this->assertSame(['greeting', 'list', 'p', 'rows'], array_column($parsed['blocks'], 'type'));
         $this->assertStringContainsString('Unsubscribe: https://x.test/u/1', $parsed['footer']);
+        $this->assertSame(['greeting', 'p', 'signoff'], array_column(EmailBody::parse("Hello Ana,\n\nThank you — we received your request.\n\nKind regards,\nDreamTour")['blocks'], 'type'), 'a sentence starting with "Thank you" is not the sign-off');
         $this->assertSame('a <strong style="color:#0b1120;">b</strong> &lt;i&gt;', EmailBody::inline('a **b** <i>'));
     }
 }

@@ -4,7 +4,16 @@ Saytda məktub göndərən **bütün** yerlərin siyahısı. Hazırda SMTP qoşu
 
 > **Qayda:** yeni bir funksiya məktub göndərirsə, onu bu fayla əlavə et (bölmə, kimə gedir, necə yoxlanır).
 
-Son yenilənmə: 28 noyabr 2026.
+Son yenilənmə: 4 dekabr 2026.
+
+### Vəziyyət (4 dekabr 2026)
+
+- **Staging SMTP işləyir** (Purelymail, `noreply@dreamtourpa.com`); staging-dəki bütün məktublar `MAIL_REDIRECT_TO` ilə istifadəçinin Gmail-inə gedir.
+- **Yeni dizayn** (sayta uyğun): `emails/layout.blade.php` — tünd başlıq + loqo (`public/assets/email/logo.png`), çəhrayı düymələr, boz kartlar, kömək bloku, sayt footer-i (şüar, sosial linklər). Mesaj mərkəzi şablonları adi mətn kimi qalır; `App\Support\EmailBody` onları kart / düymə / siyahı / imzaya çevirir ("Ad: dəyər" sətirləri → kart, "Mətn: https://…" → düymə, "- " → siyahı, "Thank you," → imza). Testlər: `EmailBodyTest`, `EmailDesignTest`.
+- **Bölmələrin hamısı avtomatik testlə yoxlanılıb** (məktub göndərmədən): 2.x, 3.x, 4.x, 5.x, 7.x, 8, 9.x, 11.1 — `ChangeRequestTest`, `BookingControlTest`, `SeatingTest`, `WaitlistTest`, `MessageCentreTest`, `TripDayTest`, `GuideLibraryTest`, `CampaignTest`, `MarketingSegmentTest`, `AlertsTest`, `PrivacyRequestTest`, `EmailDesignTest`.
+- **Real göndərilib (staging, yeni dizaynla):** 2.1 (DT-H6SUDNZV), 2.2, 2.3 (VE-4SBDZQZJ), 11.1 (PR-EDVEXT), trip_reminder şablonu. Qalanları istifadəçi ilə **bir-bir** yoxlanacaq — hər göndərişdən əvvəl xəbər verilir.
+- Staging-də **scheduler cron qoşulmayıb** — 4.x, 7.2–7.4 və 9.5 üçün test zamanı (razılıqla) qoşulacaq və ya əmr əl ilə işə salınacaq.
+
 
 ---
 
@@ -24,7 +33,7 @@ Son yenilənmə: 28 noyabr 2026.
 - [ ] Spam qovluğuna düşmür; Gmail-də "Show original" → SPF/DKIM/DMARC = PASS.
 - [ ] **Messages › Sent messages**-də sətir yaranır, status `Sent` olur, "Logged only" yazısı **yoxdur**.
 - [ ] Bronla bağlı məktub bron səhifəsinin **Messages** kartında və **Activity history**-də görünür.
-- [ ] Yanlış ünvan (məs. mövcud olmayan domen): status `Failed`, səbəb yazılır, **Alerts**-də "Email not delivered" çıxır, "Resend" işləyir.
+- [ ] Yanlış ünvan (məs. mövcud olmayan domen): status `Failed`, səbəb yazılır, **Alerts**-də "Message not delivered: …" çıxır, "Resend" işləyir.
 
 ---
 

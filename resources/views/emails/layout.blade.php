@@ -33,8 +33,10 @@
     @media only screen and (max-width: 620px) {
       .dt-pad { padding-left: 22px !important; padding-right: 22px !important; }
       .dt-title { font-size: 25px !important; line-height: 31px !important; }
-      .dt-stack, .dt-stack td { display: block !important; width: 100% !important; }
-      .dt-label { padding-bottom: 0 !important; border-top: 0 !important; }
+      .dt-stack { display: block !important; }
+      .dt-stack td { display: block !important; width: auto !important; }
+      .dt-stack td.dt-label { padding-bottom: 0 !important; }
+      .dt-stack td + td { border-top: 0 !important; padding-top: 2px !important; }
       .dt-chip { display: block !important; margin: 0 0 8px !important; }
     }
     a { color: #d0045a; }

@@ -34,7 +34,7 @@ class PrivacyRequestController extends Controller
         Alerts::raise('privacy_request', 'privacy:'.$pr->id, PrivacyRequest::TYPES[$pr->type].' — '.$pr->name, 'Answer by '.$pr->due_on->format('M j, Y').'.', route('privacy-requests.index'), $pr);
         $site = (string) setting('site_name', 'DreamTour');
         Messages::queueTo($pr->email, $pr->name, "We received your privacy request {$pr->reference}",
-            "Hello {$pr->name},\n\nWe received your request: ".strtolower(PrivacyRequest::TYPES[$pr->type]).".\nReference: {$pr->reference}\n\nTo protect your information we will first confirm it is really you — we may call or email you. We answer within 30 days.\n\nIf you did not send this request, reply to this email.\n\n{$site}",
+            "Hello {$pr->name},\n\nThank you — we received your privacy request.\n\nRequest: ".PrivacyRequest::TYPES[$pr->type]."\nReference: {$pr->reference}\n\nTo protect your information we will first confirm it is really you — we may call or email you. We answer within 30 days.\n\nIf you did not send this request, reply to this email.\n\n{$site}",
             'privacy_request', dedupeKey: 'privacy-ack:'.$pr->id);
 
         return redirect()->route('front.privacy-request')->with('privacy_request_sent', $pr->reference);

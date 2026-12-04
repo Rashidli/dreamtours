@@ -36,7 +36,8 @@ class EmailBody
                 $blocks[] = ['type' => 'greeting', 'text' => $lines[0]];
                 continue;
             }
-            if (preg_match('/^(thank you|thanks|best regards|regards|kind regards|see you)\b/i', $lines[0])) {
+            // Only a closing line on its own ("Thank you," / "Kind regards,") — not a sentence that starts with "Thank you".
+            if (preg_match('/^(thank you|thanks|many thanks|best regards|regards|kind regards|warm regards|see you soon)[,!.]?$/i', $lines[0])) {
                 $blocks[] = ['type' => 'signoff', 'lines' => $lines];
                 continue;
             }
