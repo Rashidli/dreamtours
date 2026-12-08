@@ -18,7 +18,7 @@
   </div>
 
   <div class="row g-3">
-    <div class="col-xl-8"><div class="card"><div class="card-body p-0">
+    <div class="col-xl-8"><div class="card"><div class="card-body">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 border-bottom">
         <h5 class="mb-0">Refused submissions @if($f['reason'] ?? null)<span class="badge bg-light text-body">{{ $reasons[$f['reason']][0] }}</span>@endif @if($f['ip'] ?? null)<span class="badge bg-light text-body">{{ $f['ip'] }}</span>@endif</h5>
         @if(array_filter($f))<a class="btn btn-sm btn-light" href="{{ route('abuse.index') }}">Show all</a>@endif
@@ -26,8 +26,8 @@
       @if($events->isEmpty())
         <div class="text-center text-muted py-5"><i class="ri-shield-check-line fs-1 d-block mb-2"></i>Nothing refused{{ array_filter($f) ? ' for this filter' : ' yet' }}.</div>
       @else
-      <div class="table-responsive"><table class="table align-middle mb-0">
-        <thead class="table-light"><tr><th>When</th><th>Why</th><th>Form</th><th>Address</th><th>Email given</th></tr></thead>
+      <div class="table-responsive"><table class="table tl-table align-middle mb-0">
+        <thead><tr><th>When</th><th>Why</th><th>Form</th><th>Address</th><th>Email given</th></tr></thead>
         <tbody>@foreach($events as $e)
           <tr>
             <td class="text-nowrap">{{ \Illuminate\Support\Carbon::parse($e->created_at)->timezone(\App\Support\TripTime::tz())->format('M j, g:i A') }}</td>

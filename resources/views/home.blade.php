@@ -87,7 +87,7 @@
           $pct = $d->capacity ? min(100, round($taken / $d->capacity * 100)) : 0;
           $needsLeader = $d->passengers_count > 0 && $d->departs_at->lt(now()->addDays(7));
           [$sLabel, $sColour] = $stageMap[\App\Http\Controllers\Admin\VehicleLayoutController::stage($d)];
-          $when = $d->departs_at->isToday() ? 'Today' : ($d->departs_at->isTomorrow() ? 'Tomorrow' : 'in '.$d->departs_at->startOfDay()->diffInDays(now()->startOfDay(), true).' days');
+          $when = $d->departs_at->isToday() ? 'Today' : ($d->departs_at->isTomorrow() ? 'Tomorrow' : 'in '.(int) \Illuminate\Support\Carbon::parse(\App\Support\TripTime::today())->diffInDays(\Illuminate\Support\Carbon::parse($d->departs_at->toDateString()), true).' days');
           $leaders = $d->staff->map(fn ($s) => $s->user?->name)->filter()->unique()->implode(', ');
         @endphp
         <div class="db-trip">

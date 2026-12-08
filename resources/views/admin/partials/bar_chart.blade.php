@@ -3,7 +3,7 @@
   Thin rounded bars on one axis, recessive grid, a hover tooltip per bar; the page shows the numbers as a table too.
 --}}
 <div class="viz-root position-relative">
-  <div class="fin-chart" id="{{ $id }}" role="img" aria-label="{{ $name }} — bar chart; the figures are also listed in the table"></div>
+  <div class="fin-chart" style="min-height:{{ $height ?? 240 }}px" id="{{ $id }}" role="img" aria-label="{{ $name }} — bar chart; the figures are also listed in the table"></div>
   <div class="fin-tip" id="{{ $id }}-tip" hidden></div>
 </div>
 <script>
@@ -13,7 +13,10 @@ window.dtBarChart = window.dtBarChart || function (el, tip, data, unit, name, he
   function draw() {
     var W = el.clientWidth || 600, H = height || 240, padL = unit === 'money' ? 64 : 40, padB = 28, padT = 8, padR = 8;
     var max = Math.max(1, Math.max.apply(null, data.map(function (d) { return d.value; })));
-    var step = Math.pow(10, Math.floor(Math.log10(max))), nice = Math.ceil(max / step) * step;
+    // Four gridlines on round values (1, 2, 2.5, 5 × 10ⁿ); counts never get fractional ticks.
+    var raw = max / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), tick = [1, 2, 2.5, 5, 10].map(function (m) { return m * mag; }).find(function (t) { return t >= raw; });
+    if (unit !== 'money') tick = Math.max(1, Math.ceil(tick));
+    var nice = tick * 4;
     var plotW = W - padL - padR, plotH = H - padT - padB, group = plotW / Math.max(1, data.length);
     var bar = Math.max(3, Math.min(32, group - 4)), y = function (v) { return padT + plotH - Math.max(0, v) / nice * plotH; };
     var svg = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">';

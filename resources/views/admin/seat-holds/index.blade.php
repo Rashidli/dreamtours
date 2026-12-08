@@ -17,14 +17,14 @@
     <li class="nav-item"><a class="nav-link @unless($active) active @endunless" href="{{ route('seat-holds.index', ['show' => 'closed']) }}">Closed</a></li>
   </ul>
 
-  <div class="card"><div class="card-body p-0">
+  <div class="card"><div class="card-body">
     @if($holds->isEmpty())
       <div class="text-center text-muted py-5"><i class="ri-timer-line fs-1 d-block mb-2"></i>{{ $active ? 'No seats are held right now.' : 'No closed holds yet.' }}
         @if($active)@can('edit-bookings')<div class="mt-2"><button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#add-hold">Hold seats for someone</button></div>@endcan @endif
       </div>
     @else
-    <div class="table-responsive"><table class="table align-middle mb-0">
-      <thead class="table-light"><tr><th>Person</th><th>Trip</th><th class="text-center">Seats</th><th>Deadline</th><th>Payment</th><th class="text-end">Actions</th></tr></thead>
+    <div class="table-responsive"><table class="table tl-table align-middle mb-0">
+      <thead><tr><th>Person</th><th>Trip</th><th class="text-center">Seats</th><th>Deadline</th><th>Payment</th><th class="text-end">Actions</th></tr></thead>
       <tbody>
       @foreach($holds as $hold)
         <tr>
