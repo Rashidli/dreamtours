@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
+    <meta name="form-ts" content="{{ \App\Http\Middleware\FormGuard::token() }}">
     <title>{{ $cmsPage->meta_title ?: ($cmsPage->title ?: 'About Us — DreamTour') }}</title>
     <meta name="description" content="{{ $cmsPage->meta_description ?: 'DreamTour is a registered Ontario tour company running day trips, multi-day tours, cruises and trips abroad. Meet the team and see our accreditations.' }}" />
     @if($cmsPage->meta_keywords)<meta name="keywords" content="{{ $cmsPage->meta_keywords }}" />@endif

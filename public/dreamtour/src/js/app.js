@@ -21,6 +21,16 @@ const readConsent = () => {
     return null;
   }
 };
+/** Sprint notes 43–44: the page's "shown at" stamp, sent back with every form so the server can spot bots. */
+const formStamp = () => document.querySelector('meta[name="form-ts"]')?.content || "";
+const stampForms = (root = document) => root.querySelectorAll('form[method="post" i]').forEach((form) => {
+  if (form.querySelector('input[name="_ft"]') || !formStamp()) return;
+  const input = document.createElement("input");
+  input.type = "hidden"; input.name = "_ft"; input.value = formStamp();
+  form.appendChild(input);
+});
+document.addEventListener("DOMContentLoaded", () => stampForms());
+document.addEventListener("submit", (e) => { if (e.target instanceof HTMLFormElement) stampForms(e.target.parentNode || document); }, true);
 const consentAllows = (category) => category === "essential" || !!readConsent()?.[category];
 /** Where remembered preferences go: kept between visits only with consent, otherwise for this visit. */
 const prefStorage = () => {
@@ -36,7 +46,7 @@ document.addEventListener("alpine:init", () => {
     const token = document.querySelector('meta[name="csrf-token"]')?.content;
     const response = await fetch('/booking-requests', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token || '' },
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token || '', 'X-Form-Ts': formStamp() },
       body: JSON.stringify(payload),
     });
     if (!response.ok) {
@@ -210,7 +220,7 @@ document.addEventListener("alpine:init", () => {
       try {
         const response = await fetch("/visa-enquiries", {
           method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]')?.content || "" },
+          headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]')?.content || "", "X-Form-Ts": formStamp() },
           body: JSON.stringify(payload),
         });
         const body = await response.json().catch(() => ({}));

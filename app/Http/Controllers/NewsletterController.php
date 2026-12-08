@@ -27,7 +27,7 @@ class NewsletterController extends Controller
             return $back->with('newsletter_done', true); // a bot filled the hidden field: look the same, save nothing
         }
 
-        $page = $data['newsletter_page'] ?: 'website';
+        $page = ($data['newsletter_page'] ?? null) ?: 'website';
         $customer = Customers::match(['email' => mb_strtolower(trim($data['newsletter_email'])), 'first_name' => $data['newsletter_name'] ?? null], 'newsletter');
         if (!Consent::set($customer, 'email', true, "Newsletter sign-up ($page page)", ip: $request->ip())) {
             Activity::record('newsletter_signup_repeat', $customer, ['page' => $page]);

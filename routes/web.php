@@ -55,41 +55,41 @@ foreach ($frontPages as $uri => $view) {
 }
 Route::get('sitemap.xml', [\App\Http\Controllers\SitemapController::class, 'sitemap'])->name('sitemap');
 Route::get('robots.txt', [\App\Http\Controllers\SitemapController::class, 'robots'])->name('robots');
-Route::post('booking-requests', [FrontBookingController::class,'store'])->name('front.bookings.store');
+Route::post('booking-requests', [FrontBookingController::class,'store'])->middleware(['throttle:10,1', 'form.guard'])->name('front.bookings.store');
 // Project reports kept in docs/ (Markdown), shown in the browser as plain UTF-8 text.
 Route::get('docs/{name}.md', function (string $name) {
     $path = base_path('docs/'.$name.'.md');
     abort_unless(preg_match('/^[A-Za-z0-9-]+$/', $name) && is_file($path), 404);
     return response()->file($path, ['Content-Type' => 'text/plain; charset=utf-8', 'X-Robots-Tag' => 'noindex']);
 })->name('docs.markdown');
-Route::post('visa-enquiries', [\App\Http\Controllers\VisaEnquiryController::class, 'store'])->middleware('throttle:10,1')->name('front.visa-enquiries.store');
+Route::post('visa-enquiries', [\App\Http\Controllers\VisaEnquiryController::class, 'store'])->middleware(['throttle:10,1', 'form.guard'])->name('front.visa-enquiries.store');
 Route::get('tours/{slug}', [TourPageController::class,'show'])->middleware('frontend.copy')->name('front.tours.show');
 Route::get('tours/{slug}/book', [BookingPageController::class, 'create'])->middleware('frontend.copy')->name('front.tours.book');
 Route::get('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'create'])->middleware('frontend.copy')->name('front.waitlist.create');
-Route::post('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'store'])->middleware('throttle:6,1')->name('front.waitlist.store');
+Route::post('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'store'])->middleware(['throttle:6,1', 'form.guard'])->name('front.waitlist.store');
 // The guest's own trip page (signed link per booking, CRM §13).
 Route::get('trip/{id}', [\App\Http\Controllers\GuestTripController::class, 'show'])->whereNumber('id')->middleware(['signed', 'throttle:60,1'])->name('front.trip');
 // Campaign landing pages (CRM §20).
 Route::get('lp/{slug}', [\App\Http\Controllers\LandingPageController::class, 'show'])->name('front.landing.show');
-Route::post('lp/{slug}', [\App\Http\Controllers\LandingPageController::class, 'request'])->middleware('throttle:6,1')->name('front.landing.request');
+Route::post('lp/{slug}', [\App\Http\Controllers\LandingPageController::class, 'request'])->middleware(['throttle:6,1', 'form.guard'])->name('front.landing.request');
 // Unsubscribe from promotions (signed link in every marketing email).
 Route::get('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'show'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe');
 Route::post('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'store'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe.store');
 // Personal-data requests: copy / correction / deletion (CRM §24).
-Route::post('subscribe', [\App\Http\Controllers\NewsletterController::class, 'store'])->middleware('throttle:5,1')->name('front.newsletter.store');
+Route::post('subscribe', [\App\Http\Controllers\NewsletterController::class, 'store'])->middleware(['throttle:5,1', 'form.guard'])->name('front.newsletter.store');
 Route::get('hold/{hold}', [\App\Http\Controllers\SeatHoldPageController::class, 'show'])->middleware(['signed', 'throttle:30,1'])->name('front.hold');
 Route::post('hold/{hold}', [\App\Http\Controllers\SeatHoldPageController::class, 'proof'])->middleware(['signed', 'throttle:10,1'])->name('front.hold.proof');
 Route::get('privacy-request', [\App\Http\Controllers\PrivacyRequestController::class, 'show'])->middleware('frontend.copy')->name('front.privacy-request');
-Route::post('privacy-request', [\App\Http\Controllers\PrivacyRequestController::class, 'store'])->middleware('throttle:3,1')->name('front.privacy-request.store');
+Route::post('privacy-request', [\App\Http\Controllers\PrivacyRequestController::class, 'store'])->middleware(['throttle:3,1', 'form.guard'])->name('front.privacy-request.store');
 // Published guest guides (destination guide library) and their files.
 Route::get('guides/{slug}', [\App\Http\Controllers\GuidePageController::class, 'show'])->middleware('frontend.copy')->name('front.guides.show');
 Route::get('guides/files/{file}', [\App\Http\Controllers\Admin\GuideController::class, 'file'])->middleware('throttle:60,1')->name('guides.file');
 // Private 15-minute registration links (CRM §18): rate-limited against guessing.
 Route::get('r/{token}', [\App\Http\Controllers\RegistrationLinkController::class, 'show'])->middleware('throttle:20,1')->name('front.registration-link');
 Route::post('tours/{slug}/book/progress', [BookingPageController::class, 'progress'])->middleware('throttle:30,1')->name('front.tours.book.progress');
-Route::post('tours/{slug}/book', [BookingPageController::class, 'store'])->middleware('throttle:10,1')->name('front.tours.book.store');
+Route::post('tours/{slug}/book', [BookingPageController::class, 'store'])->middleware(['throttle:10,1', 'form.guard:noduplicate'])->name('front.tours.book.store');
 Route::get('booking/{booking}', [BookingPageController::class, 'thankYou'])->middleware(['signed', 'frontend.copy'])->name('front.bookings.thank-you');
-Route::post('tours/{slug}/reviews', [FrontReviewController::class, 'store'])->middleware('throttle:5,1')->name('front.reviews.store');
+Route::post('tours/{slug}/reviews', [FrontReviewController::class, 'store'])->middleware(['throttle:5,1', 'form.guard'])->name('front.reviews.store');
 
 Route::prefix('admin')->group(function () {
     // Someone already signed in goes straight to the dashboard (redirectUsersTo in bootstrap/app.php).
@@ -105,7 +105,7 @@ Route::prefix('admin')->group(function () {
         Route::post('setup', [\App\Http\Controllers\Admin\TwoFactorController::class, 'confirm'])->middleware('throttle:10,1')->name('confirm');
     });
 
-    Route::middleware(['auth', 'two-factor', 'partner.scope'])->group(function () {
+    Route::middleware(['auth', 'two-factor', 'partner.scope', 'region.scope'])->group(function () {
         Route::get('/home', [PageController::class, 'home'])->name('home');
         Route::get('security', [\App\Http\Controllers\Admin\TwoFactorController::class, 'manage'])->name('security.manage');
         Route::post('security/recovery-codes', [\App\Http\Controllers\Admin\TwoFactorController::class, 'newCodes'])->name('security.codes');
@@ -115,6 +115,8 @@ Route::prefix('admin')->group(function () {
         Route::get('search', [\App\Http\Controllers\Admin\SearchController::class, 'index'])->name('admin.search');
         Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('activity-history', [\App\Http\Controllers\Admin\ActivityLogController::class, 'index'])->name('activity-log.index');
+        Route::get('recently-deleted', [\App\Http\Controllers\Admin\TrashController::class, 'index'])->name('trash.index');
+        Route::post('recently-deleted/{type}/{id}/restore', [\App\Http\Controllers\Admin\TrashController::class, 'restore'])->whereNumber('id')->name('trash.restore');
 
         Route::resources([
             'users' => UserController::class,
@@ -265,6 +267,8 @@ Route::prefix('admin')->group(function () {
         })->name('bookings.trip-link');
         Route::post('customers/{customer}/consent', [\App\Http\Controllers\Admin\MarketingConsentController::class, 'update'])->name('customers.consent');
         Route::get('system-health', [\App\Http\Controllers\Admin\SystemHealthController::class, 'index'])->name('system-health.index');
+        Route::get('spam-protection', [\App\Http\Controllers\Admin\AbuseController::class, 'index'])->name('abuse.index');
+        Route::post('spam-protection/block', [\App\Http\Controllers\Admin\AbuseController::class, 'block'])->name('abuse.block');
         Route::post('system-health/errors/{error}/resolve', [\App\Http\Controllers\Admin\SystemHealthController::class, 'resolve'])->whereNumber('error')->name('system-health.resolve');
         Route::get('privacy-requests', [\App\Http\Controllers\Admin\PrivacyRequestController::class, 'index'])->name('privacy-requests.index');
         Route::post('privacy-requests', [\App\Http\Controllers\Admin\PrivacyRequestController::class, 'store'])->name('privacy-requests.store');

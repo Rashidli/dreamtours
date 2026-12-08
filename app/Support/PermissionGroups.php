@@ -77,6 +77,7 @@ class PermissionGroups
         'Content Manager' => 'Tour descriptions, itineraries, images and website pages. No bookings or finance.',
         'Accountant' => 'Payments, refunds, discounts and financial reports, with read access to bookings.',
         'Tour Leader' => 'Only the departures they are assigned to: schedule, pickups and passenger list.',
+        'Regional Manager' => 'Leads, bookings and customers — only for the destinations and tours set under "Regions & tours".',
     ];
 
     /** Plain-language name of a permission, for lists and the activity history. */

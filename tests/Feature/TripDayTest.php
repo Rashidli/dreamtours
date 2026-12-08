@@ -86,7 +86,7 @@ class TripDayTest extends TestCase
         $this->assertSame('2026-12-12 15:30', $stop->fresh()->return_at->timezone('America/Toronto')->format('Y-m-d H:i'));
         $change = $stop->changes()->sole();
         $this->assertSame([$this->leader->id, 'Boat cruise delayed', 1], [$change->changed_by, $change->reason, $change->recipients]);
-        $m = Message::sole();
+        $m = Message::where('source', '!=', 'trip_plan_team')->sole(); // the leader / super admins get their own note (sprint note 33)
         $this->assertSame(['ana@example.com', 'stop_change:'.$change->id], [$m->recipient, $m->source]);
         $this->assertStringContainsString('Niagara Falls: the bus leaves is now 3:30 PM (was 3:00 PM)', $m->body);
         $this->assertStringContainsString('Meeting place: Bus bay 3', $m->body);

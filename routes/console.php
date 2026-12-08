@@ -34,3 +34,5 @@ Illuminate\Support\Facades\Schedule::command('backup:database')->dailyAt('03:30'
 Illuminate\Support\Facades\Schedule::command('tours:auto-draft')->dailyAt('00:15')->timezone('America/Toronto');
 // Seat holds past their deadline (without a payment screenshot) release their seats (Admin › Seat holds).
 Illuminate\Support\Facades\Schedule::call(fn () => App\Support\SeatHolds::expireDue())->name('seat-holds:expire')->everyMinute()->withoutOverlapping();
+// Spam-protection log (Admin › Spam protection) keeps 180 days.
+Illuminate\Support\Facades\Schedule::call(fn () => Illuminate\Support\Facades\DB::table('abuse_events')->where('created_at', '<', now()->subDays(180))->delete())->name('abuse-events:prune')->daily();

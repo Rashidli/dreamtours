@@ -49,6 +49,30 @@
         @error('role')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
       </div></div>
 
+      @php
+        $pickedDestinations = collect(old('destination_ids', $editing ? \Illuminate\Support\Facades\DB::table('user_destinations')->where('user_id', $user->id)->pluck('destination_id')->all() : []))->map(fn ($v) => (int) $v)->all();
+        $pickedTours = collect(old('tour_ids', $editing ? \Illuminate\Support\Facades\DB::table('user_tours')->where('user_id', $user->id)->pluck('tour_id')->all() : []))->map(fn ($v) => (int) $v)->all();
+      @endphp
+      <div class="card"><div class="card-body">
+        <div class="tf-head"><span class="tf-icon"><i class="ri-map-pin-range-line"></i></span><div><h5>Regions &amp; tours</h5><p>Leave both empty for full access. Choose destinations and/or tours to limit this person (e.g. a regional manager) to them: they then see only those tours, their dates, bookings, leads and customers.</p></div></div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="fw-semibold" for="user-destinations">Destinations</label>
+            <select class="form-select" id="user-destinations" name="destination_ids[]" multiple size="6">
+              @foreach($destinations as $d)<option value="{{ $d->id }}" @selected(in_array($d->id, $pickedDestinations, true))>{{ $d->name }}</option>@endforeach
+            </select>
+            <div class="form-text">Every tour of these destinations, including tours added later.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="fw-semibold" for="user-tours">Tours</label>
+            <select class="form-select" id="user-tours" name="tour_ids[]" multiple size="6">
+              @foreach($tours as $t)<option value="{{ $t->id }}" @selected(in_array($t->id, $pickedTours, true))>{{ $t->name }}</option>@endforeach
+            </select>
+            <div class="form-text">Hold Ctrl (⌘ on Mac) to choose several.</div>
+          </div>
+        </div>
+      </div></div>
+
     </div>
 
     <div class="col-xl-4">

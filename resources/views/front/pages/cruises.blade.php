@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
+    <meta name="form-ts" content="{{ \App\Http\Middleware\FormGuard::token() }}">
     <title>{{ $cmsPage->meta_title ?: ($cmsPage->title ?: 'Cruises — DreamTour') }}</title>
     <meta name="description" content="{{ $cmsPage->meta_description ?: 'Hand-picked cruises from the Caribbean to the Norwegian fjords, on their own or paired with a DreamTour coach trip. Filter by region, cruise line, length and price.' }}" />
     @if($cmsPage->meta_keywords)<meta name="keywords" content="{{ $cmsPage->meta_keywords }}" />@endif

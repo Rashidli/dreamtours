@@ -434,6 +434,7 @@
 
             <form x-show="writing" x-cloak method="post" action="{{ route('front.reviews.store', $tour->slug) }}" class="mt-5 grid gap-3 rounded-3xl bg-sand-50 p-5 sm:grid-cols-2">
               @csrf
+          @error('form')<p role="alert" class="rounded-xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700 sm:col-span-2">{{ $message }}</p>@enderror
               <p class="text-sm text-ink-500 sm:col-span-2">Travelled with us on this tour? Tell other travellers about it. Reviews are published after a quick check by our team.</p>
               @if($errors->hasAny(['name', 'email', 'rating', 'content', 'travel_date']))<div class="rounded-xl bg-red-50 p-3 text-sm text-red-800 sm:col-span-2">{{ $errors->first() }}</div>@endif
               <div class="sm:col-span-2">

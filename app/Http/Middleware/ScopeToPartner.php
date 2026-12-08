@@ -22,22 +22,42 @@ class ScopeToPartner
 {
     public const MODELS = [Lead::class, Customer::class, Booking::class, RegistrationLink::class];
 
+    /** The partner of the current request (null = none). Reset after every request, so nothing leaks between them. */
+    private static ?int $current = null;
+
     public function handle(Request $request, Closure $next): Response
     {
-        $partnerId = self::partnerId($request->user());
-        if ($partnerId) {
-            foreach (self::MODELS as $model) {
-                $model::addGlobalScope('partner', fn (Builder $q) => $q->where($q->getModel()->qualifyColumn('partner_id'), $partnerId));
-                $model::creating(fn (Model $m) => $m->partner_id ??= $partnerId);
-            }
+        self::$current = self::partnerId($request->user());
+        if (!self::$current) {
+            return $next($request);
+        }
+        self::register();
+        try {
             foreach ($request->route()?->parameters() ?? [] as $value) {
-                if ($value instanceof Model && in_array($value::class, self::MODELS, true) && (int) $value->partner_id !== $partnerId) {
+                if ($value instanceof Model && in_array($value::class, self::MODELS, true) && (int) $value->partner_id !== self::$current) {
                     abort(404);
                 }
             }
-        }
 
-        return $next($request);
+            return $next($request);
+        } finally {
+            self::$current = null;
+        }
+    }
+
+    private static function register(): void
+    {
+        if (Lead::hasGlobalScope('partner')) { // registered once per application (tests boot a fresh one each time)
+            return;
+        }
+        foreach (self::MODELS as $model) {
+            $model::addGlobalScope('partner', fn (Builder $q) => self::$current ? $q->where($q->getModel()->qualifyColumn('partner_id'), self::$current) : null);
+            $model::creating(function (Model $m) {
+                if (self::$current) {
+                    $m->partner_id ??= self::$current;
+                }
+            });
+        }
     }
 
     public static function partnerId($user): ?int

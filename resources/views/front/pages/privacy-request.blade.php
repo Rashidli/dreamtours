@@ -26,6 +26,7 @@
             </div>
           @else
           <form method="post" action="{{ route('front.privacy-request.store') }}" class="grid gap-4" novalidate>@csrf
+          @error('form')<p role="alert" class="rounded-xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">{{ $message }}</p>@enderror
             <div style="position:absolute;left:-9999px" aria-hidden="true"><label for="pr-website">Website</label><input id="pr-website" name="website" tabindex="-1" autocomplete="off"></div>
             <fieldset>
               <legend class="mb-1 block text-sm font-medium text-ink-700">What would you like? <span class="text-brand-600">*</span></legend>

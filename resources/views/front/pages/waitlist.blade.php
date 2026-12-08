@@ -27,6 +27,7 @@
           <p class="mt-2 text-ink-600"><b>{{ $tour->name }}</b> · {{ $departure->departs_at->format('l, F j, Y · g:i A') }}. This date is full. Leave your details and we will contact you if seats become available — no payment now.</p>
           @if($errors->any())<div class="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ $errors->first() }}</div>@endif
           <form method="post" action="{{ route('front.waitlist.store', ['slug' => $tour->slug, 'departure' => $departure->id]) }}" class="mt-6 grid gap-4 sm:grid-cols-2">@csrf
+          @error('form')<p role="alert" class="rounded-xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700 sm:col-span-2">{{ $message }}</p>@enderror
             <div><label class="{{ $label }}" for="w-first">First name</label><input id="w-first" name="first_name" value="{{ old('first_name') }}" class="{{ $input }}" required maxlength="100" autocomplete="given-name"></div>
             <div><label class="{{ $label }}" for="w-last">Last name</label><input id="w-last" name="last_name" value="{{ old('last_name') }}" class="{{ $input }}" required maxlength="100" autocomplete="family-name"></div>
             <div><label class="{{ $label }}" for="w-email">Email</label><input id="w-email" type="email" name="email" value="{{ old('email') }}" class="{{ $input }}" required autocomplete="email" placeholder="you@example.com"></div>

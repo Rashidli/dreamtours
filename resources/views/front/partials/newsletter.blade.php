@@ -12,6 +12,7 @@
       @else
         <form method="post" action="{{ route('front.newsletter.store') }}" class="w-full max-w-lg">
           @csrf
+          @error('form')<p role="alert" class="rounded-xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">{{ $message }}</p>@enderror
           <input type="hidden" name="newsletter_page" value="{{ $page ?? 'website' }}">
           <div class="hidden" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
           <div class="flex flex-col gap-3 sm:flex-row">

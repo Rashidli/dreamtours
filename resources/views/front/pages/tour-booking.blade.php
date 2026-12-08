@@ -67,6 +67,7 @@
       <form method="post" action="{{ route('front.tours.book.store', $tour->slug) }}" enctype="multipart/form-data" novalidate @submit="submit($event)"
             class="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         @csrf
+          @error('form')<p role="alert" class="rounded-xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700 sm:col-span-2">{{ $message }}</p>@enderror
         <input type="hidden" name="submission_token" value="{{ $submissionToken }}">
         <div class="min-w-0">
           @if($errors->any())

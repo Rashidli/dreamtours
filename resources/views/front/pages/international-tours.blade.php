@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
+    <meta name="form-ts" content="{{ \App\Http\Middleware\FormGuard::token() }}">
     <title>{{ $cmsPage->meta_title ?: ($cmsPage->title ?: 'International Tours — DreamTour') }}</title>
     <meta name="description" content="{{ $cmsPage->meta_description ?: 'Escorted group trips beyond Canada — Europe, Asia, China, the Philippines, Azerbaijan and the US. Filter by region, trip length, date and price.' }}" />
     @if($cmsPage->meta_keywords)<meta name="keywords" content="{{ $cmsPage->meta_keywords }}" />@endif

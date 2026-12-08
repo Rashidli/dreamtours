@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
+    <meta name="form-ts" content="{{ \App\Http\Middleware\FormGuard::token() }}">
     <title>{{ $cmsPage->meta_title ?: ($cmsPage->title ?: 'Visa Support — DreamTour') }}</title>
     <meta name="description" content="{{ $cmsPage->meta_description ?: 'Visa document preparation and application support for Schengen, the UK, US, China, Japan and more — checklists, form prep, review and appointment booking. Approval is never guaranteed.' }}" />
     @if($cmsPage->meta_keywords)<meta name="keywords" content="{{ $cmsPage->meta_keywords }}" />@endif

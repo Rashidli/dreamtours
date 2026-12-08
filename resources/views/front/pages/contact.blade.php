@@ -16,6 +16,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
+    <meta name="form-ts" content="{{ \App\Http\Middleware\FormGuard::token() }}">
     <title>{{ $cmsPage->meta_title ?: ($cmsPage->title ?: 'Contact Us — DreamTour') }}</title>
     <meta name="description" content="{{ $cmsPage->meta_description ?: 'Get in touch with DreamTour — phone, WhatsApp, email, pick-up points across the GTA, a message form and answers to common questions.' }}" />
     @if($cmsPage->meta_keywords)<meta name="keywords" content="{{ $cmsPage->meta_keywords }}" />@endif

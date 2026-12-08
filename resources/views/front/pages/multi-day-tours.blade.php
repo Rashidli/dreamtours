@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
+    <meta name="form-ts" content="{{ \App\Http\Middleware\FormGuard::token() }}">
     <title>{{ $cmsPage->meta_title ?: ($cmsPage->title ?: 'Multi-Day Tours — DreamTour') }}</title>
     <meta name="description" content="{{ $cmsPage->meta_description ?: 'Multi-day guided trips from the GTA — the Canadian Rockies, Québec City, New York, Boston and more. Filter by duration, destination, date and price.' }}" />
     @if($cmsPage->meta_keywords)<meta name="keywords" content="{{ $cmsPage->meta_keywords }}" />@endif

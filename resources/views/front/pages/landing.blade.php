@@ -131,6 +131,7 @@
                   @if($d['text'] ?? null)<p class="max-w-2xl text-ink-600">{{ $d['text'] }}</p>@endif
                   @if($errors->any())<div class="lp-card mt-4 max-w-xl" role="alert" style="border-color:#f5b4b4">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
                   <form method="post" action="{{ route('front.landing.request', $page->slug) }}" class="lp-form mt-6 grid max-w-xl gap-4">@csrf
+          @error('form')<p role="alert" class="rounded-xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700 sm:col-span-2">{{ $message }}</p>@enderror
                     <input type="hidden" name="t" value="{{ $formStarted }}">
                     <div class="lp-hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
                     <div class="grid gap-4 sm:grid-cols-2"><div><label for="lp-first">First name</label><input id="lp-first" name="first_name" required maxlength="100" value="{{ old('first_name') }}" autocomplete="given-name"></div><div><label for="lp-last">Last name</label><input id="lp-last" name="last_name" maxlength="100" value="{{ old('last_name') }}" autocomplete="family-name"></div></div>
