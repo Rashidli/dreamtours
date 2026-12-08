@@ -30,3 +30,5 @@ Illuminate\Support\Facades\Schedule::command('campaigns:dispatch-due')->everyMin
 // System health (Admin › System health): scheduler heartbeat + queue worker ping, and a daily database dump.
 Illuminate\Support\Facades\Schedule::command('health:tick')->everyMinute();
 Illuminate\Support\Facades\Schedule::command('backup:database')->dailyAt('03:30')->timezone('America/Toronto')->withoutOverlapping();
+// Finished tours with "Move to Draft when finished" (tour editor › Publish) go to Draft after their last date.
+Illuminate\Support\Facades\Schedule::command('tours:auto-draft')->dailyAt('00:15')->timezone('America/Toronto');

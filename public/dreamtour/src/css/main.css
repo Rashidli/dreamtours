@@ -194,3 +194,11 @@
   body.has-bottom-bar { padding-bottom: 5rem; }
   body.has-bottom-bar .wa-float { bottom: 5.75rem; }
 }
+
+/* Sprint note 5: phones and tablets. iOS zooms into any field under 16px and does not zoom back,
+   which leaves the page enlarged and sliding sideways; 16px fields stop that. Sideways overflow is
+   clipped so the layout always settles back to the screen width (normal pinch-zoom still works). */
+html, body { overflow-x: clip; }
+@media (max-width: 1023.98px) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px !important; }
+}

@@ -76,6 +76,7 @@ Route::post('lp/{slug}', [\App\Http\Controllers\LandingPageController::class, 'r
 Route::get('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'show'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe');
 Route::post('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'store'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe.store');
 // Personal-data requests: copy / correction / deletion (CRM §24).
+Route::post('subscribe', [\App\Http\Controllers\NewsletterController::class, 'store'])->middleware('throttle:5,1')->name('front.newsletter.store');
 Route::get('privacy-request', [\App\Http\Controllers\PrivacyRequestController::class, 'show'])->middleware('frontend.copy')->name('front.privacy-request');
 Route::post('privacy-request', [\App\Http\Controllers\PrivacyRequestController::class, 'store'])->middleware('throttle:3,1')->name('front.privacy-request.store');
 // Published guest guides (destination guide library) and their files.

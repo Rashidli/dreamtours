@@ -503,6 +503,7 @@
     <!-- ====================================================================
          SITE FOOTER  (Home §5 — company info, quick links, contact, socials)
          ==================================================================== -->
+    @include('front.partials.newsletter', ['page' => 'visa'])
     @include('front.partials.footer')
 
     <!-- Toast region -->

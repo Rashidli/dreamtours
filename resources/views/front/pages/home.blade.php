@@ -553,8 +553,15 @@
                     </svg>
                   @endfor
                 </div>
-                <blockquote class="mt-4 flex-1 text-sm leading-relaxed text-ink-700">
-                  <span>{{ '“'.$r['text'].'”' }}</span>
+                {{-- Long reviews show a short preview; "Read more" opens the full text in place (sprint note 2). --}}
+                <blockquote class="mt-4 flex-1 text-sm leading-relaxed text-ink-700" @if(mb_strlen((string) $r['text']) > 200) x-data="{ open: false }" @endif>
+                  @if(mb_strlen((string) $r['text']) > 200)
+                    <span x-show="!open">{{ '“'.\Illuminate\Support\Str::limit((string) $r['text'], 180, '…').'”' }}</span>
+                    <span x-show="open" x-cloak>{{ '“'.$r['text'].'”' }}</span>
+                    <button type="button" class="mt-2 block text-sm font-semibold text-brand-700 hover:underline" @click="open = !open" :aria-expanded="open" x-text="open ? 'Show less' : 'Read more'">Read more</button>
+                  @else
+                    <span>{{ '“'.$r['text'].'”' }}</span>
+                  @endif
                 </blockquote>
                 <figcaption class="mt-5 flex items-center gap-3 border-t border-ink-100 pt-4">
                   <span class="grid size-10 shrink-0 place-items-center rounded-full bg-brand-100 font-display text-sm font-bold text-brand-700">{{ collect(explode(' ', (string) $r['name']))->filter()->map(fn ($w) => mb_substr($w, 0, 1))->implode('') }}</span>
@@ -825,6 +832,7 @@
     <!-- ====================================================================
          SITE FOOTER  (Home §5 — company info, quick links, contact, socials)
          ==================================================================== -->
+    @include('front.partials.newsletter', ['page' => 'home'])
     @include('front.partials.footer')
 
     <!-- Toast region -->

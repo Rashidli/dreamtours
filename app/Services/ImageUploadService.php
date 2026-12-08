@@ -43,7 +43,7 @@ class ImageUploadService
         }
         $image->scaleDown(width: 2400);
 
-        $filename = Str::uuid() . '.webp';
+        $filename = $this->seoName($file, 'webp');
         Storage::disk('public')->put($filename, (string) $image->encode(new WebpEncoder(quality: 70)));
 
         return $filename;
@@ -93,7 +93,31 @@ class ImageUploadService
      */
     public function uploadFile(UploadedFile $file): string
     {
-        return basename($file->storePublicly('', 'public'));
+        $name = $this->seoName($file, strtolower($file->getClientOriginalExtension() ?: ($file->extension() ?: 'bin')));
+        $file->storePubliclyAs('', $name, 'public');
+
+        return $name;
+    }
+
+    /**
+     * Sprint note 4: keep the descriptive name the file was uploaded with ("elora-christmas-village.jpg" →
+     * "elora-christmas-village.webp"), so the public URL and a downloaded copy carry it. A name already taken
+     * gets "-2", "-3"…; a file without a usable name falls back to a random one.
+     */
+    private function seoName($file, string $extension): string
+    {
+        $original = $file instanceof UploadedFile ? $file->getClientOriginalName() : ($file instanceof SplFileInfo ? $file->getFilename() : basename((string) $file));
+        $base = Str::limit(Str::slug(pathinfo((string) $original, PATHINFO_FILENAME)), 80, '');
+        if ($base === '' || preg_match('/^(php[a-z0-9]{3,}|tmp.*|image|img|photo|untitled)$/i', $base)) {
+            $base = (string) Str::uuid();
+        }
+        $disk = Storage::disk('public');
+        $name = "$base.$extension";
+        for ($n = 2; $disk->exists($name); $n++) {
+            $name = "$base-$n.$extension";
+        }
+
+        return $name;
     }
 
     /**

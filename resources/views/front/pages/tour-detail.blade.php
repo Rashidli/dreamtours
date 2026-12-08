@@ -200,7 +200,7 @@
                             <span class="whitespace-nowrap font-display text-lg font-extrabold text-ink-900">{{ money($price->price, $departure->currency) }} <small class="text-xs font-medium text-ink-400">{{ $taxNote }}</small></span>
                           </li>
                         @empty
-                          <li class="flex items-center justify-between px-5 py-3.5"><span class="text-sm text-ink-600">Per person</span><span class="font-display text-lg font-extrabold">{{ money($departure->price, $departure->currency) }} <small class="text-xs font-medium text-ink-400">{{ $taxNote }}</small></span></li>
+                          <li class="flex items-center justify-between px-5 py-3.5"><span class="text-sm text-ink-600">Per person</span><span class="font-display text-lg font-extrabold">@if((float) $departure->old_price > (float) $departure->price)<span class="mr-1 text-sm font-medium text-ink-400 line-through">{{ money($departure->old_price, $departure->currency) }}</span>@endif{{ money($departure->price, $departure->currency) }} <small class="text-xs font-medium text-ink-400">{{ $taxNote }}</small></span></li>
                         @endforelse
                       </ul>
                       @php($datePickups = $departure->availablePickupPoints())
@@ -492,7 +492,7 @@
                 <button type="button" class="btn btn-primary btn-lg mt-5 w-full" @click="show('callback')">Ask about dates</button>
               @else
                 <p class="text-sm text-ink-500">Price starts at</p>
-                <p class="mt-0.5 font-display text-3xl font-extrabold text-ink-900">{{ money($fromPrice, $currency) }} <span class="text-sm font-semibold text-ink-400">{{ $taxNote }}</span></p>
+                <p class="mt-0.5 font-display text-3xl font-extrabold text-ink-900">@if((float) $nextDeparture?->old_price > (float) $fromPrice)<span class="mr-1 text-base font-semibold text-ink-400 line-through">{{ money($nextDeparture->old_price, $currency) }}</span>@endif{{ money($fromPrice, $currency) }} <span class="text-sm font-semibold text-ink-400">{{ $taxNote }}</span></p>
                 <p class="text-xs text-ink-500">per person{{ $nextDeparture->has_room_pricing ? ' · based on room sharing' : '' }}</p>
                 @if($rating)<a href="#reviews" class="mt-2 inline-flex items-center gap-1.5 text-sm"><span class="text-amber-400" aria-hidden="true">★</span><b>{{ number_format($rating, 1) }}</b><span class="text-ink-500">({{ $tour->reviews->count() }})</span></a>@endif
                 <div class="mt-4 space-y-1.5 rounded-2xl bg-sand-50 p-4 text-sm">

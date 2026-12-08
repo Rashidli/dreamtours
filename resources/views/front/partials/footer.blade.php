@@ -25,7 +25,7 @@
           <div class="mt-5 flex gap-3">
             @foreach($socials as $social)
               <a href="{{ $social->link }}" target="_blank" rel="noopener" aria-label="{{ $siteSettings->get('site_name', 'DreamTour') }} on {{ $social->title }}"
-                 class="grid size-9 place-items-center rounded-full bg-white/10 text-xs font-bold transition hover:bg-brand-600 hover:text-white">{{ str($social->title)->substr(0, 1) }}</a>
+                 title="{{ $social->title }}" class="grid size-9 place-items-center rounded-full bg-white/10 text-white transition hover:bg-brand-600">@include('front.partials.social_icon', ['social' => $social, 'class' => 'size-4'])</a>
             @endforeach
           </div>
         @endif
