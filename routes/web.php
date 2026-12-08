@@ -309,6 +309,7 @@ Route::prefix('admin')->group(function () {
         Route::post('expenses/{expense}/void', [\App\Http\Controllers\Admin\ExpenseController::class, 'void'])->name('expenses.void');
         Route::get('expenses/{expense}/receipt', [\App\Http\Controllers\Admin\ExpenseController::class, 'receipt'])->name('expenses.receipt');
         Route::get('finance', [\App\Http\Controllers\Admin\FinanceController::class, 'index'])->name('finance.index');
+        Route::get('charts', [\App\Http\Controllers\Admin\ChartController::class, 'index'])->name('charts.index');
         Route::get('departures/{departure}/finance', [\App\Http\Controllers\Admin\DepartureFinanceController::class, 'show'])->name('departures.finance');
         // Destination guide library
         Route::get('guides', [\App\Http\Controllers\Admin\GuideController::class, 'index'])->name('guides.index');

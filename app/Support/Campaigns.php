@@ -156,14 +156,25 @@ class Campaigns
         if ($campaign->status === 'sending' && !($byStatus['queued'] ?? 0)) {
             $campaign->forceFill(['status' => 'sent'])->save(); // everything has been tried
         }
-        $result = ['bookings' => 0, 'revenue' => '0.00'];
+        $result = ['bookings' => 0, 'revenue' => '0.00', 'unsubscribed' => 0];
         if ($campaign->started_at) {
             $recipients = Message::where('source', 'campaign:'.$campaign->id)->whereIn('status', ['sent', 'delivered', 'read'])->whereNotNull('customer_id')->select('customer_id');
             $row = Booking::whereIn('customer_id', $recipients)->where('status', '!=', 'cancelled')->whereNotNull('tour_departure_id')
                 ->whereBetween('created_at', [$campaign->started_at, $campaign->started_at->copy()->addDays(self::ATTRIBUTION_DAYS)])
                 ->selectRaw('count(*) n, coalesce(sum(total_amount - discount_amount), 0) revenue')->first();
             $result = ['bookings' => (int) $row->n, 'revenue' => Money::of($row->revenue)];
+            // Sprint note 53: people who unsubscribed from email after receiving it (same window as bookings).
+            $result['unsubscribed'] = \App\Models\MarketingConsent::whereIn('customer_id', $recipients)->where('channel', 'email')->where('status', 'withdrawn')
+                ->whereBetween('created_at', [$campaign->started_at, $campaign->started_at->copy()->addDays(self::ATTRIBUTION_DAYS)])->distinct()->count('customer_id');
         }
+        $sent = (int) (($byStatus['sent'] ?? 0) + ($byStatus['delivered'] ?? 0) + ($byStatus['read'] ?? 0));
+        $delivered = (int) (($byStatus['delivered'] ?? 0) + ($byStatus['read'] ?? 0));
+        // Delivery reports only exist once the mail provider sends them back; until then "delivered" is unknown, not zero.
+        $result['delivered'] = $delivered > 0 ? $delivered : null;
+        $result['read'] = ($byStatus['read'] ?? 0) > 0 ? (int) $byStatus['read'] : null;
+        $result['conversion'] = $sent > 0 ? round(($result['bookings'] ?? 0) / $sent * 100, 1) : null;
+        $result['failure_reasons'] = Message::where('source', 'campaign:'.$campaign->id)->whereIn('status', ['failed', 'cancelled'])
+            ->selectRaw("coalesce(nullif(failure_reason, ''), status) reason, count(*) n")->groupBy('reason')->orderByDesc('n')->limit(8)->pluck('n', 'reason')->all();
 
         return [
             'audience' => $campaign->audience_count,

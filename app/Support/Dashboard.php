@@ -66,6 +66,10 @@ class Dashboard
             $tiles[] = ['Failed emails', $failed, 'in the last '.self::FAILED_EMAIL_DAYS.' days', $failed ? 'danger' : 'secondary', 'ri-mail-close-line', route('activity-log.index', ['action' => 'email_failed'])];
         }
 
+        // Sprint notes 27–28: the trend of the last 12 weeks, and where leads came from in the last 30 days.
+        $out['trend'] = $user->can('list-bookings') ? Charts::series('bookings', now($tz)->subWeeks(11)->startOfWeek(), now($tz), 'week') : null;
+        $out['sources'] = $user->can('list-leads') ? Charts::leadSources(30) : null;
+
         return ['tiles' => $tiles] + $out;
     }
 

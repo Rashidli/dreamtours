@@ -126,6 +126,12 @@ class CampaignTest extends TestCase
         $book();
         $stats = Campaigns::stats($campaign->fresh());
         $this->assertSame([1, '150.00', 1], [$stats['bookings'], $stats['revenue'], $stats['sent']]);
+
+        // Sprint note 53: delivery is unknown (not 0) until the provider reports it; then it is counted.
+        $this->assertSame([null, null, 100.0], [$stats['delivered'], $stats['read'], $stats['conversion']]);
+        $this->actingAs($this->admin)->get(route('campaigns.show', $campaign))->assertOk()->assertSee('Delivered to the inbox')->assertSee('Not available');
+        Message::where('source', 'campaign:'.$campaign->id)->update(['status' => 'delivered']);
+        $this->assertSame(1, Campaigns::stats($campaign->fresh())['delivered']);
     }
 
     public function test_test_emails_previews_and_permissions(): void

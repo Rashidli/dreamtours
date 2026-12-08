@@ -1,5 +1,6 @@
 @include('admin.includes.header')
 <link rel="stylesheet" href="{{ asset('assets/css/admin-dashboard.css') }}?v={{ @filemtime(public_path('assets/css/admin-dashboard.css')) }}">
+<link rel="stylesheet" href="{{ asset('assets/css/admin-finance.css') }}?v={{ @filemtime(public_path('assets/css/admin-finance.css')) }}">
 <div class="main-content"><div class="page-content"><div class="container-fluid">
 @php
   $tz = \App\Http\Controllers\Admin\ActivityLogController::DISPLAY_TIMEZONE;
@@ -149,6 +150,33 @@
     </div>
     @endif
   </div>
+
+  {{-- Sprint notes 27–28: trends. --}}
+  @if(($dash['trend'] ?? null) !== null || ($dash['sources'] ?? null) !== null)
+  <div class="col-12"><div class="row g-3">
+    @if(($dash['trend'] ?? null) !== null)
+    <div class="{{ ($dash['sources'] ?? null) !== null ? 'col-xl-8' : 'col-12' }}"><div class="card h-100">
+      <div class="db-card-head"><h2 class="db-card-title"><i class="ri-bar-chart-2-line"></i> Bookings per week <span class="text-muted fw-normal">· last 12 weeks · {{ number_format(array_sum(array_column($dash['trend'], 'value'))) }} in total</span></h2><a href="{{ route('charts.index') }}" class="db-link">More charts</a></div>
+      <div class="px-3 pb-3">@include('admin.partials.bar_chart', ['id' => 'db-trend', 'data' => $dash['trend'], 'unit' => 'count', 'name' => 'Bookings', 'height' => 200])</div>
+    </div></div>
+    @endif
+    @if(($dash['sources'] ?? null) !== null)
+    <div class="{{ ($dash['trend'] ?? null) !== null ? 'col-xl-4' : 'col-12' }}"><div class="card h-100">
+      <div class="db-card-head"><h2 class="db-card-title"><i class="ri-route-line"></i> Where leads came from <span class="text-muted fw-normal">· 30 days</span></h2></div>
+      <div class="px-3 pb-3 viz-root">
+        @php
+          $srcMax = max(1, collect($dash['sources'])->max('value') ?? 1);
+        @endphp
+        @forelse($dash['sources'] as $src)
+          <div class="fin-bar"><span class="fin-bar-label">{{ $src['label'] }}</span><span class="fin-bar-value">{{ $src['value'] }}</span><span class="fin-bar-track"><span class="fin-bar-fill" style="width:{{ round($src['value'] / $srcMax * 100) }}%"></span></span></div>
+        @empty
+          <div class="db-empty db-empty-sm"><i class="ri-inbox-line"></i><strong>No leads in 30 days</strong></div>
+        @endforelse
+      </div>
+    </div></div>
+    @endif
+  </div></div>
+  @endif
 
   {{-- Website content shortcuts, each only for people who can manage it. --}}
   @php
