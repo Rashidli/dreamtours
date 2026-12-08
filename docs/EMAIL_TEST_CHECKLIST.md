@@ -112,3 +112,12 @@ Son yenilənmə: 4 dekabr 2026.
 |---|---|---|---|---|---|
 | 11.1 | `/privacy-request` formasından müraciət | Formada yazılan e-poçt | `PrivacyRequestController::store` → `Messages::queueTo` (source `privacy_request`) | Öz ünvanınla "Copy of my data" göndər | "We received your privacy request PR-…" məktubu, istinad nömrəsi və 30 gün qeydi ilə |
 | 11.2 | Giriş müraciətinin cavabı | — | Avtomatik məktub YOXDUR | Admin JSON faylı yükləyir və özü göndərir | Faylı müştərinin qeydiyyatdakı ünvanına əl ilə göndərmək |
+
+## 12. Sprint 1–2 (8 dekabr 2026)
+
+| # | Nə vaxt | Kimə | Kod | Necə test edək | Gözlənilən |
+|---|---|---|---|---|---|
+| 12.1 | Admin › **Seat holds** › "Hold seats" (+ "Email the deadline…" işarəli) | Yer saxlanılan şəxsin e-poçtu | `SeatHolds::create()` → `SeatHolds::notify()` → `Messages::queueTo` (source `seat_hold`) | Öz ünvanınla 1 yer saxla | Mövzu "Your seats are held until …"; son tarix (Toronto), referans, ödəniş ekran görüntüsü linki; link açılır və şəkil yükləmək olur |
+| 12.2 | Səfər günü planında **vaxt dəyişikliyi / dayanacaq ləğvi / yeni dayanacaq / dayanacaq məlumatı** dəyişəndə | Tarixin **tour leader**-i və bütün **superadmin**-lər (dəyişikliyi edən xaric) | `TripDay::tellTeam()` → `Messages::queueTo` (source `trip_plan_team`) | Test tarixinə özünü leader təyin et, başqa hesabla vaxtı dəyiş | Mövzu "Day plan changed — …"; dəyişiklik, kim etdi, plan linki. Bitmiş tarixlər üçün göndərilmir |
+| 12.3 | Natamam qeydiyyat (30 dəq sonra) | — | `BookingAttempts::followUp()` | Formanı 3-cü addımda yarımçıq burax | Məktub **getmir** — lead + staff alert yaranır |
+| 12.4 | Yer saxlaması → ödəniş ekran görüntüsü | — | `SeatHolds::submitProof()` | 12.1 linkindən şəkil yüklə | Məktub getmir — "Payment to verify" alert-i yaranır |
