@@ -76,6 +76,7 @@ class BookingPageController extends Controller
                 'basePrice' => (float) $d->price,
                 'fullOnly' => self::fullPaymentOnly($tour, $d),
                 'balanceDays' => self::balanceDueDays($tour),
+                'buses' => $d->busAvailability(),
                 'balanceDue' => \App\Support\TripTime::instant($d->departs_at)->subDays(self::balanceDueDays($tour))->timezone(\App\Support\TripTime::tz())->format('M j, Y'),
                 'pickups' => $d->availablePickupPoints()->pluck('id')->map(fn ($id) => (string) $id)->values(),
             ])->values(),

@@ -77,6 +77,8 @@ Route::get('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeControlle
 Route::post('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'store'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe.store');
 // Personal-data requests: copy / correction / deletion (CRM §24).
 Route::post('subscribe', [\App\Http\Controllers\NewsletterController::class, 'store'])->middleware('throttle:5,1')->name('front.newsletter.store');
+Route::get('hold/{hold}', [\App\Http\Controllers\SeatHoldPageController::class, 'show'])->middleware(['signed', 'throttle:30,1'])->name('front.hold');
+Route::post('hold/{hold}', [\App\Http\Controllers\SeatHoldPageController::class, 'proof'])->middleware(['signed', 'throttle:10,1'])->name('front.hold.proof');
 Route::get('privacy-request', [\App\Http\Controllers\PrivacyRequestController::class, 'show'])->middleware('frontend.copy')->name('front.privacy-request');
 Route::post('privacy-request', [\App\Http\Controllers\PrivacyRequestController::class, 'store'])->middleware('throttle:3,1')->name('front.privacy-request.store');
 // Published guest guides (destination guide library) and their files.
@@ -231,6 +233,13 @@ Route::prefix('admin')->group(function () {
         Route::post('departures/{departure}/vehicles', [\App\Http\Controllers\Admin\SeatingController::class, 'storeVehicle'])->name('departure-vehicles.store');
         Route::put('departures/{departure}/vehicles/{vehicle}', [\App\Http\Controllers\Admin\SeatingController::class, 'updateVehicle'])->name('departure-vehicles.update');
         Route::delete('departures/{departure}/vehicles/{vehicle}', [\App\Http\Controllers\Admin\SeatingController::class, 'destroyVehicle'])->name('departure-vehicles.destroy');
+        Route::get('seat-holds', [\App\Http\Controllers\Admin\SeatHoldController::class, 'index'])->name('seat-holds.index');
+        Route::post('seat-holds', [\App\Http\Controllers\Admin\SeatHoldController::class, 'store'])->name('seat-holds.store');
+        Route::post('seat-holds/{hold}/release', [\App\Http\Controllers\Admin\SeatHoldController::class, 'release'])->name('seat-holds.release');
+        Route::post('seat-holds/{hold}/book', [\App\Http\Controllers\Admin\SeatHoldController::class, 'book'])->name('seat-holds.book');
+        Route::post('seat-holds/{hold}/verify', [\App\Http\Controllers\Admin\SeatHoldController::class, 'verify'])->name('seat-holds.verify');
+        Route::post('seat-holds/{hold}/extend', [\App\Http\Controllers\Admin\SeatHoldController::class, 'extend'])->name('seat-holds.extend');
+        Route::get('seat-holds/{hold}/proof', [\App\Http\Controllers\Admin\SeatHoldController::class, 'proof'])->name('seat-holds.proof');
         Route::get('waitlist', [\App\Http\Controllers\Admin\WaitlistController::class, 'index'])->name('waitlist.index');
         Route::post('waitlist', [\App\Http\Controllers\Admin\WaitlistController::class, 'store'])->name('waitlist.store');
         Route::post('waitlist/{entry}/offer', [\App\Http\Controllers\Admin\WaitlistController::class, 'offer'])->name('waitlist.offer');

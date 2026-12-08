@@ -59,9 +59,12 @@ class ManualBookingController extends Controller
         // Booking someone off the waitlist: their details, date and party size are filled in.
         $entry = $request->filled('waitlist') ? \App\Models\WaitlistEntry::active()->find($request->integer('waitlist')) : null;
         $customer ??= $entry?->customer;
+        // Booking a seat hold (sprint note 24): its seats move into the booking.
+        $hold = $request->filled('hold') ? \App\Models\SeatHold::active()->find($request->integer('hold')) : null;
+        $customer ??= $hold?->customer;
 
         return view('admin.bookings.create', [
-            'departures' => self::departureOptions(), 'customer' => $customer, 'waitlist' => $entry,
+            'departures' => self::departureOptions(), 'customer' => $customer, 'waitlist' => $entry, 'hold' => $hold,
             'prefill' => $entry ? array_merge([['first_name' => $entry->first_name, 'last_name' => $entry->last_name, 'phone' => $entry->phone]], array_fill(0, max(0, $entry->guests - 1), ['last_name' => $entry->last_name])) : [],
         ]);
     }
@@ -89,6 +92,7 @@ class ManualBookingController extends Controller
             'internal_notes' => ['nullable', 'string', 'max:5000'],
             'send_confirmation' => ['nullable', 'boolean'],
             'waitlist_entry_id' => ['nullable', 'integer', 'exists:waitlist_entries,id'],
+            'seat_hold_id' => ['nullable', 'integer', 'exists:seat_holds,id'],
         ]);
         $option = $departures[$d['tour_departure_id']];
         $fares = collect($option['fares'])->keyBy('code');
@@ -110,6 +114,12 @@ class ManualBookingController extends Controller
             $tour = $departure->tour;
             $lapInfants = $tour->infant_needs_seat ? 0 : collect($d['passengers'])->where('fare', 'infant')->count();
             $seats = count($d['passengers']) - $lapInfants;
+            $hold = !empty($d['seat_hold_id']) ? \App\Models\SeatHold::active()->where('tour_departure_id', $departure->id)->lockForUpdate()->find($d['seat_hold_id']) : null;
+            if ($hold) { // the held seats are given back first, so the booking can take them
+                $hold->update(['status' => 'booked', 'closed_at' => now()]);
+                $departure->recountSeats();
+                $departure->refresh();
+            }
             Capacity::claim($departure, $seats, $request->user(), $request->input('override_reason'), 'New booking for '.trim("{$d['first_name']} {$d['last_name']}"));
 
             $total = Money::add(...collect($d['passengers'])->map(fn ($p) => (string) $fares[$p['fare']]['price'])->all());
@@ -149,6 +159,8 @@ class ManualBookingController extends Controller
                     'phone' => $p['phone'] ?? null,
                 ]);
             }
+
+            $hold?->update(['booking_id' => $booking->id]);
 
             return $booking;
         });

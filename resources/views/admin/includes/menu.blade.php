@@ -25,6 +25,12 @@
         <li><a href="{{route('waitlist.index')}}"><i class="ri-list-ordered"></i>@if($waiting)<span class="badge rounded-pill bg-secondary float-end" title="People waiting for a seat">{{ $waiting }}</span>@endif<span>Waitlist</span></a></li>
       @endcan
     @endif
+    @if(Route::has('seat-holds.index'))
+      @can('list-bookings')
+        @php($holdsActive = \App\Models\SeatHold::where('status', 'active')->count())
+        <li><a href="{{route('seat-holds.index')}}"><i class="ri-timer-line"></i>@if($holdsActive)<span class="badge rounded-pill bg-warning float-end" title="Seats held with a deadline">{{ $holdsActive }}</span>@endif<span>Seat holds</span></a></li>
+      @endcan
+    @endif
     @can('list-customers')<li><a href="{{route('customers.index')}}"><i class="ri-contacts-book-line"></i><span>Customers</span></a></li>@endcan
     @can('list-payments')
       @php($paymentsWaiting = \App\Models\BookingPayment::where('status', 'pending')->count())

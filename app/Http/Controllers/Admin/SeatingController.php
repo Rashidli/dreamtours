@@ -72,6 +72,12 @@ class SeatingController extends Controller
         $d = $request->validate(['vehicle_layout_id' => ['required', 'exists:vehicle_layouts,id'], 'label' => ['nullable', 'string', 'max:50'], 'note' => ['nullable', 'string', 'max:255']]);
         $vehicle = Seating::addVehicle($departure, VehicleLayout::findOrFail($d['vehicle_layout_id']), $d['label'] ?? null, $d['note'] ?? null);
         $seats = count($vehicle->seatLabels());
+        // Sprint note 36: a second (third…) bus opened for sale raises the date's capacity by its seats.
+        if ($request->boolean('open_for_sale') && $departure->vehicles()->count() > 1) {
+            $departure->update(['capacity' => $departure->capacity + count($vehicle->openSeatLabels())]);
+            $departure->recountSeats();
+            \App\Support\Activity::record('bus_opened_for_sale', $departure, ['bus' => $vehicle->label, 'capacity' => $departure->capacity]);
+        }
         $warning = $departure->vehicles()->get()->sum(fn ($v) => count($v->openSeatLabels())) < $departure->bookedSeats() ? ' The buses have fewer seats than booked passengers.' : '';
 
         return redirect()->route('seating.show', $departure)->with('message', "{$vehicle->label} added with {$seats} seats.".$warning);

@@ -107,6 +107,31 @@ class TourDeparture extends Model
         return $tour->isNotEmpty() ? $tour->values() : PickupPoint::where('is_active', true)->with('translations')->orderBy('sort_order')->get();
     }
 
+    /**
+     * Sprint note 36: on a date with more than one bus, how full each bus is for the website. Seats are counted as
+     * filling the buses in order (the seating board decides the real seats later), so it stays consistent with
+     * the date's total. Empty when the date has one bus or none.
+     *
+     * @return array<int, array{label: string, seats: int, left: int}>
+     */
+    public function busAvailability(): array
+    {
+        $buses = $this->relationLoaded('vehicles') ? $this->vehicles : $this->vehicles()->get();
+        if ($buses->count() < 2) {
+            return [];
+        }
+        $taken = max(0, $this->capacity - $this->available_seats);
+        $out = [];
+        foreach ($buses->sortBy('sort_order') as $bus) {
+            $seats = count($bus->openSeatLabels());
+            $used = min($seats, $taken);
+            $taken -= $used;
+            $out[] = ['label' => (string) $bus->label, 'seats' => $seats, 'left' => $seats - $used];
+        }
+
+        return $out;
+    }
+
     /** Seats taken by live bookings (a lap infant is a passenger without a seat). */
     public function bookedSeats(): int
     {
@@ -116,7 +141,9 @@ class TourDeparture extends Model
     /** Recompute reserved seats from live bookings; call after any booking change on this date. */
     public function recountSeats(): void
     {
-        $this->forceFill(['reserved_seats' => $this->held_seats + $this->bookedSeats()])->saveQuietly();
+        // Seats held for someone until a deadline (sprint note 24) are taken too.
+        $holds = (int) SeatHold::where('tour_departure_id', $this->id)->where('status', 'active')->sum('seats');
+        $this->forceFill(['reserved_seats' => $this->held_seats + $holds + $this->bookedSeats()])->saveQuietly();
         \App\Support\Alerts::checkCapacity($this);
     }
 

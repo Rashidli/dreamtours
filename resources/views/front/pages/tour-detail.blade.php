@@ -187,6 +187,9 @@
                           Departs {{ $departure->departs_at->format('g:i A') }} ·
                           {{ $departure->is_bookable ? $departure->available_seats.' seats left' : $departure->status_label }}
                         </p>
+                        @if($departure->is_bookable && ($buses = $departure->busAvailability()))
+                          <p class="mt-0.5 text-xs text-ink-200">{{ collect($buses)->map(fn ($b) => $b['label'].': '.($b['left'] ? $b['left'].' seats left' : 'full'))->implode(' · ') }}</p>
+                        @endif
                       </div>
                       <ul class="divide-y divide-ink-100 bg-white">
                         @forelse($departure->prices->isEmpty() ? collect() : $departure->fares() as $price)

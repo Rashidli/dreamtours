@@ -89,6 +89,7 @@
                 @include('front.partials.departure_calendar', ['calendarDepartures' => $calendarDepartures, 'calendarSelected' => old('tour_departure_id', $selectedDepartureId)])
                 <p class="mt-3 rounded-2xl bg-brand-50 px-4 py-3 text-sm text-ink-800 ring-1 ring-brand-100" x-show="departure">
                   Selected: <b x-text="departure?.label"></b> · departs <span x-text="departure?.time"></span> · <span x-text="departure?.seats + ' seats left'"></span>
+                  <template x-if="departure?.buses?.length"><span class="block text-xs text-ink-600" x-text="departure.buses.map((b) => b.label + ': ' + (b.left ? b.left + ' seats left' : 'full')).join(' · ')"></span></template>
                 </p>
               </div>
 

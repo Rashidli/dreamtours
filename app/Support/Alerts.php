@@ -35,6 +35,7 @@ class Alerts
         'support_request' => ['Contact request', 'ri-mail-line', 'primary', 'list-contacts'],
         'incomplete_registration' => ['Unfinished registration', 'ri-user-unfollow-line', 'warning', 'list-leads'],
         'privacy_request' => ['Privacy request', 'ri-shield-user-line', 'warning', 'manage-privacy-requests'],
+        'trip_plan_changed' => ['Day plan changed', 'ri-route-line', 'info', 'list-bookings'],
         'system_error' => ['Website error', 'ri-bug-line', 'danger', 'view-system-health'],
     ];
 
@@ -160,6 +161,7 @@ class Alerts
             ->update(['completed_at' => now(), 'completed_note' => 'Trip has left', 'updated_at' => now()]);
         // Registrations that stopped after the contact details (sprint notes 13/17).
         BookingAttempts::followUp();
+        SeatHolds::expireDue();
     }
 
     public static function sweepIfDue(): void

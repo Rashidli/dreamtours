@@ -92,6 +92,9 @@ class TripPlanController extends Controller
         $fields = collect($data)->only(['name', 'meeting_place', 'instructions', 'leader_notes', 'map_url'])->all() + ['updated_by' => $request->user()->id];
         if ($stop) {
             $stop->update($fields);
+            if ($stop->wasChanged(['name', 'meeting_place', 'instructions', 'map_url'])) {
+                TripDay::tellTeam($departure, $stop->name.': '.implode(', ', array_map(fn ($f) => str_replace('_', ' ', $f), array_keys(array_intersect_key($stop->getChanges(), array_flip(['name', 'meeting_place', 'instructions', 'map_url']))))).' updated', $request->user());
+            }
         } else {
             DepartureStop::create($fields + [
                 'tour_departure_id' => $departure->id,
@@ -100,6 +103,7 @@ class TripPlanController extends Controller
                 'arrive_at' => isset($data['arrive']) ? Carbon::parse($data['arrive'], TripDay::tz())->utc() : null,
                 'return_at' => isset($data['return']) ? Carbon::parse($data['return'], TripDay::tz())->utc() : null,
             ]);
+            TripDay::tellTeam($departure, 'New stop added: '.$data['name'], $request->user());
         }
 
         return back()->with('message', $stop ? 'Stop saved.' : 'Stop added.');

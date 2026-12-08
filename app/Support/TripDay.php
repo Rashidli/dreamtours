@@ -92,6 +92,7 @@ class TripDay
             if ($notify && $new) {
                 $change->forceFill(['notified' => true, 'recipients' => self::notifyChange($stop, $change)])->save();
             }
+            self::tellTeam($stop->departure, $stop->name.': '.strtolower(DepartureStopChange::FIELDS[$field]).' '.(self::fmt($old) ?: 'not set').' → '.(self::fmt($new) ?: 'not set').($reason ? " ({$reason})" : ''), $by);
 
             return $change;
         });
@@ -102,8 +103,39 @@ class TripDay
         $stop->forceFill(['is_cancelled' => true, 'updated_by' => $by->id])->save();
         self::cancelQueuedReminders($stop, 'The stop was cancelled.');
         Activity::record('stop_cancelled', $stop->departure, ['stop' => $stop->name, 'reason' => $reason]);
+        self::tellTeam($stop->departure, $stop->name.' was cancelled'.($reason ? " ({$reason})" : ''), $by);
 
         return DepartureStopChange::create(['departure_stop_id' => $stop->id, 'field' => 'cancelled', 'old_value' => $stop->arrive_at, 'reason' => $reason, 'changed_by' => $by->id]);
+    }
+
+    /**
+     * Sprint note 34: any change to the day plan is told to the tour leader(s) of the date and to the super
+     * admins (not to whoever made it). Only for dates that have not ended. Returns how many people were emailed.
+     */
+    public static function tellTeam(TourDeparture $departure, string $what, User $by): int
+    {
+        $departure->loadMissing('tour.translations');
+        if (TripTime::instant($departure->returns_at ?? $departure->departs_at)->endOfDay()->isPast()) {
+            return 0;
+        }
+        $leaders = User::whereIn('id', $departure->staff()->where('role', 'leader')->pluck('user_id'))->get();
+        try {
+            $admins = User::role('superadmin')->get();
+        } catch (\Spatie\Permission\Exceptions\RoleDoesNotExist) {
+            $admins = collect();
+        }
+        $people = $leaders->merge($admins)->unique('id')->reject(fn (User $u) => $u->id === $by->id || blank($u->email));
+        $trip = trim(($departure->tour?->name ?? 'Trip').' — '.$departure->departs_at->format('D, M j, Y'));
+        $key = 'plan-change:'.$departure->id.':'.md5($what.microtime());
+        Alerts::raise('trip_plan_changed', $key, 'Day plan changed: '.$trip, mb_substr($what, 0, 200).' · by '.$by->name, route('trip-plan.show', $departure), $departure);
+        $site = (string) setting('site_name', 'DreamTour');
+        foreach ($people as $u) {
+            $body = "Hello {$u->name},\n\nThe day plan of a trip you lead or oversee has changed.\n\nTrip: {$trip}\nChange: {$what}\nChanged by: {$by->name}\n\n"
+                ."Open the day plan: ".route('trip-plan.show', $departure)."\n\nThank you,\n{$site}";
+            Messages::queueTo($u->email, $u->name, 'Day plan changed — '.$trip, $body, 'trip_plan_team', $by, null, $key.':'.$u->id);
+        }
+
+        return $people->count();
     }
 
     private static function cancelQueuedReminders(DepartureStop $stop, string $why): void

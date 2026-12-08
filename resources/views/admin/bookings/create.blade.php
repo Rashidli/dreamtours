@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="{{ asset('assets/css/admin-newbooking.css') }}?v={{ @filemtime(public_path('assets/css/admin-newbooking.css')) }}">
 @php($statusHints = ['new' => 'Not contacted about payment yet.', 'payment_pending' => 'Waiting for the deposit. Most phone bookings.', 'confirmed' => 'Seats confirmed. You can email the confirmation.'])
 @php($oldStatus = old('status', 'payment_pending'))
-@php($selectedDep = old('tour_departure_id', $waitlist?->tour_departure_id ?? request('departure')))
+@php($selectedDep = old('tour_departure_id', $waitlist?->tour_departure_id ?? $hold?->tour_departure_id ?? request('departure')))
 <div class="main-content"><div class="page-content"><div class="container-fluid">
 
 <div class="nb-header">
@@ -24,6 +24,10 @@
 
 <form method="post" action="{{ route('bookings.store') }}" id="new-booking" novalidate>@csrf
 <input type="hidden" name="customer_id" id="customer-id" value="{{ old('customer_id', $customer?->id) }}">
+@if($hold ?? null)
+  <input type="hidden" name="seat_hold_id" value="{{ $hold->id }}">
+  <div class="alert alert-warning"><i class="ri-timer-line me-1"></i>Booking the seat hold <b>{{ $hold->reference }}</b> for <b>{{ $hold->name }}</b> ({{ $hold->seats }} {{ str('seat')->plural($hold->seats) }}). The held seats move into this booking.</div>
+@endif
 @if($waitlist)
   <input type="hidden" name="waitlist_entry_id" value="{{ $waitlist->id }}">
   <div class="alert alert-info"><i class="ri-list-ordered me-1"></i>Booking <b>{{ $waitlist->full_name }}</b> from the waitlist ({{ $waitlist->guests }} {{ str('seat')->plural($waitlist->guests) }}). Their waitlist entry closes when this booking is saved.</div>
