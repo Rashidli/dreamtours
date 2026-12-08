@@ -29,5 +29,7 @@ class Partner extends Model
 
     public function users() { return $this->hasMany(User::class); }
 
+    public function promoCodes() { return $this->hasMany(PartnerPromoCode::class)->orderByDesc('is_active')->orderBy('code'); }
+
     public function referralUrl(): string { return url('/').'?ref='.$this->code; }
 }

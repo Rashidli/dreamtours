@@ -46,7 +46,7 @@
             @foreach($commissions as $c)
               <tr>
                 @if($canApprove)<td>@if($c->status === 'eligible')<input class="form-check-input" type="checkbox" name="ids[]" value="{{ $c->id }}" aria-label="Approve {{ $c->booking?->reference }}">@endif</td>@endif
-                <td>@if($c->booking)<a href="{{ route('bookings.show', $c->booking) }}">{{ $c->booking->reference }}</a> {{ $c->booking->first_name }} {{ $c->booking->last_name }}<span class="sub">{{ $c->booking->tour?->name }} · {{ $c->booking->departure?->departs_at->format('M j, Y') }}</span>@else<span class="text-muted">Booking removed</span>@endif
+                <td>@if($c->booking)<a href="{{ route('bookings.show', $c->booking) }}">{{ $c->booking->reference }}</a> {{ $c->booking->first_name }} {{ $c->booking->last_name }}<span class="sub">{{ $c->booking->tour?->name }} · {{ $c->booking->departure?->departs_at->format('M j, Y') }}</span>@else<span class="text-muted">{{ $c->kind === 'bonus' ? 'Volume bonus' : 'Booking removed' }}</span>@endif
                   @if($c->note)<span class="sub">{{ $c->note }}</span>@endif</td>
                 <td>{{ $c->quantity }} × {{ money($c->rate, $c->currency) }}<span class="sub">{{ $c->rule_snapshot['scope'] ?? '' }}</span></td>
                 <td class="text-end fw-semibold {{ \App\Support\Money::cmp($c->amount, 0) < 0 ? 'text-danger' : '' }}">{{ money($c->amount, $c->currency) }}</td>
@@ -76,7 +76,29 @@
           <div class="p-3">{{ $bookings->links() }}</div>
           @endif
         @elseif($tab === 'rules')
-          <div class="p-3">@include('admin.partners._rules', ['rules' => $partner->rules, 'partner' => $partner, 'title' => 'Rates for '.$partner->name, 'hint' => 'These beat the default commission. The most specific wins: tour, then price band, then any trip.'])</div>
+          <div class="p-3">@include('admin.partners._rules', ['rules' => $partner->rules, 'partner' => $partner, 'title' => 'Rates for '.$partner->name, 'hint' => 'These beat the default commission. The most specific wins: trip date, tour, price band, then any trip.'])</div>
+          <div class="px-3 pb-3"><div class="card tl-card"><div class="card-body">
+            <div class="tf-head"><div class="tf-icon"><i class="ri-coupon-3-line"></i></div><div><h5>Promo codes</h5><p>A booking made with one of these codes counts as {{ $partner->name }}'s sale (it does not change the price).</p></div></div>
+            @forelse($partner->promoCodes as $promo)
+              <div class="d-flex justify-content-between align-items-center py-2 border-bottom {{ $promo->is_active ? '' : 'text-muted' }}">
+                <div><span class="fw-semibold font-monospace">{{ $promo->code }}</span> · {{ $promo->scopeLabel() }}@unless($promo->is_active) <span class="badge rounded-pill bg-light text-body">Off</span>@endunless</div>
+                @can('edit-partners')<form method="post" action="{{ route('partners.promo.toggle', [$partner, $promo]) }}">@csrf<button class="btn btn-link btn-sm p-0">{{ $promo->is_active ? 'Switch off' : 'Switch on' }}</button></form>@endcan
+              </div>
+            @empty
+              <p class="text-muted mb-0">No promo codes yet — the referral link still works.</p>
+            @endforelse
+            @can('edit-partners')
+            <details class="mt-3"><summary class="fw-semibold" style="cursor:pointer">Add a promo code</summary>
+              <form method="post" action="{{ route('partners.promo.store', $partner) }}" class="mt-2" data-rule-form>@csrf
+                <div class="mb-2"><label class="form-label" for="promo-code">Code</label><input class="form-control text-uppercase" id="promo-code" name="code" maxlength="40" required value="{{ old('code', $partner->code) }}"></div>
+                <div class="mb-2"><label class="form-label" for="promo-scope">Valid for</label><select class="form-select" id="promo-scope" name="scope" data-rule-scope><option value="any">Any trip</option><option value="tour">One tour</option><option value="date">One trip date</option></select></div>
+                <div class="mb-2" data-scope="tour" hidden><label class="form-label" for="promo-tour">Tour</label><select class="form-select" id="promo-tour" name="tour_id"><option value="">Choose…</option>@foreach($tours as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach</select></div>
+                <div class="mb-2" data-scope="date" hidden><label class="form-label" for="promo-date">Trip date</label><select class="form-select" id="promo-date" name="tour_departure_id"><option value="">Choose…</option>@foreach($dates as $d)<option value="{{ $d->id }}">{{ $d->departs_at->format('M j, Y') }} — {{ $d->tour?->name }}</option>@endforeach</select></div>
+                <button class="btn btn-primary w-100">Add code</button>
+              </form>
+            </details>
+            @endcan
+          </div></div></div>
         @else
           @if($payouts->isEmpty())
             <div class="crm-empty py-5"><i class="ri-hand-coin-line"></i>No payouts yet.</div>
@@ -142,7 +164,7 @@
         <div class="msg-recipients mb-3">
           @foreach($payable as $c)
             <label class="msg-recipient"><input class="form-check-input" type="checkbox" name="ids[]" value="{{ $c->id }}" data-amount="{{ $c->amount }}" checked>
-              <span class="flex-grow-1">{{ $c->booking?->reference ?? 'Booking removed' }} <span class="text-muted">{{ $c->quantity }} × {{ money($c->rate) }}</span>@if($c->note)<span class="sub">{{ $c->note }}</span>@endif</span>
+              <span class="flex-grow-1">{{ $c->booking?->reference ?? ($c->kind === 'bonus' ? 'Volume bonus' : 'Booking removed') }} <span class="text-muted">{{ $c->quantity }} × {{ money($c->rate) }}</span>@if($c->note)<span class="sub">{{ $c->note }}</span>@endif</span>
               <span class="fw-semibold {{ \App\Support\Money::cmp($c->amount, 0) < 0 ? 'text-danger' : '' }}">{{ money($c->amount, $c->currency) }}</span></label>
           @endforeach
         </div>

@@ -24,7 +24,11 @@ use Illuminate\Validation\ValidationException;
  * never touched: if the target falls below what was paid (cancellation, refund, fewer passengers) a negative
  * adjustment row is added and deducted from the next payout; if it rises, a positive one. (AT-13)
  *
- * Rule priority: partner + tour → partner + price band → partner default → all partners + tour → band → default.
+ * Rule priority: partner + date → partner + tour → partner + price band → partner default → all partners (same order).
+ *
+ * Boosters (sprint note 35): once a partner has sold min_passengers earning passengers on one trip date, every one of
+ * them earns the booster's extra amount (the highest step reached). They are separate ledger rows per partner and
+ * date (kind "bonus") and follow the same paid / claw-back rules as commissions.
  * Price bands use the date's base fare per person.
  */
 class Commissions
@@ -33,17 +37,18 @@ class Commissions
     {
         $booking->loadMissing('departure');
         $fare = $booking->departure?->price;
-        $rules = PartnerCommissionRule::where('is_active', true)
+        $rules = PartnerCommissionRule::where('is_active', true)->where('kind', 'rate')
             ->where(fn ($q) => $q->where('partner_id', $booking->partner_id)->orWhereNull('partner_id'))
             ->where(fn ($q) => $q->where('tour_id', $booking->tour_id)->orWhereNull('tour_id'))
+            ->where(fn ($q) => $q->where('tour_departure_id', $booking->tour_departure_id)->orWhereNull('tour_departure_id'))
             ->get()
-            ->filter(fn ($r) => $r->tour_id || $r->min_price === null && $r->max_price === null || ($fare !== null
+            ->filter(fn ($r) => $r->tour_departure_id || $r->tour_id || $r->min_price === null && $r->max_price === null || ($fare !== null
                 && ($r->min_price === null || Money::cmp($fare, $r->min_price) >= 0)
                 && ($r->max_price === null || Money::cmp($fare, $r->max_price) <= 0)));
 
         return $rules->sortBy(fn ($r) => [
             $r->partner_id ? 0 : 1,
-            $r->tour_id ? 0 : (($r->min_price !== null || $r->max_price !== null) ? 1 : 2),
+            $r->tour_departure_id ? 0 : ($r->tour_id ? 1 : (($r->min_price !== null || $r->max_price !== null) ? 2 : 3)),
             -$r->id,
         ])->first();
     }
@@ -74,6 +79,71 @@ class Commissions
         if (!$booking->partner_id && !PartnerCommission::where('booking_id', $booking->id)->exists()) {
             return;
         }
+        $partners = PartnerCommission::where('booking_id', $booking->id)->distinct()->pluck('partner_id')->push($booking->partner_id)->filter()->unique();
+        self::syncCommission($booking);
+        if ($booking->tour_departure_id) {
+            foreach ($partners as $partnerId) {
+                self::syncBooster((int) $partnerId, (int) $booking->tour_departure_id);
+            }
+        }
+    }
+
+    /** The booster step a partner reached on a date, and how many earning passengers they sold there. */
+    public static function booster(int $partnerId, int $departureId): array
+    {
+        $departure = \App\Models\TourDeparture::find($departureId);
+        $sold = Booking::with('passengers')->where('partner_id', $partnerId)->where('tour_departure_id', $departureId)->get()
+            ->filter(fn (Booking $b) => self::earned($b))->sum(fn (Booking $b) => self::quantity($b));
+        $step = PartnerCommissionRule::where('is_active', true)->where('kind', 'booster')->where('min_passengers', '<=', max(1, $sold))
+            ->where(fn ($q) => $q->where('partner_id', $partnerId)->orWhereNull('partner_id'))
+            ->where(fn ($q) => $q->where('tour_id', $departure?->tour_id)->orWhereNull('tour_id'))
+            ->where(fn ($q) => $q->where('tour_departure_id', $departureId)->orWhereNull('tour_departure_id'))
+            ->get()
+            // A partner's own steps replace the shared ones; then the highest step reached wins.
+            ->sortBy(fn ($r) => [$r->partner_id ? 0 : 1, -$r->min_passengers, $r->tour_departure_id ? 0 : ($r->tour_id ? 1 : 2), -$r->id])->first();
+
+        return [$sold, $sold > 0 ? $step : null];
+    }
+
+    public static function syncBooster(int $partnerId, int $departureId): void
+    {
+        DB::transaction(function () use ($partnerId, $departureId) {
+            $rows = PartnerCommission::where(['partner_id' => $partnerId, 'tour_departure_id' => $departureId, 'kind' => 'bonus'])->where('status', '!=', 'reversed')->lockForUpdate()->get();
+            [$sold, $step] = self::booster($partnerId, $departureId);
+            $target = $step ? Money::mul($step->amount_per_passenger, $sold) : '0.00';
+            $paid = Money::add('0', ...$rows->where('status', 'paid')->pluck('amount')->all());
+            $open = $rows->whereIn('status', ['pending', 'eligible', 'approved'])->whereNull('payout_id');
+            $want = Money::sub($target, $paid);
+            $keep = $open->sortBy('id')->first();
+            foreach ($open->where('id', '!=', $keep?->id) as $row) {
+                $row->forceFill(['status' => 'reversed', 'reversed_at' => now(), 'reversed_reason' => 'Merged into one row'])->save();
+            }
+            if (Money::isZero($want)) {
+                $keep?->forceFill(['status' => 'reversed', 'reversed_at' => now(), 'reversed_reason' => $sold ? 'Already paid in full' : 'Below the booster step'])->save();
+
+                return;
+            }
+            $departure = \App\Models\TourDeparture::with('tour.translations')->find($departureId);
+            $negative = Money::cmp($want, 0) < 0;
+            $attrs = [
+                'partner_id' => $partnerId, 'tour_departure_id' => $departureId, 'booking_id' => null, 'kind' => 'bonus',
+                'rule_id' => $step?->id, 'rule_snapshot' => $step ? ['rule_id' => $step->id, 'scope' => 'Booster from '.$step->min_passengers.' passengers · '.$step->scopeLabel()] : $keep?->rule_snapshot,
+                'rate' => $step ? Money::of($step->amount_per_passenger) : '0.00', 'quantity' => $sold, 'amount' => $want, 'currency' => $departure?->currency ?: 'CAD',
+                'status' => $negative ? 'approved' : ($keep?->status === 'approved' && Money::cmp($keep->amount, $want) === 0 ? 'approved' : 'eligible'),
+                'note' => ($negative ? 'Claw back — volume bonus: ' : 'Volume bonus: ').($departure?->tour?->name ?? 'Trip').', '.$departure?->departs_at?->format('M j, Y')." ({$sold} passengers)",
+            ];
+            if ($attrs['status'] === 'eligible' && $keep?->status !== 'eligible') {
+                $attrs['eligible_at'] = now();
+            }
+            if ($negative) {
+                $attrs['approved_at'] = now();
+            }
+            $keep ? $keep->fill($attrs)->save() : PartnerCommission::create($attrs);
+        });
+    }
+
+    private static function syncCommission(Booking $booking): void
+    {
         DB::transaction(function () use ($booking) {
             $booking = Booking::with(['passengers', 'departure'])->lockForUpdate()->find($booking->id);
             if (!$booking) {

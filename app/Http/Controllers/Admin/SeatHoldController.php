@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** Admin › Seat holds (sprint note 24). */
+/** Admin › Seat holds (sprint note 25). */
 class SeatHoldController extends Controller
 {
     public function __construct()

@@ -82,7 +82,7 @@
             @php
               [$cl, $ct, $ch] = \App\Models\PartnerCommission::STATUSES[$c->status];
             @endphp
-            <tr><td>{{ $c->booking?->reference }}<span class="sub">{{ $c->booking?->tour?->name }} · {{ $c->booking?->departure?->departs_at->format('M j, Y') }}</span>@if($c->note)<span class="sub">{{ $c->note }}</span>@endif</td>
+            <tr><td>{{ $c->booking?->reference ?? ($c->kind === 'bonus' ? 'Volume bonus' : '') }}<span class="sub">{{ $c->booking?->tour?->name }} · {{ $c->booking?->departure?->departs_at->format('M j, Y') }}</span>@if($c->note)<span class="sub">{{ $c->note }}</span>@endif</td>
               <td>{{ $c->quantity }} × {{ money($c->rate, $c->currency) }}</td>
               <td class="text-end fw-semibold {{ \App\Support\Money::cmp($c->amount, 0) < 0 ? 'text-danger' : '' }}">{{ money($c->amount, $c->currency) }}</td>
               <td><span class="badge rounded-pill bg-{{ $ct }} bg-opacity-10 text-{{ $ct }}" title="{{ $ch }}">{{ $cl }}</span></td></tr>

@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
-/** Seats held for a named person until a deadline (sprint note 24). Active holds count as taken seats. */
+/** Seats held for a named person until a deadline (sprint note 25). Active holds count as taken seats. */
 class SeatHold extends Model
 {
     use Concerns\RecordsActivity;

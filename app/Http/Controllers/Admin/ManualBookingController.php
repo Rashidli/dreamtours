@@ -59,7 +59,7 @@ class ManualBookingController extends Controller
         // Booking someone off the waitlist: their details, date and party size are filled in.
         $entry = $request->filled('waitlist') ? \App\Models\WaitlistEntry::active()->find($request->integer('waitlist')) : null;
         $customer ??= $entry?->customer;
-        // Booking a seat hold (sprint note 24): its seats move into the booking.
+        // Booking a seat hold (sprint note 25): its seats move into the booking.
         $hold = $request->filled('hold') ? \App\Models\SeatHold::active()->find($request->integer('hold')) : null;
         $customer ??= $hold?->customer;
 

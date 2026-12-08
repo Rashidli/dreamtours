@@ -141,7 +141,7 @@ class TourDeparture extends Model
     /** Recompute reserved seats from live bookings; call after any booking change on this date. */
     public function recountSeats(): void
     {
-        // Seats held for someone until a deadline (sprint note 24) are taken too.
+        // Seats held for someone until a deadline (sprint note 25) are taken too.
         $holds = (int) SeatHold::where('tour_departure_id', $this->id)->where('status', 'active')->sum('seats');
         $this->forceFill(['reserved_seats' => $this->held_seats + $holds + $this->bookedSeats()])->saveQuietly();
         \App\Support\Alerts::checkCapacity($this);

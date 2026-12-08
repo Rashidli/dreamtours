@@ -29,7 +29,7 @@ class PartnerController extends Controller
     public function __construct()
     {
         $this->middleware('permission:list-partners')->only(['index', 'show', 'commissions', 'evidence']);
-        $this->middleware('permission:edit-partners')->only(['store', 'update', 'storeRule', 'toggleRule', 'portalUser']);
+        $this->middleware('permission:edit-partners')->only(['store', 'update', 'storeRule', 'toggleRule', 'copyRule', 'destroyRule', 'storePromo', 'togglePromo', 'portalUser']);
         $this->middleware('permission:approve-commissions')->only('approve');
         $this->middleware('permission:pay-commissions')->only('pay');
         $this->middleware('permission:assign-partners')->only('assign');
@@ -49,7 +49,9 @@ class PartnerController extends Controller
         return view('admin.partners.index', [
             'partners' => $partners,
             'f' => $f,
-            'defaults' => PartnerCommissionRule::with('tour.translations')->whereNull('partner_id')->orderByDesc('is_active')->orderBy('id')->get(),
+            'dates' => self::dateOptions(),
+            'allPartners' => Partner::orderBy('name')->get(['id', 'name']),
+            'defaults' => PartnerCommissionRule::with(['tour.translations', 'departure.tour.translations'])->whereNull('partner_id')->orderByDesc('is_active')->orderBy('id')->get(),
             'tours' => Tour::with('translations')->orderByDesc('status')->get()->sortBy('name'),
             'toApprove' => PartnerCommission::where('status', 'eligible')->count(),
         ]);
@@ -68,7 +70,9 @@ class PartnerController extends Controller
         $tab = $request->validate(['tab' => ['nullable', Rule::in(['commissions', 'bookings', 'rules', 'payouts'])]])['tab'] ?? 'commissions';
 
         return view('admin.partners.show', [
-            'partner' => $partner->load(['users:id,name,email,partner_id', 'rules.tour.translations']),
+            'partner' => $partner->load(['users:id,name,email,partner_id', 'rules.tour.translations', 'rules.departure.tour.translations', 'promoCodes.tour.translations', 'promoCodes.departure.tour.translations']),
+            'dates' => self::dateOptions(),
+            'allPartners' => Partner::orderBy('name')->get(['id', 'name']),
             'tab' => $tab,
             'totals' => Commissions::totals($partner),
             'commissions' => PartnerCommission::with(['booking:id,reference,first_name,last_name,tour_id,tour_departure_id,status', 'booking.tour.translations', 'booking.departure', 'payout:id,paid_on'])->where('partner_id', $partner->id)->latest('id')->paginate(50, ['*'], 'cpage')->withQueryString(),
@@ -91,29 +95,92 @@ class PartnerController extends Controller
     public function storeRule(Request $request): RedirectResponse
     {
         $data = $request->validate([
+            'kind' => ['nullable', Rule::in(['rate', 'booster'])],
             'partner_id' => ['nullable', 'integer', 'exists:partners,id'],
-            'scope' => ['required', Rule::in(['any', 'tour', 'band'])],
+            'scope' => ['required', Rule::in(['any', 'tour', 'band', 'date'])],
             'tour_id' => ['nullable', 'required_if:scope,tour', 'integer', 'exists:tours,id'],
+            'tour_departure_id' => ['nullable', 'required_if:scope,date', 'integer', 'exists:tour_departures,id'],
             'min_price' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'max_price' => ['nullable', 'numeric', 'min:0', 'max:100000', 'gte:min_price'],
+            'min_passengers' => ['nullable', 'required_if:kind,booster', 'integer', 'min:1', 'max:1000'],
             'amount_per_passenger' => ['required', 'numeric', 'min:0', 'max:10000'],
-        ], ['tour_id.required_if' => 'Choose the tour this rate is for.']);
+        ], ['tour_id.required_if' => 'Choose the tour this rate is for.', 'tour_departure_id.required_if' => 'Choose the trip date this rate is for.', 'min_passengers.required_if' => 'From how many passengers sold on one date does the booster start?']);
+        $kind = $data['kind'] ?? 'rate';
         if ($data['scope'] === 'band' && !isset($data['min_price']) && !isset($data['max_price'])) {
             return back()->withInput()->withErrors(['min_price' => 'Give the lowest and/or highest trip price for this band.']);
         }
+        $date = $data['scope'] === 'date' ? \App\Models\TourDeparture::find($data['tour_departure_id']) : null;
         $rule = PartnerCommissionRule::create([
+            'kind' => $kind,
             'partner_id' => $data['partner_id'] ?? null,
-            'tour_id' => $data['scope'] === 'tour' ? $data['tour_id'] : null,
+            'tour_id' => $data['scope'] === 'tour' ? $data['tour_id'] : $date?->tour_id,
+            'tour_departure_id' => $date?->id,
             'min_price' => $data['scope'] === 'band' ? ($data['min_price'] ?? null) : null,
             'max_price' => $data['scope'] === 'band' ? ($data['max_price'] ?? null) : null,
+            'min_passengers' => $kind === 'booster' ? $data['min_passengers'] : null,
             'amount_per_passenger' => Money::of($data['amount_per_passenger']),
             'updated_by' => $request->user()->id,
         ]);
+        if ($kind === 'booster') {
+            return back()->with('message', 'Booster saved: from '.$rule->min_passengers.' passengers on one date, +'.money($rule->amount_per_passenger).' per passenger ('.strtolower($rule->scopeLabel()).').');
+        }
 
         return back()->with('message', money($rule->amount_per_passenger).' per passenger for '.strtolower($rule->scopeLabel()).' saved. It applies to bookings that get their first commission from now on.');
     }
 
-    /** Rules are switched off, never deleted: commissions keep a copy of the rule they used. */
+    /** Sprint note 35: copy a rule to another partner (or to all partners), switched on. */
+    public function copyRule(Request $request, PartnerCommissionRule $rule): RedirectResponse
+    {
+        $data = $request->validate(['to_partner' => ['nullable', 'integer', 'exists:partners,id']]);
+        $copy = $rule->replicate(['created_at', 'updated_at']);
+        $copy->fill(['partner_id' => $data['to_partner'] ?? null, 'is_active' => true, 'updated_by' => $request->user()->id])->save();
+        $to = $copy->partner?->name ?? 'all partners';
+
+        return back()->with('message', 'Rule copied to '.$to.'.');
+    }
+
+    /** Remove a rule. Commissions already earned keep the rate they were given (rule_snapshot). */
+    public function destroyRule(Request $request, PartnerCommissionRule $rule): RedirectResponse
+    {
+        Activity::record('commission_rule_removed', $rule->partner, ['rule' => $rule->scopeLabel(), 'amount' => $rule->amount_per_passenger, 'kind' => $rule->kind]);
+        $rule->delete();
+
+        return back()->with('message', 'Rule removed. Commissions already recorded keep their rate.');
+    }
+
+    public function storePromo(Request $request, Partner $partner): RedirectResponse
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9_-]+$/', Rule::unique('partner_promo_codes', 'code')],
+            'scope' => ['required', Rule::in(['any', 'tour', 'date'])],
+            'tour_id' => ['nullable', 'required_if:scope,tour', 'integer', 'exists:tours,id'],
+            'tour_departure_id' => ['nullable', 'required_if:scope,date', 'integer', 'exists:tour_departures,id'],
+        ], ['code.regex' => 'Use letters, numbers, - and _ only.', 'code.unique' => 'This code is already used.']);
+        $date = $data['scope'] === 'date' ? \App\Models\TourDeparture::find($data['tour_departure_id']) : null;
+        $promo = $partner->promoCodes()->create([
+            'code' => strtoupper($data['code']),
+            'tour_id' => $data['scope'] === 'tour' ? $data['tour_id'] : $date?->tour_id,
+            'tour_departure_id' => $date?->id,
+            'created_by' => $request->user()->id,
+        ]);
+
+        return redirect()->route('partners.show', [$partner, 'tab' => 'rules'])->with('message', 'Promo code '.$promo->code.' added for '.strtolower($promo->scopeLabel()).'. Bookings made with it count as '.$partner->name."'s sales.");
+    }
+
+    public function togglePromo(Request $request, Partner $partner, \App\Models\PartnerPromoCode $promo): RedirectResponse
+    {
+        abort_unless($promo->partner_id === $partner->id, 404);
+        $promo->update(['is_active' => !$promo->is_active]);
+
+        return back()->with('message', 'Promo code '.$promo->code.' '.($promo->is_active ? 'switched on' : 'switched off').'.');
+    }
+
+    /** Upcoming trip dates for rate / promo pickers. */
+    private static function dateOptions()
+    {
+        return \App\Models\TourDeparture::with('tour.translations')->where('departs_at', '>=', \App\Support\TripTime::today())->orderBy('departs_at')->limit(300)->get();
+    }
+
     public function toggleRule(Request $request, PartnerCommissionRule $rule): RedirectResponse
     {
         $rule->update(['is_active' => !$rule->is_active, 'updated_by' => $request->user()->id]);

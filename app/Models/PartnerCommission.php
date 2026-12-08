@@ -15,7 +15,7 @@ class PartnerCommission extends Model
         'reversed' => ['Reversed', 'warning', 'Cancelled before it was paid'],
     ];
 
-    protected $fillable = ['partner_id', 'booking_id', 'kind', 'rule_id', 'rule_snapshot', 'rate', 'quantity', 'amount', 'currency', 'status', 'note', 'eligible_at', 'approved_at', 'approved_by', 'payout_id', 'paid_at', 'reversed_at', 'reversed_reason'];
+    protected $fillable = ['partner_id', 'booking_id', 'tour_departure_id', 'kind', 'rule_id', 'rule_snapshot', 'rate', 'quantity', 'amount', 'currency', 'status', 'note', 'eligible_at', 'approved_at', 'approved_by', 'payout_id', 'paid_at', 'reversed_at', 'reversed_reason'];
 
     protected $casts = ['rule_snapshot' => 'array', 'rate' => 'decimal:2', 'amount' => 'decimal:2', 'eligible_at' => 'datetime', 'approved_at' => 'datetime', 'paid_at' => 'datetime', 'reversed_at' => 'datetime'];
 

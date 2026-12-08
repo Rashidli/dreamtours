@@ -10,7 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
 
-/** The private (signed) page of a seat hold: deadline, and where to send the payment screenshot (sprint note 24). */
+/** The private (signed) page of a seat hold: deadline, and where to send the payment screenshot (sprint note 25). */
 class SeatHoldPageController extends Controller
 {
     public function show(string $hold): View

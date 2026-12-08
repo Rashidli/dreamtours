@@ -330,6 +330,10 @@ Route::prefix('admin')->group(function () {
         Route::post('partners/commissions/approve', [\App\Http\Controllers\Admin\PartnerController::class, 'approve'])->name('partners.approve');
         Route::post('partners/rules', [\App\Http\Controllers\Admin\PartnerController::class, 'storeRule'])->name('partners.rules.store');
         Route::post('partners/rules/{rule}/toggle', [\App\Http\Controllers\Admin\PartnerController::class, 'toggleRule'])->name('partners.rules.toggle');
+        Route::post('partners/rules/{rule}/copy', [\App\Http\Controllers\Admin\PartnerController::class, 'copyRule'])->name('partners.rules.copy');
+        Route::delete('partners/rules/{rule}', [\App\Http\Controllers\Admin\PartnerController::class, 'destroyRule'])->name('partners.rules.destroy');
+        Route::post('partners/{partner}/promo-codes', [\App\Http\Controllers\Admin\PartnerController::class, 'storePromo'])->name('partners.promo.store');
+        Route::post('partners/{partner}/promo-codes/{promo}/toggle', [\App\Http\Controllers\Admin\PartnerController::class, 'togglePromo'])->name('partners.promo.toggle');
         Route::get('partners/payouts/{payout}/evidence', [\App\Http\Controllers\Admin\PartnerController::class, 'evidence'])->name('partners.payouts.evidence');
         Route::get('partners/{partner}', [\App\Http\Controllers\Admin\PartnerController::class, 'show'])->name('partners.show');
         Route::put('partners/{partner}', [\App\Http\Controllers\Admin\PartnerController::class, 'update'])->name('partners.update');

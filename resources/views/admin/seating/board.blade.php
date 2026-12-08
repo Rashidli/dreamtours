@@ -76,7 +76,7 @@
         <div class="col-md-3"><label class="form-label" for="bus-note">Note <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" id="bus-note" name="note" maxlength="255" placeholder="Operator, plate…"></div>
         <div class="col-md-2"><button class="btn {{ count($state['vehicles']) ? 'btn-light' : 'btn-primary' }} w-100"><i class="ri-add-line me-1"></i>Add bus</button></div>
         @if(count($state['vehicles']))
-        <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="bus-open-sale" name="open_for_sale" value="1" checked><label class="form-check-label" for="bus-open-sale">Open its seats for booking — adds them to the date's capacity, so the website shows seats on this bus (sprint note 36)</label></div></div>
+        <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="bus-open-sale" name="open_for_sale" value="1" checked><label class="form-check-label" for="bus-open-sale">Open its seats for booking — adds them to the date's capacity, so the website shows seats on this bus (sprint note 32)</label></div></div>
         @endif
       </form>
       @endif

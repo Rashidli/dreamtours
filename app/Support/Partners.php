@@ -58,6 +58,10 @@ class Partners
         if ($booking->partner_id) {
             return $booking->partner_id;
         }
+        // A partner promo code typed on the booking (sprint note 35) beats the referral cookie.
+        if ($promo = \App\Models\PartnerPromoCode::findFor($booking->promo_code, $booking->tour_id, $booking->tour_departure_id)) {
+            return $promo->partner_id;
+        }
         if (!request()->is('admin', 'admin/*') && ($partner = self::current())) {
             return $partner->id;
         }

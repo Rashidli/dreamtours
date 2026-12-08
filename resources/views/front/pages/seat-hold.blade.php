@@ -1,4 +1,4 @@
-{{-- A seat hold's private page (sprint note 24): the deadline and the payment screenshot upload. --}}
+{{-- A seat hold's private page (sprint note 25): the deadline and the payment screenshot upload. --}}
 <!doctype html>
 <html lang="en" class="scroll-smooth">
   <head>
