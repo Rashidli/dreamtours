@@ -26,6 +26,19 @@ class AppServiceProvider extends ServiceProvider
     {
         Carbon::setLocale(config('app.locale'));
 
+        // Sprint notes 25/26: a booking made by staff records who sold it; confirming records who approved it.
+        \App\Models\Booking::creating(function (\App\Models\Booking $b) {
+            if (!$b->sold_by && ($user = auth()->user()) && !$user->partner_id) {
+                $b->sold_by = $user->id;
+            }
+        });
+        \App\Models\Booking::updating(function (\App\Models\Booking $b) {
+            if ($b->isDirty('status') && $b->status === 'confirmed' && !$b->approved_by && auth()->id()) {
+                $b->approved_by = auth()->id();
+                $b->approved_at = now();
+            }
+        });
+
         // Lets the activity history tell staff and visitors (HTTP) apart from the system (queue, artisan).
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Routing\Events\RouteMatched::class, fn () => app()->instance('activity.http', true));
         // Scheduled-job health (CRM §25): every scheduled command records its last success / failure.

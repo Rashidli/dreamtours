@@ -68,6 +68,19 @@
   </div>
 </div></div>
 
+{{-- Sprint note 34: someone else on the same email or phone — review before merging (never automatic). --}}
+@can('merge-customers')
+  @foreach($live ? \App\Support\CustomerMerge::possibleFor($customer) : [] as $match)
+    <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <span><i class="ri-git-merge-line me-1"></i><strong>Possible same person:</strong> <a href="{{ route('customers.show', $match) }}">{{ $match->full_name }}</a> has the same {{ filled($customer->email) && strcasecmp((string) $match->email, (string) $customer->email) === 0 ? 'email' : 'phone' }}. Keep separate until you have checked.</span>
+      <span class="d-flex gap-2">
+        <a class="btn btn-sm btn-warning" href="{{ route('customer-merge.compare', ['keep' => $customer->id, 'other' => $match->id]) }}">Compare &amp; merge</a>
+        <form method="post" action="{{ route('customer-merge.dismiss') }}">@csrf<input type="hidden" name="a" value="{{ $customer->id }}"><input type="hidden" name="b" value="{{ $match->id }}"><button class="btn btn-sm btn-outline-secondary">Different people</button></form>
+      </span>
+    </div>
+  @endforeach
+@endcan
+
 {{-- ========== What to do next ========== --}}
 @if($live && ($owing->isNotEmpty() || $upcoming->isNotEmpty() || $openLeads->isNotEmpty() || (!$customer->phone && !$customer->email)))
 <div class="card cd-next"><div class="card-body">

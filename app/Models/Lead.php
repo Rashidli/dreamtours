@@ -16,9 +16,9 @@ class Lead extends Model
 
     public const SOURCES = ['website' => 'Website', 'phone' => 'Phone call', 'walk_in' => 'Walk-in', 'email' => 'Email', 'whatsapp' => 'WhatsApp', 'facebook' => 'Facebook', 'instagram' => 'Instagram', 'google' => 'Google', 'referral' => 'Referral', 'other' => 'Other'];
 
-    protected $fillable = ['landing_page_id', 'campaign_name', 'lead_stage_id', 'customer_id', 'assigned_user_id', 'type', 'request_booking_id', 'visa_enquiry_id', 'booking_id', 'tour_id', 'tour_departure_id', 'pickup_point_id', 'guests', 'first_name', 'last_name', 'email', 'phone', 'whatsapp', 'message', 'source', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'landing_page', 'referrer', 'lost_reason', 'next_follow_up_at', 'follow_up_note', 'last_contacted_at', 'contact_attempts'];
+    protected $fillable = ['duplicate_of_id', 'returning_customer', 'landing_page_id', 'campaign_name', 'lead_stage_id', 'customer_id', 'assigned_user_id', 'type', 'request_booking_id', 'visa_enquiry_id', 'booking_id', 'tour_id', 'tour_departure_id', 'pickup_point_id', 'guests', 'first_name', 'last_name', 'email', 'phone', 'whatsapp', 'message', 'source', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'landing_page', 'referrer', 'lost_reason', 'next_follow_up_at', 'follow_up_note', 'last_contacted_at', 'contact_attempts'];
 
-    protected $casts = ['next_follow_up_at' => 'datetime', 'last_contacted_at' => 'datetime', 'guests' => 'integer', 'contact_attempts' => 'integer'];
+    protected $casts = ['returning_customer' => 'boolean', 'next_follow_up_at' => 'datetime', 'last_contacted_at' => 'datetime', 'guests' => 'integer', 'contact_attempts' => 'integer'];
 
     /** Stage moves are recorded with names by App\Support\Leads; counters change with every note. */
     protected array $activityIgnore = ['lead_stage_id', 'contact_attempts', 'last_contacted_at'];
@@ -26,7 +26,10 @@ class Lead extends Model
     protected static function booted(): void
     {
         static::creating(fn (Lead $lead) => $lead->reference ??= 'L-'.strtoupper(Str::random(6)));
+        static::created(fn (Lead $lead) => \App\Support\Leads::flagRepeat($lead));
     }
+
+    public function duplicateOf() { return $this->belongsTo(Lead::class, 'duplicate_of_id')->withTrashed(); }
 
     public function stage() { return $this->belongsTo(LeadStage::class, 'lead_stage_id'); }
     public function customer() { return $this->belongsTo(Customer::class)->withTrashed(); }

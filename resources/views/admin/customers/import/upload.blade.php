@@ -7,9 +7,9 @@
       <form method="post" action="{{ route('customer-imports.store') }}" enctype="multipart/form-data">@csrf
         <label class="cs-drop" for="ci-file">
           <i class="ri-file-excel-2-line"></i>
-          <span class="cs-drop-title">Choose a .csv or Excel .xlsx file</span>
+          <span class="cs-drop-title">Choose an Excel (.xlsx), CSV, WhatsApp/phone contacts (.vcf) or Word (.docx) file</span>
           <span class="text-muted">First sheet, column names in the first row, up to {{ number_format(\App\Support\CustomerImport::MAX_ROWS) }} customers.</span>
-          <input class="form-control" id="ci-file" type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+          <input class="form-control" id="ci-file" type="file" name="file" accept=".csv,.xlsx,.vcf,.docx,text/csv,text/vcard,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required>
         </label>
         <div class="d-flex justify-content-end mt-3"><button class="btn btn-primary"><i class="ri-upload-2-line"></i> Upload and continue</button></div>
       </form>

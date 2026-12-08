@@ -23,7 +23,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'frontend.copy' => ReplaceFrontendCopy::class,
             'two-factor' => \App\Http\Middleware\EnsureTwoFactor::class,
+            'partner.scope' => \App\Http\Middleware\ScopeToPartner::class,
         ]);
+        // Partner logins are filtered before route-model binding, so another partner's record is a 404 (sprint note 40).
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\ScopeToPartner::class);
         // One-click unsubscribe from mail apps posts without a CSRF token; the link itself is signed (CASL, CRM §24).
         $middleware->validateCsrfTokens(except: ['unsubscribe/*']);
         // Where website visitors came from, for the leads they send (CRM §3).

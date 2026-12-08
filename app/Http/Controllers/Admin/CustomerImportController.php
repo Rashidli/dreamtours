@@ -28,10 +28,28 @@ class CustomerImportController extends Controller
 
     public function store(Request $r): RedirectResponse
     {
-        $r->validate(['file' => ['required', 'file', 'max:10240', 'mimes:csv,txt,xlsx']], ['file.mimes' => 'Upload a .csv or .xlsx file (in Excel: File → Save As → CSV or Excel Workbook).']);
+        $r->validate(['file' => ['required', 'file', 'max:10240', 'extensions:csv,txt,xlsx,vcf,docx']], ['file.extensions' => 'Upload an Excel (.xlsx), CSV, WhatsApp/phone contacts (.vcf) or Word (.docx) file.']);
         $file = $r->file('file');
-        $extension = strtolower($file->getClientOriginalExtension()) === 'xlsx' ? 'xlsx' : 'csv';
-        $path = $file->storeAs('imports', Str::uuid().'.'.$extension, 'local'); // private disk, never public
+        $given = strtolower($file->getClientOriginalExtension());
+        if (in_array($given, ['vcf', 'docx'], true)) {
+            // Sprint note 28: contacts from WhatsApp / a phone (.vcf) or a Word list become a CSV for the usual steps.
+            try {
+                $converted = \App\Support\ContactFileConverter::rows($file);
+            } catch (\Throwable $e) {
+                return back()->withErrors(['file' => 'This file could not be read. Export the contacts again (.vcf) or save the list as a Word document (.docx).']);
+            }
+            $path = 'imports/'.Str::uuid().'.csv';
+            $out = fopen('php://temp', 'r+');
+            foreach ($converted as $row) {
+                fputcsv($out, $row, ',', '"', '');
+            }
+            rewind($out);
+            Storage::disk('local')->put($path, stream_get_contents($out));
+            fclose($out);
+        } else {
+            $extension = $given === 'xlsx' ? 'xlsx' : 'csv';
+            $path = $file->storeAs('imports', Str::uuid().'.'.$extension, 'local'); // private disk, never public
+        }
 
         try {
             $rows = Importer::rows($path);

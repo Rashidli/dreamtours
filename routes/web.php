@@ -103,7 +103,7 @@ Route::prefix('admin')->group(function () {
         Route::post('setup', [\App\Http\Controllers\Admin\TwoFactorController::class, 'confirm'])->middleware('throttle:10,1')->name('confirm');
     });
 
-    Route::middleware(['auth', 'two-factor'])->group(function () {
+    Route::middleware(['auth', 'two-factor', 'partner.scope'])->group(function () {
         Route::get('/home', [PageController::class, 'home'])->name('home');
         Route::get('security', [\App\Http\Controllers\Admin\TwoFactorController::class, 'manage'])->name('security.manage');
         Route::post('security/recovery-codes', [\App\Http\Controllers\Admin\TwoFactorController::class, 'newCodes'])->name('security.codes');

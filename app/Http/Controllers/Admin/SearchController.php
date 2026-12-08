@@ -29,6 +29,14 @@ class SearchController extends Controller
                 $groups['Tours'] = Tour::query()->with('translations')->whereTranslationLike('name', $like)->orderBy('sort_order')->limit(self::LIMIT)->get()
                     ->map(fn (Tour $t) => ['title' => $t->name, 'meta' => ucfirst((string) $t->status), 'url' => route('tours.edit', $t), 'icon' => 'ri-suitcase-line']);
             }
+            // Sprint note 40: partners by name, company, code, email or phone; their page lists the linked activity.
+            if ($user->can('list-partners')) {
+                $groups['Partners'] = \App\Models\Partner::query()
+                    ->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('company', 'like', $like)->orWhere('code', 'like', $like)->orWhere('email', 'like', $like)
+                        ->when(strlen($digits) >= 4, fn ($x) => $x->orWhereRaw("regexp_replace(coalesce(phone, ''), '[^0-9]', '') like ?", ['%'.$digits.'%'])))
+                    ->orderBy('name')->limit(self::LIMIT)->get()
+                    ->map(fn ($p) => ['title' => $p->name.($p->company ? ' · '.$p->company : ''), 'meta' => collect(['Partner '.$p->code, $p->email, ucfirst((string) $p->status)])->filter()->implode(' · '), 'url' => route('partners.show', $p), 'icon' => 'ri-hand-heart-line']);
+            }
             if ($user->can('list-customers')) {
                 $groups['Customers'] = Customer::query()
                     ->where(fn ($w) => $w->whereRaw("concat_ws(' ', first_name, last_name) like ?", [$like])->orWhere('email', 'like', $like)->orWhere('preferred_name', 'like', $like)

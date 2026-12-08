@@ -55,7 +55,13 @@ class Customers
     public static function match(array $contact, string $source, ?string $consentSource = null, ?Carbon $at = null): Customer
     {
         $at ??= now();
-        $customer = self::find($contact['email'] ?? null, $contact['phone'] ?? null, $contact['whatsapp'] ?? null) ?? new Customer(['source' => $source]);
+        $customer = self::find($contact['email'] ?? null, $contact['phone'] ?? null, $contact['whatsapp'] ?? null);
+        // Sprint note 34: the same email or phone with a clearly different name may be another person (a family
+        // member booking with a shared address). Keep them apart; the pair shows under Customers › Duplicates.
+        if ($customer && self::differentPerson($customer, $contact)) {
+            $customer = null;
+        }
+        $customer ??= new Customer(['source' => $source]);
 
         foreach (['first_name', 'last_name', 'email', 'phone', 'whatsapp', 'date_of_birth'] as $field) {
             if (blank($customer->{$field}) && filled($contact[$field] ?? null)) {
@@ -73,5 +79,23 @@ class Customers
         }
 
         return $customer;
+    }
+
+    /** Both names are known and neither the first nor the last name matches. */
+    public static function differentPerson(Customer $customer, array $contact): bool
+    {
+        $norm = fn ($v) => mb_strtolower(trim(preg_replace('/\s+/', ' ', (string) $v)));
+        $first = $norm($contact['first_name'] ?? '');
+        $last = $norm($contact['last_name'] ?? '');
+        $known = $norm($customer->first_name);
+        if (in_array($first, ['', 'guest'], true) || in_array($known, ['', 'guest', 'deleted'], true)) {
+            return false;
+        }
+
+        // Nicknames and spelling (Mary / Maria, Jon / John) count as the same first name.
+        $similar = $first === $known || mb_substr($first, 0, 3) === mb_substr($known, 0, 3) || levenshtein($first, $known) <= 2;
+        $knownLast = $norm($customer->last_name);
+
+        return !$similar && ($last === '' || $knownLast === '' || $last !== $knownLast);
     }
 }

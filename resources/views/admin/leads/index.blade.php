@@ -100,6 +100,7 @@
                 <span class="lead-meta text-nowrap" title="Received {{ $lead->created_at->timezone($tz)->format('M j, Y g:i A') }}">{{ $lead->created_at->diffForHumans(null, true, true) }}</span>
               </div>
               <div class="lead-meta lead-request text-truncate">{{ \App\Models\Lead::TYPES[$lead->type] ?? $lead->type }}@if($lead->tour) · {{ $lead->tour->name }}@endif</div>
+              @if($lead->returning_customer || $lead->duplicate_of_id)<div class="lead-meta">@if($lead->returning_customer)<span class="badge bg-info-subtle text-info-emphasis ms-1" title="Has booked with us before">Returning</span>@endif @if($lead->duplicate_of_id)<span class="badge bg-warning-subtle text-warning-emphasis ms-1" title="Same customer asked about the same trip recently">Repeat request</span>@endif</div>@endif
               @if($lead->departure || $lead->guests)<div class="lead-meta lead-facts">@if($lead->departure)<span><i class="ri-calendar-line"></i> {{ $lead->departure->departs_at->format('M j') }}</span>@endif @if($lead->guests)<span><i class="ri-user-line"></i> {{ $lead->guests }}</span>@endif</div>@endif
               @if($lead->stage?->kind === 'lost' && $lead->lost_reason)<div class="lead-meta lead-lost text-truncate">{{ $lead->lost_reason }}</div>@endif
               <div class="lead-foot">
@@ -138,7 +139,7 @@
       <tbody>
       @forelse($leads as $lead)
         <tr>
-          <td><a class="ld-lead-link" href="{{ route('leads.show', $lead) }}">{{ $lead->full_name }}</a><div class="text-muted text-nowrap">{{ $lead->reference }} · {{ $lead->created_at->timezone($tz)->format('M j, Y') }}</div></td>
+          <td><a class="ld-lead-link" href="{{ route('leads.show', $lead) }}">{{ $lead->full_name }}</a> @if($lead->returning_customer)<span class="badge bg-info-subtle text-info-emphasis ms-1" title="Has booked with us before">Returning</span>@endif @if($lead->duplicate_of_id)<span class="badge bg-warning-subtle text-warning-emphasis ms-1" title="Same customer asked about the same trip recently">Repeat request</span>@endif<div class="text-muted text-nowrap">{{ $lead->reference }} · {{ $lead->created_at->timezone($tz)->format('M j, Y') }}</div></td>
           <td class="ld-cell-request d-none d-sm-table-cell">{{ \App\Models\Lead::TYPES[$lead->type] ?? $lead->type }}@if($lead->tour)<div class="text-muted text-truncate">{{ $lead->tour->name }}@if($lead->departure) · {{ $lead->departure->departs_at->format('M j') }}@endif @if($lead->guests) · {{ $lead->guests }} {{ str('guest')->plural($lead->guests) }}@endif</div>@endif</td>
           <td><span class="badge bg-{{ $lead->stage?->color }}">{{ $lead->stage?->name }}</span></td>
           <td class="d-none d-md-table-cell">@if($lead->assignedUser)<span class="d-inline-flex align-items-center gap-2"><span class="lead-avatar">{{ \App\Models\Lead::initials($lead->assignedUser->name) }}</span>{{ $lead->assignedUser->name }}</span>@else<span class="text-muted">Unassigned</span>@endif</td>

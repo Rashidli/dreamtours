@@ -38,6 +38,12 @@
   <div class="ld-head">
     <div class="ld-head-main">
       <h3 class="ld-head-name">{{ $lead->full_name }} <span class="badge bg-{{ $lead->stage->color }}">{{ $lead->stage->name }}</span></h3>
+      @if($lead->returning_customer || $lead->duplicate_of_id)
+        <div class="d-flex flex-wrap gap-2 mt-1">
+          @if($lead->returning_customer)<span class="badge bg-info-subtle text-info-emphasis"><i class="ri-user-follow-line"></i> Returning customer — already booked with us</span>@endif
+          @if($lead->duplicateOf)<a class="badge bg-warning-subtle text-warning-emphasis text-decoration-none" href="{{ route('leads.show', $lead->duplicateOf) }}"><i class="ri-file-copy-2-line"></i> Repeat request — same trip as {{ $lead->duplicateOf->reference }} ({{ $lead->duplicateOf->created_at->timezone('America/Toronto')->format('M j') }}, {{ $lead->duplicateOf->stage?->name }})</a>@endif
+        </div>
+      @endif
       <div class="ld-head-meta">{{ \App\Models\Lead::TYPES[$lead->type] ?? $lead->type }}@if($lead->tour) · {{ $lead->tour->name }}@endif · received {{ $lead->created_at->timezone($tz)->format('M j, Y g:i A') }} ({{ $lead->created_at->diffForHumans() }})</div>
       <div class="ld-head-facts">
         @if($lead->phone)<span><i class="ri-phone-line"></i> {{ $lead->phone }}</span>@endif

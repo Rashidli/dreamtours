@@ -129,7 +129,11 @@ class BookingController extends Controller
             // Paid amounts and payment status come from the payment ledger, never from this form (§7).
             'total_amount' => ['nullable', 'numeric', 'min:0'],
             'internal_notes' => ['nullable', 'string', 'max:5000'],
+            'sold_by' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('partner_id')],
         ]);
+        if (!$r->has('sold_by')) {
+            unset($d['sold_by']);
+        }
 
         DB::transaction(function () use ($booking, $d) {
             // Re-activating a cancelled booking needs its seats back.

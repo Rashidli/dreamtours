@@ -117,6 +117,7 @@ class Leads
             $fare = (float) ($departure->fares()->firstWhere('code', 'adult')?->price ?? $departure->price);
             $booking = Booking::create([
                 'customer_id' => $lead->customer_id,
+                'sold_by' => $lead->assigned_user_id ?? $by?->id, // the salesperson working the lead
                 'tour_id' => $departure->tour_id,
                 'tour_departure_id' => $departure->id,
                 'pickup_point_id' => $lead->pickup_point_id,
@@ -153,6 +154,27 @@ class Leads
         Lead::where('booking_id', $booking->id)->where('lead_stage_id', '!=', $confirmed->id)->with('stage')->get()
             ->reject(fn (Lead $lead) => in_array($lead->stage?->kind, ['lost', 'spam'], true))
             ->each(fn (Lead $lead) => self::moveTo($lead, $confirmed));
+    }
+
+    /**
+     * Sprint notes 11, 12, 16, 34: a request from a known customer is not a "new person". It is marked as a returning
+     * customer when they already have a trip booked, and as a repeat when the same customer asked about the same
+     * date (or the same tour, without a date) in the last 60 days — both stay visible for staff to review.
+     */
+    public static function flagRepeat(Lead $lead): void
+    {
+        if (!$lead->customer_id) {
+            return;
+        }
+        $earlier = Lead::where('customer_id', $lead->customer_id)->where('id', '<', $lead->id)->where('created_at', '>=', now()->subDays(60))
+            ->when($lead->tour_departure_id, fn ($q) => $q->where('tour_departure_id', $lead->tour_departure_id),
+                fn ($q) => $q->when($lead->tour_id, fn ($x) => $x->where('tour_id', $lead->tour_id), fn ($x) => $x->where('type', $lead->type)->whereNull('tour_id')))
+            ->latest('id')->value('id');
+        $returning = Booking::where('customer_id', $lead->customer_id)->whereNotNull('tour_departure_id')->where('status', '!=', 'cancelled')
+            ->when($lead->booking_id, fn ($q) => $q->where('id', '!=', $lead->booking_id))->when($lead->request_booking_id, fn ($q) => $q->where('id', '!=', $lead->request_booking_id))->exists();
+        if ($earlier || $returning) {
+            $lead->forceFill(['duplicate_of_id' => $earlier, 'returning_customer' => $returning])->saveQuietly();
+        }
     }
 
     private static function capture(callable $create, string $what): ?Lead

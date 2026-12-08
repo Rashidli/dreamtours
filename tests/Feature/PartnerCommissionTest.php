@@ -178,7 +178,8 @@ class PartnerCommissionTest extends TestCase
         $this->actingAs($user)->get(route('home'))->assertRedirect(route('partner-portal.index'));
         $this->actingAs($user)->get(route('partner-portal.index'))->assertOk()->assertSee($mine->reference)->assertDontSee($theirs->reference)->assertDontSee('Secret')->assertSee($this->partner->referralUrl());
         foreach ([route('bookings.index'), route('bookings.show', $theirs), route('partners.index'), route('partners.show', $other), route('customers.index'), route('messages.index')] as $url) {
-            $this->actingAs($user)->get($url)->assertForbidden();
+            // Forbidden, or (for another partner's record) not found at all — sprint note 40.
+            $this->assertContains($this->actingAs($user)->get($url)->status(), [403, 404], $url);
         }
 
         $this->actingAs($user)->post(route('partner-portal.link'), ['tour_departure_id' => $this->trip->id])->assertRedirect()->assertSessionHas('new_link');

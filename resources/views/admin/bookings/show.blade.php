@@ -182,6 +182,10 @@
             <div class="form-text">Payments, refunds and discounts are recorded in the payment ledger, never typed here.</div></div>
           @endif
           <div class="mb-3"><label class="form-label fw-semibold" for="booking-notes">Internal notes <span class="text-muted fw-normal">(staff only)</span></label><textarea class="form-control" id="booking-notes" rows="4" name="internal_notes">{{ old('internal_notes', $booking->internal_notes) }}</textarea></div>
+          {{-- Sprint notes 25/26: responsible people. --}}
+          <div class="mb-3"><label class="form-label fw-semibold" for="booking-sold-by">Sold by</label>
+            <select class="form-select" id="booking-sold-by" name="sold_by"><option value="">— Website / not set —</option>@foreach(\App\Models\User::whereNull('partner_id')->orderBy('name')->get(['id', 'name']) as $staff)<option value="{{ $staff->id }}" @selected((int) old('sold_by', $booking->sold_by) === $staff->id)>{{ $staff->name }}</option>@endforeach</select>
+            <div class="form-text">@if($booking->approver)Approved by <strong>{{ $booking->approver->name }}</strong>@if($booking->approved_at) on {{ $booking->approved_at->timezone('America/Toronto')->format('M j, Y g:i A') }}@endif.@else Approved by: set when the booking is confirmed.@endif</div></div>
           @include('admin.includes.capacity_override', ['id' => 'cap-status'])
           <button class="btn btn-primary w-100 mt-2">Save</button>
         </form>

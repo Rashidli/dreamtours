@@ -24,7 +24,7 @@ class CustomerMerge
     ];
 
     /**
-     * Pairs that look like the same person: same phone, or same full name. Archived
+     * Pairs that look like the same person: same email, same phone, or same full name. Archived
      * customers and pairs marked "not a duplicate" are left out.
      *
      * @return Collection<int, array{0: Customer, 1: Customer, reasons: string[]}>
@@ -44,7 +44,8 @@ class CustomerMerge
             }
         };
 
-        $active = Customer::query()->select('id', 'phone_digits', 'first_name', 'last_name')->get();
+        $active = Customer::query()->select('id', 'email', 'phone_digits', 'first_name', 'last_name')->get();
+        $active->filter(fn ($c) => filled($c->email))->groupBy(fn ($c) => mb_strtolower(trim($c->email)))->filter(fn ($g) => $g->count() > 1)->each(fn ($g) => $add($g, 'Same email'));
         $active->whereNotNull('phone_digits')->groupBy('phone_digits')->filter(fn ($g) => $g->count() > 1)->each(fn ($g) => $add($g, 'Same phone'));
         $active->groupBy(fn ($c) => mb_strtolower(trim(preg_replace('/\s+/', ' ', "{$c->first_name} {$c->last_name}"))))
             ->filter(fn ($g, $name) => $g->count() > 1 && str_contains($name, ' '))->each(fn ($g) => $add($g, 'Same name'));
@@ -56,6 +57,20 @@ class CustomerMerge
 
             return [$customers[$a], $customers[$b], 'reasons' => array_values(array_unique($reasons))];
         })->values();
+    }
+
+    /** Other customers that may be this same person (same email or phone), not dismissed. For the customer page. */
+    public static function possibleFor(Customer $customer): Collection
+    {
+        if (blank($customer->email) && blank($customer->phone_digits)) {
+            return collect();
+        }
+        $dismissed = DB::table('customer_duplicate_dismissals')->where('customer_id', $customer->id)->pluck('other_customer_id')
+            ->merge(DB::table('customer_duplicate_dismissals')->where('other_customer_id', $customer->id)->pluck('customer_id'));
+
+        return Customer::where('id', '!=', $customer->id)->whereNotIn('id', $dismissed)
+            ->where(fn ($q) => $q->when(filled($customer->email), fn ($x) => $x->orWhere('email', $customer->email))->when(filled($customer->phone_digits), fn ($x) => $x->orWhere('phone_digits', $customer->phone_digits)))
+            ->limit(5)->get();
     }
 
     public static function dismiss(Customer $a, Customer $b, ?int $userId): void
