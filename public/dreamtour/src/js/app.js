@@ -1239,6 +1239,8 @@ document.addEventListener("alpine:init", () => {
     emergencyPhone: old.emergency_contact_phone || "",
     roommate: old.roommate_request || "",
     fileName: "",
+    paymentChoice: old.payment_choice === "full" ? "full" : "deposit",
+    progressSent: false,
     acceptTerms: old.accept_terms === "1",
     acceptPrivacy: old.accept_privacy === "1",
     acceptWaiver: old.accept_waiver === "1",
@@ -1357,7 +1359,7 @@ document.addEventListener("alpine:init", () => {
       const count = this.slots.length;
       const only = this.departurePickups.length === 1 ? this.departurePickups[0].id : "";
       const pickup = only || (this.samePickup && this.passengers[0]?.pickup_point_id) || "";
-      while (this.passengers.length < count) this.passengers.push({ first_name: "", last_name: "", date_of_birth: "", is_child: false, pickup_point_id: pickup, meal_selection: "" });
+      while (this.passengers.length < count) this.passengers.push({ first_name: "", last_name: "", date_of_birth: "", is_child: false, pickup_point_id: pickup, meal_selection: "", phone: "" });
       this.passengers = this.passengers.slice(0, count);
     },
     priceOf(i) {
@@ -1377,6 +1379,39 @@ document.addEventListener("alpine:init", () => {
     },
     get total() {
       return this.slots.reduce((sum, _s, i) => sum + this.priceOf(i), 0);
+    },
+    // Sprint notes 8/15: close to departure the full amount is due; otherwise the customer chooses.
+    get fullOnly() {
+      return !!this.departure?.fullOnly;
+    },
+    get payingFull() {
+      return this.fullOnly || this.paymentChoice === "full";
+    },
+    get dueNow() {
+      return this.payingFull ? this.total : this.deposit;
+    },
+    get agreementsOk() {
+      return (!this.needTerms || this.acceptTerms) && (!this.needPrivacy || this.acceptPrivacy) && (!this.hasWaiver || this.acceptWaiver);
+    },
+    phoneDigits(v) {
+      return String(v || "").replace(/\D+/g, "").slice(-10);
+    },
+    // Sprint notes 13/17: once the contact details are in, tell the server, so an unfinished registration is followed up.
+    sendProgress(stage) {
+      const form = this.$root.querySelector("form[enctype]") || this.$root.querySelector("form");
+      const token = form?.querySelector('[name="submission_token"]')?.value;
+      if (!form || !token || !(this.email || this.phone)) return;
+      const body = new FormData();
+      body.append("_token", document.querySelector('meta[name="csrf-token"]')?.content || "");
+      body.append("submission_token", token);
+      body.append("stage", stage);
+      body.append("email", this.email || "");
+      body.append("phone", this.phone || "");
+      body.append("guests", String(this.passengers.length || 1));
+      body.append("first_name", this.passengers[0]?.first_name || "");
+      body.append("last_name", this.passengers[0]?.last_name || "");
+      if (this.departure) body.append("tour_departure_id", String(this.departure.id));
+      fetch(form.action.replace(/\/book(\?.*)?$/, "/book/progress"), { method: "POST", body, credentials: "same-origin", keepalive: true }).catch(() => {});
     },
     get deposit() {
       // The per-person deposit applies to paying passengers only (a free infant pays none).
@@ -1462,6 +1497,7 @@ document.addEventListener("alpine:init", () => {
         if (!this.count) return this.roomPricing ? "Please choose at least one room." : "Please choose at least one passenger.";
         if (this.seatsNeeded > this.departure.seats) return `Only ${this.departure.seats} seats are left on this date.`;
         if (this.slots.some((s) => s.code === "infant") && this.slots.every((s) => s.code === "infant")) return "An infant must travel with an adult — please add at least one adult.";
+        if (this.slots.length && this.slots.every((s) => s.code === "child" || s.code === "infant")) return "A child must travel with an adult — please add at least one adult passenger.";
       }
       if (step === 2) {
         if (this.passengers.some((p) => !p.first_name.trim() || !p.last_name.trim())) return "Please enter the first and last name of every passenger.";
@@ -1470,6 +1506,7 @@ document.addEventListener("alpine:init", () => {
         if (missing !== -1) return `Please choose a pickup point for passenger ${missing + 1}.`;
         const noMeal = this.meals.length ? this.passengers.findIndex((p, i) => !p.meal_selection && !this.isInfant(i)) : -1;
         if (noMeal !== -1) return `Please choose a meal for passenger ${noMeal + 1}.`;
+        if (this.passengers.length && this.passengers.every((p, i) => p.is_child || this.isInfant(i) || ["child", "infant"].includes(this.slots[i]?.code))) return "A child must travel with an adult — please add at least one adult passenger.";
       }
       if (step === 3) {
         if (!this.validPhone(this.phone)) return "Please enter a valid Canadian phone number, e.g. 416-555-0100.";
@@ -1477,6 +1514,8 @@ document.addEventListener("alpine:init", () => {
         if (!this.validWhatsapp()) return `Please enter a complete WhatsApp number for ${this.country?.name || "the selected country"} (+${this.country?.dial || ""}).`;
         if (!/^\S+@\S+\.\S+$/.test(this.email)) return "Please enter an active email address.";
         if (!this.emergencyName.trim() || !this.emergencyPhone.trim()) return "Please enter an emergency contact name and phone number.";
+        const em = this.phoneDigits(this.emergencyPhone);
+        if (em.length >= 7 && (em === this.phoneDigits(this.phone) || em === this.phoneDigits(this.waNumber))) return "The emergency contact must be a different person — please enter their phone number, not yours.";
       }
       if (step === 5) {
         if (!this.fileName) return "Please upload a screenshot of your deposit payment.";
@@ -1489,6 +1528,8 @@ document.addEventListener("alpine:init", () => {
     next() {
       this.clientError = this.check(this.step);
       if (this.clientError) return;
+      if (this.step === 3) this.sendProgress("Contact details entered");
+      if (this.step === 5) this.sendProgress("Payment step completed");
       this.step = Math.min(this.steps.length, this.step + 1);
       this.$nextTick(() => document.getElementById("booking-steps")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     },

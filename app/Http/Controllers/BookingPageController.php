@@ -8,6 +8,7 @@ use App\Models\Booking;
 use App\Models\LegalDocument;
 use App\Models\Tour;
 use App\Models\TourDeparture;
+use App\Support\BookingAttempts;
 use App\Support\BookingMail;
 use App\Support\BookingMoney;
 use App\Support\Leads;
@@ -73,6 +74,9 @@ class BookingPageController extends Controller
                 'seats' => $d->available_seats,
                 'prices' => $d->fares()->map(fn ($p) => ['code' => $p->code, 'label' => $p->label, 'price' => (float) $p->price, 'occupancy' => $p->occupancy])->values(),
                 'basePrice' => (float) $d->price,
+                'fullOnly' => self::fullPaymentOnly($tour, $d),
+                'balanceDays' => self::balanceDueDays($tour),
+                'balanceDue' => \App\Support\TripTime::instant($d->departs_at)->subDays(self::balanceDueDays($tour))->timezone(\App\Support\TripTime::tz())->format('M j, Y'),
                 'pickups' => $d->availablePickupPoints()->pluck('id')->map(fn ($id) => (string) $id)->values(),
             ])->values(),
             'agreements' => $this->agreements($tour),
@@ -83,7 +87,37 @@ class BookingPageController extends Controller
         ] + $this->layoutData());
     }
 
+    /**
+     * Sprint notes 13/17: the form reports the contact details once the customer gets past the Contact step,
+     * so a registration that stops later is not lost (see BookingAttempts).
+     */
+    public function progress(Request $request, string $slug): \Illuminate\Http\Response
+    {
+        $request->validate(['submission_token' => ['required', 'string', 'max:64'], 'stage' => ['required', 'string', 'max:60'], 'email' => ['nullable', 'string', 'max:255'], 'phone' => ['nullable', 'string', 'max:50'], 'tour_departure_id' => ['nullable', 'integer'], 'guests' => ['nullable', 'integer', 'min:1', 'max:100']]);
+        if (!Booking::where('submission_token', $request->input('submission_token'))->exists()) {
+            BookingAttempts::touch($request, $this->tour($slug), (string) $request->input('stage'));
+        }
+
+        return response()->noContent();
+    }
+
     public function store(Request $request, string $slug): RedirectResponse
+    {
+        BookingAttempts::touch($request, $this->tour($slug), 'Pressed Confirm and Submit');
+        try {
+            $response = $this->submit($request, $slug);
+        } catch (ValidationException $e) {
+            BookingAttempts::failed($request, $e);
+            throw $e;
+        }
+        if ($booking = Booking::where('submission_token', (string) $request->input('submission_token'))->first()) {
+            BookingAttempts::completed($booking);
+        }
+
+        return $response;
+    }
+
+    private function submit(Request $request, string $slug): RedirectResponse
     {
         $tour = $this->tour($slug);
 
@@ -129,6 +163,8 @@ class BookingPageController extends Controller
             // Infants do not choose a meal.
             'passengers.*.meal_selection' => $meals ? ['required_unless:passengers.*.price_code,infant', 'nullable', 'string', Rule::in($meals)] : ['nullable', 'string', 'max:100'],
             'passengers.*.price_code' => ['nullable', 'string', 'max:20'],
+            'passengers.*.phone' => ['nullable', 'string', 'max:30'],
+            'payment_choice' => ['nullable', Rule::in(['deposit', 'full'])],
             'roommate_request' => ['nullable', 'string', 'max:1000'],
             'phone' => ['required', 'string', 'max:30'],
             'whatsapp_country' => ['required', 'string', 'size:2'],
@@ -175,6 +211,13 @@ class BookingPageController extends Controller
         if (!$whatsapp) {
             throw ValidationException::withMessages(['whatsapp' => 'Please enter a complete WhatsApp number for the selected country.']);
         }
+        // Sprint note 14: the emergency contact must be someone else — compared on the digits, so spacing, dashes
+        // or a +1 country code do not hide the customer's own number.
+        $digits = fn ($v) => substr(preg_replace('/\D+/', '', (string) $v), -10);
+        $emergencyDigits = $digits($data['emergency_contact_phone']);
+        if (strlen($emergencyDigits) >= 7 && in_array($emergencyDigits, [$digits($data['phone']), $digits($whatsapp)], true)) {
+            throw ValidationException::withMessages(['emergency_contact_phone' => 'The emergency contact must be a different person — please enter their phone number, not yours.']);
+        }
 
         $booking = DB::transaction(function () use ($request, $tour, $data, $phone, $whatsapp, $emergencyPhone, $agreements, $link) {
             // Lock the date so two people booking the last seats at once cannot both get them.
@@ -190,6 +233,15 @@ class BookingPageController extends Controller
             if (collect($quote->slots)->every(fn ($slot) => $slot['code'] === 'infant')) {
                 throw ValidationException::withMessages(['selections' => 'An infant must travel with an adult — please add at least one adult.']);
             }
+            // Sprint note 10: children and infants travel with at least one adult (or senior) passenger.
+            $grownUps = collect($quote->slots)->filter(fn ($slot, $i) => !in_array($slot['code'], ['child', 'infant'], true) && empty($data['passengers'][$i]['is_child']));
+            if ($grownUps->isEmpty()) {
+                throw ValidationException::withMessages(['selections' => 'A child must travel with an adult — please add at least one adult passenger.']);
+            }
+            // Sprint notes 8/15: deposit or full payment; within the balance deadline only full payment.
+            $fullOnly = self::fullPaymentOnly($tour, $departure);
+            $choice = $fullOnly ? 'full' : ($data['payment_choice'] ?? 'deposit');
+            $dueNow = $choice === 'full' ? $quote->total : $quote->deposit;
             if ($departure->available_seats < $quote->seatCount()) {
                 throw ValidationException::withMessages(['selections' => "Only {$departure->available_seats} seats are left on this date."]);
             }
@@ -230,6 +282,7 @@ class BookingPageController extends Controller
                 'tax_included' => (bool) $tour->tax_included,
                 'total_amount' => $quote->total,
                 'deposit_amount' => $quote->deposit,
+                'payment_choice' => $choice,
                 'payment_status' => 'proof_submitted',
                 'payment_proof' => $request->file('payment_proof')->store('payment-proofs', 'local'),
                 'policies_accepted_at' => $now,
@@ -246,7 +299,7 @@ class BookingPageController extends Controller
             }
 
             // The deposit screenshot is a claim, not money received (§7): staff verify it in the payment ledger.
-            BookingMoney::record($booking, ['amount' => $quote->deposit, 'method' => 'etransfer', 'proof_path' => $booking->payment_proof, 'note' => 'Screenshot uploaded by the customer with the booking.'], null, confirmed: false);
+            BookingMoney::record($booking, ['amount' => $dueNow, 'method' => 'etransfer', 'proof_path' => $booking->payment_proof, 'note' => ($choice === 'full' ? 'Full payment' : 'Deposit').' screenshot uploaded by the customer with the booking.'], null, confirmed: false);
 
             // The exact central document versions accepted; later edits never change these.
             $booking->legalAcceptances()->attach(
@@ -266,6 +319,7 @@ class BookingPageController extends Controller
                     'room_number' => $slot['room'],
                     'pickup_point_id' => $passenger['pickup_point_id'],
                     'meal_selection' => $passenger['meal_selection'] ?? null,
+                    'phone' => filled($passenger['phone'] ?? null) ? (canadian_phone($passenger['phone']) ?? trim($passenger['phone'])) : null,
                 ]);
             }
 
@@ -279,6 +333,17 @@ class BookingPageController extends Controller
         Leads::fromWebsiteBooking($booking);
 
         return $this->thankYouRedirect($booking);
+    }
+
+    /** Days before departure when the balance is due; inside that window the customer pays in full (sprint note 8). */
+    public static function balanceDueDays(Tour $tour): int
+    {
+        return (int) ($tour->balance_due_days ?? setting('balance_due_days', 7));
+    }
+
+    public static function fullPaymentOnly(Tour $tour, TourDeparture $departure): bool
+    {
+        return \App\Support\TripTime::instant($departure->departs_at)->lte(now()->addDays(self::balanceDueDays($tour)));
     }
 
     public function thankYou(string $booking): View

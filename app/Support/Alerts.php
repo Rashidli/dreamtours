@@ -33,6 +33,7 @@ class Alerts
         'waitlist_seat_free' => ['Seat free for the waitlist', 'ri-user-star-line', 'success', 'list-bookings'],
         'email_failed' => ['Email not delivered', 'ri-mail-close-line', 'danger', 'list-bookings'],
         'support_request' => ['Contact request', 'ri-mail-line', 'primary', 'list-contacts'],
+        'incomplete_registration' => ['Unfinished registration', 'ri-user-unfollow-line', 'warning', 'list-leads'],
         'privacy_request' => ['Privacy request', 'ri-shield-user-line', 'warning', 'manage-privacy-requests'],
         'system_error' => ['Website error', 'ri-bug-line', 'danger', 'view-system-health'],
     ];
@@ -157,6 +158,8 @@ class Alerts
         StaffAlert::open()->where('type', 'upcoming_tour')->where('subject_type', (new TourDeparture)->getMorphClass())
             ->whereIn('subject_id', TourDeparture::where('departs_at', '<', now(\App\Support\TripTime::tz())->subDay()->format('Y-m-d H:i:s'))->select('id'))
             ->update(['completed_at' => now(), 'completed_note' => 'Trip has left', 'updated_at' => now()]);
+        // Registrations that stopped after the contact details (sprint notes 13/17).
+        BookingAttempts::followUp();
     }
 
     public static function sweepIfDue(): void

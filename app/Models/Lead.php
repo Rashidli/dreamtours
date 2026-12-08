@@ -12,7 +12,7 @@ class Lead extends Model
 {
     use \App\Models\Concerns\RecordsActivity, SoftDeletes;
 
-    public const TYPES = ['booking' => 'Booking request', 'tour' => 'Tour question', 'contact' => 'Contact message', 'callback' => 'Call-back', 'private_tour' => 'Private tour', 'cruise' => 'Cruise', 'invoice' => 'Invoice', 'visa' => 'Visa support', 'manual' => 'Added by staff'];
+    public const TYPES = ['booking' => 'Booking request', 'tour' => 'Tour question', 'contact' => 'Contact message', 'callback' => 'Call-back', 'private_tour' => 'Private tour', 'cruise' => 'Cruise', 'invoice' => 'Invoice', 'visa' => 'Visa support', 'manual' => 'Added by staff', 'incomplete' => 'Unfinished registration'];
 
     public const SOURCES = ['website' => 'Website', 'phone' => 'Phone call', 'walk_in' => 'Walk-in', 'email' => 'Email', 'whatsapp' => 'WhatsApp', 'facebook' => 'Facebook', 'instagram' => 'Instagram', 'google' => 'Google', 'referral' => 'Referral', 'other' => 'Other'];
 

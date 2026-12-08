@@ -84,6 +84,7 @@ Route::get('guides/{slug}', [\App\Http\Controllers\GuidePageController::class, '
 Route::get('guides/files/{file}', [\App\Http\Controllers\Admin\GuideController::class, 'file'])->middleware('throttle:60,1')->name('guides.file');
 // Private 15-minute registration links (CRM §18): rate-limited against guessing.
 Route::get('r/{token}', [\App\Http\Controllers\RegistrationLinkController::class, 'show'])->middleware('throttle:20,1')->name('front.registration-link');
+Route::post('tours/{slug}/book/progress', [BookingPageController::class, 'progress'])->middleware('throttle:30,1')->name('front.tours.book.progress');
 Route::post('tours/{slug}/book', [BookingPageController::class, 'store'])->middleware('throttle:10,1')->name('front.tours.book.store');
 Route::get('booking/{booking}', [BookingPageController::class, 'thankYou'])->middleware(['signed', 'frontend.copy'])->name('front.bookings.thank-you');
 Route::post('tours/{slug}/reviews', [FrontReviewController::class, 'store'])->middleware('throttle:5,1')->name('front.reviews.store');

@@ -144,6 +144,10 @@
                           <input type="date" max="{{ now()->subDay()->toDateString() }}" :name="'passengers[' + i + '][date_of_birth]'" x-model="passenger.date_of_birth" class="{{ $input }}">
                         </label>
                       </div>
+                      {{-- Sprint note 9: the booking's contact phone covers one person; other passengers may add their own. --}}
+                      <div class="mt-3" x-show="i > 0">
+                        <input type="tel" :name="'passengers[' + i + '][phone]'" x-model="passenger.phone" class="{{ $input }}" placeholder="Phone (optional) — so we can reach this passenger on the trip" autocomplete="off">
+                      </div>
                       <label class="mt-3 block">
                         <span class="sr-only" x-text="'Pickup point for passenger ' + (i + 1)"></span>
                         <select :name="'passengers[' + i + '][pickup_point_id]'" x-model="passenger.pickup_point_id" @change="pickupChanged(i)" class="{{ $input }}" :class="!passenger.pickup_point_id && clientError ? 'border-red-400' : ''">
@@ -263,10 +267,25 @@
             {{-- Step 5: amount, payment instructions, proof, policies --}}
             <section x-show="step === 5" x-cloak>
               <h2 class="font-display text-xl font-bold text-ink-900">Deposit & payment</h2>
+              {{-- Sprint notes 8/15: pay the deposit or everything now; close to departure only full payment. --}}
+              <input type="hidden" name="payment_choice" :value="fullOnly ? 'full' : paymentChoice">
+              <template x-if="fullOnly">
+                <p class="mt-4 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">This trip leaves within <span x-text="departure?.balanceDays || 7"></span> days, so the full amount is due now.</p>
+              </template>
+              <div x-show="!fullOnly" class="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="How much do you want to pay now?">
+                <label class="flex cursor-pointer items-start gap-3 rounded-2xl p-4 ring-1" :class="paymentChoice === 'deposit' ? 'ring-2 ring-brand-600 bg-brand-50' : 'ring-ink-200 bg-white'">
+                  <input type="radio" value="deposit" x-model="paymentChoice" class="mt-1 size-4 accent-brand-600">
+                  <span><b class="block text-ink-900">Pay the deposit now</b><span class="text-sm text-ink-600"><span x-text="money(deposit)"></span> today, the rest by <span x-text="departure?.balanceDue"></span>.</span></span>
+                </label>
+                <label class="flex cursor-pointer items-start gap-3 rounded-2xl p-4 ring-1" :class="paymentChoice === 'full' ? 'ring-2 ring-brand-600 bg-brand-50' : 'ring-ink-200 bg-white'">
+                  <input type="radio" value="full" x-model="paymentChoice" class="mt-1 size-4 accent-brand-600">
+                  <span><b class="block text-ink-900">Pay in full now</b><span class="text-sm text-ink-600"><span x-text="money(total)"></span> — nothing left to pay later.</span></span>
+                </label>
+              </div>
               <div class="mt-5 grid gap-4 sm:grid-cols-3">
                 <div class="rounded-2xl bg-sand-50 p-4"><p class="text-xs uppercase text-ink-500">Tour total</p><p class="mt-1 font-display text-xl font-extrabold" x-text="money(total)"></p><p class="text-xs text-ink-400" x-text="taxNote"></p></div>
-                <div class="rounded-2xl bg-brand-600 p-4 text-white"><p class="text-xs uppercase text-white/80">Pay now (deposit)</p><p class="mt-1 font-display text-xl font-extrabold" x-text="money(deposit)"></p></div>
-                <div class="rounded-2xl bg-sand-50 p-4"><p class="text-xs uppercase text-ink-500">Balance later</p><p class="mt-1 font-display text-xl font-extrabold" x-text="money(total - deposit)"></p><p class="text-xs text-ink-400">due 14 days before departure</p></div>
+                <div class="rounded-2xl bg-brand-600 p-4 text-white"><p class="text-xs uppercase text-white/80" x-text="payingFull ? 'Pay now (full amount)' : 'Pay now (deposit)'"></p><p class="mt-1 font-display text-xl font-extrabold" x-text="money(dueNow)"></p></div>
+                <div class="rounded-2xl bg-sand-50 p-4"><p class="text-xs uppercase text-ink-500">Balance later</p><p class="mt-1 font-display text-xl font-extrabold" x-text="money(total - dueNow)"></p><p class="text-xs text-ink-400" x-text="payingFull ? 'nothing more to pay' : 'due by ' + (departure?.balanceDue || '')"></p></div>
               </div>
 
               @if($siteSettings->get('payment_instructions'))
@@ -358,7 +377,7 @@
                     </template>
                   </ul></dd></div>
                 <div class="grid gap-1 p-4 sm:grid-cols-[180px_1fr]" x-show="extrasSummary"><dt class="text-ink-500">Extras</dt><dd class="whitespace-pre-line text-ink-900" x-text="extrasSummary"></dd></div>
-                <div class="grid gap-1 p-4 sm:grid-cols-[180px_1fr]"><dt class="text-ink-500">Payment</dt><dd class="text-ink-900">Total <b x-text="money(total)"></b> <span x-text="taxNote"></span> · deposit now <b x-text="money(deposit)"></b> · balance later <b x-text="money(total - deposit)"></b><br>Payment proof: <span x-text="fileName"></span></dd></div>
+                <div class="grid gap-1 p-4 sm:grid-cols-[180px_1fr]"><dt class="text-ink-500">Payment</dt><dd class="text-ink-900">Total <b x-text="money(total)"></b> <span x-text="taxNote"></span> · <span x-text="payingFull ? 'full payment now' : 'deposit now'"></span> <b x-text="money(dueNow)"></b> · balance later <b x-text="money(total - dueNow)"></b><br>Payment proof: <span x-text="fileName"></span></dd></div>
                 <div class="grid gap-1 p-4 sm:grid-cols-[180px_1fr]"><dt class="text-ink-500">Agreements</dt><dd class="text-ink-900">
                   <template x-if="needTerms"><span x-text="(acceptTerms ? '✓ ' : '✗ ') + @js($legal->only(['terms', 'refund'])->pluck('title')->implode(' and '))"></span></template><template x-if="needTerms"><br></template>
                   <template x-if="needPrivacy"><span x-text="(acceptPrivacy ? '✓' : '✗') + ' Privacy Policy'"></span></template><template x-if="needPrivacy"><br></template>
@@ -373,7 +392,7 @@
               <span x-show="step === 1"></span>
               <button type="button" x-show="step === steps.length" x-cloak @click="goTo(1)" class="btn btn-outline">Edit Booking Information</button>
               <button type="button" x-show="step < steps.length" @click="next()" class="btn btn-primary btn-lg" x-text="step === steps.length - 1 ? 'Review Booking →' : 'Continue →'">Continue →</button>
-              <button type="submit" x-show="step === steps.length" x-cloak :disabled="submitting" class="btn btn-primary btn-lg disabled:cursor-wait disabled:opacity-60" x-text="submitting ? 'Submitting…' : 'Confirm and Submit Booking'">Confirm and Submit Booking</button>
+              <button type="submit" x-show="step === steps.length && agreementsOk" x-cloak :disabled="submitting" class="btn btn-primary btn-lg disabled:cursor-wait disabled:opacity-60" x-text="submitting ? 'Submitting…' : 'Confirm and Submit Booking'">Confirm and Submit Booking</button>
             </div>
           </div>
         </div>
@@ -392,7 +411,7 @@
               </ul>
               <div class="mt-4 space-y-1 border-t border-ink-100 pt-4 text-sm">
                 <p class="flex justify-between"><span class="text-ink-500">Total <span x-text="taxNote"></span></span><b class="font-display text-lg" x-text="money(total)"></b></p>
-                <p class="flex justify-between"><span class="text-ink-500">Deposit due now</span><b class="text-brand-600" x-text="money(deposit)"></b></p>
+                <p class="flex justify-between"><span class="text-ink-500" x-text="payingFull ? 'Full payment due now' : 'Deposit due now'">Deposit due now</span><b class="text-brand-600" x-text="money(dueNow)"></b></p>
               </div>
               <p class="mt-4 text-xs text-ink-500">Your booking reference is created when you submit. Seat numbers are emailed 1–2 days before departure once paid in full.</p>
             </div>
