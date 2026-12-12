@@ -319,20 +319,6 @@
                 <details class="group mt-5 rounded-2xl ring-1 ring-ink-200"><summary class="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-ink-900">{{ $legal['refund']->title }}<span class="text-ink-400 group-open:rotate-180" aria-hidden="true">⌄</span></summary><div class="rich-text max-h-64 overflow-y-auto px-4 pb-4 text-sm text-ink-600">{!! $legal['refund']->body !!}</div></details>
               @endif
 
-              @if($legal->has('waiver'))
-                <div class="mt-6">
-                  <p class="{{ $label }}">{{ $legal['waiver']->title }} <span class="font-normal text-ink-500">— please read before you continue</span></p>
-                  <div class="rich-text max-h-64 overflow-y-auto rounded-2xl bg-sand-50 p-4 text-sm ring-1 ring-ink-200" tabindex="0" aria-label="{{ $legal['waiver']->title }}">{!! $legal['waiver']->body !!}</div>
-                </div>
-              @endif
-
-              @if($tour->hasWaiver())
-                <div class="mt-6">
-                  <p class="{{ $label }}">{{ $tour->waiver_title ?: 'Waiver for this trip' }} <span class="font-normal text-ink-500">— please read before you continue</span></p>
-                  <div class="rich-text max-h-64 overflow-y-auto rounded-2xl bg-sand-50 p-4 text-sm ring-1 ring-ink-200" tabindex="0" aria-label="{{ $tour->waiver_title ?: 'Waiver for this trip' }}">{!! str_contains((string) $tour->waiver, '<') ? $tour->waiver : nl2br(e($tour->waiver)) !!}</div>
-                </div>
-              @endif
-
               <fieldset class="mt-6 space-y-3">
                 <legend class="{{ $label }}">Agreements</legend>
                 @foreach($legal as $doc)<input type="hidden" name="legal_versions[{{ $doc->key }}]" value="{{ $doc->currentVersion->id }}">@endforeach
