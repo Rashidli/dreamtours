@@ -352,7 +352,7 @@
                 @if($agreements['waiver'])
                   <label class="flex items-start gap-3 text-sm text-ink-700">
                     <input type="checkbox" name="accept_waiver" value="1" x-model="acceptWaiver" class="mt-0.5 size-5 shrink-0 accent-brand-600">
-                    <span>I have read and agree to the {{ collect([$legal->get('waiver')?->title, $tour->hasWaiver() ? ($tour->waiver_title ?: 'waiver for this trip') : null])->filter()->implode(' and the ') }}, for myself and the passengers in this booking.</span>
+                    <span>I have read, understood and voluntarily accept the <a href="{{ route('front.tours.waiver', $tour->slug) }}" target="_blank" rel="noopener" class="font-semibold text-brand-600 underline">Travel Waiver, Assumption of Risk, Release of Liability and Indemnity Agreement</a>.</span>
                   </label>
                 @endif
                 <p class="pt-2 text-xs font-semibold uppercase tracking-wide text-ink-500">Optional</p>

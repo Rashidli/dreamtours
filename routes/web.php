@@ -65,6 +65,7 @@ Route::get('docs/{name}.md', function (string $name) {
 Route::post('visa-enquiries', [\App\Http\Controllers\VisaEnquiryController::class, 'store'])->middleware(['throttle:10,1', 'form.guard'])->name('front.visa-enquiries.store');
 Route::get('tours/{slug}', [TourPageController::class,'show'])->middleware('frontend.copy')->name('front.tours.show');
 Route::get('tours/{slug}/book', [BookingPageController::class, 'create'])->middleware('frontend.copy')->name('front.tours.book');
+Route::get('tours/{slug}/waiver', [BookingPageController::class, 'waiver'])->middleware('frontend.copy')->name('front.tours.waiver');
 Route::get('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'create'])->middleware('frontend.copy')->name('front.waitlist.create');
 Route::post('tours/{slug}/waitlist', [\App\Http\Controllers\WaitlistPageController::class, 'store'])->middleware(['throttle:6,1', 'form.guard'])->name('front.waitlist.store');
 // The guest's own trip page (signed link per booking, CRM §13).

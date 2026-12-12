@@ -110,6 +110,26 @@ class SprintBookingFormTest extends TestCase
         $page->assertSee('step === steps.length && agreementsOk', false);
     }
 
+    public function test_the_waiver_checkbox_links_to_a_separate_page_with_the_full_waiver(): void
+    {
+        $title = 'Travel Waiver, Assumption of Risk, Release of Liability and Indemnity Agreement';
+        $this->tour->update(['en' => ['waiver_title' => 'Boat trip release', 'waiver' => 'Life jackets must be worn on the boat.']]);
+
+        $this->get(route('front.tours.book', ['niagara-falls', 'departure' => $this->trip->id]))->assertOk()
+            ->assertSee('I have read, understood and voluntarily accept the', false)
+            ->assertSee('href="'.route('front.tours.waiver', 'niagara-falls').'" target="_blank"', false)
+            ->assertSee($title);
+
+        $central = \App\Models\LegalDocument::publishedByKey()->get('waiver');
+        $page = $this->get(route('front.tours.waiver', 'niagara-falls'))->assertOk()->assertSee($title)
+            ->assertSee('Boat trip release')->assertSee('Life jackets must be worn on the boat.');
+        if ($central) {
+            $page->assertSee($central->body, false);
+        }
+
+        $this->get(route('front.tours.waiver', 'no-such-tour'))->assertNotFound();
+    }
+
     public function test_an_unfinished_registration_becomes_a_lead_and_an_alert_but_a_finished_one_does_not(): void
     {
         $this->post(route('front.tours.book.progress', 'niagara-falls'), ['submission_token' => 'tok-a', 'stage' => 'Contact details entered', 'email' => 'Lost@Example.com', 'phone' => '416-555-0177', 'tour_departure_id' => $this->trip->id, 'guests' => 2, 'first_name' => 'Lia'])->assertNoContent();

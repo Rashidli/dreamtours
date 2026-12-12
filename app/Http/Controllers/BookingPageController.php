@@ -92,6 +92,19 @@ class BookingPageController extends Controller
      * Sprint notes 13/17: the form reports the contact details once the customer gets past the Contact step,
      * so a registration that stops later is not lost (see BookingAttempts).
      */
+    /** Full waiver for one tour on its own page: the central Waiver plus the tour's own waiver, if any. */
+    public function waiver(string $slug): View|RedirectResponse
+    {
+        if ($moved = \App\Models\TourSlugRedirect::redirectFor($slug, 'front.tours.waiver')) {
+            return $moved;
+        }
+        $tour = $this->tour($slug);
+        $central = LegalDocument::publishedByKey()->get('waiver');
+        abort_unless($central || $tour->hasWaiver(), 404);
+
+        return view('front.pages.tour-waiver', array_merge(app(FrontPageController::class)->globals(), ['frontendData' => [], 'tour' => $tour, 'central' => $central]));
+    }
+
     public function progress(Request $request, string $slug): \Illuminate\Http\Response
     {
         $request->validate(['submission_token' => ['required', 'string', 'max:64'], 'stage' => ['required', 'string', 'max:60'], 'email' => ['nullable', 'string', 'max:255'], 'phone' => ['nullable', 'string', 'max:50'], 'tour_departure_id' => ['nullable', 'integer'], 'guests' => ['nullable', 'integer', 'min:1', 'max:100']]);
