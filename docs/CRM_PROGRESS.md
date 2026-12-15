@@ -419,7 +419,7 @@ Commit-lər: 8f476e2 (sayt), booking form, a64af1e (müştəri/partnyor), 97ddf3
 **Spesifikasiya auditi (deploy-dan əvvəl tövsiyə olunur):**
 8. Spesifikasiyadakı 18 qəbul testini (AT-1…AT-18, §27) və §29 admin tənzimləmələri siyahısını sətir-sətir yoxlamaq → "var / yoxdur / qismən" cədvəli, kiçik boşluqları düzəltmək. Şübhəli nümunə: mesajlar üçün "quiet hours" ayarı.
 
-## 9. Tur parametrləri və qeydiyyat (brief, 2026-12-15) — staging-də, prod-da HƏLƏ YOX
+## 9. Tur parametrləri və qeydiyyat (brief, 2026-12-15) — PRODUCTION-DA (6c483f6, 2026-12-15)
 
 Brief: "Tour settings and website registration" (7 kateqoriya, otellər, otaq tutumu, uçuşlar, kruiz + kabinlər, instalment + email).
 İstifadəçi qərarları: depozit **nəfər başına**; instalment **aylıq**; ilk ödəniş **qeydiyyatdan 1 ay sonra**; heç bir ödəniş son tarixə sığmırsa instalment **göstərilmir**.
