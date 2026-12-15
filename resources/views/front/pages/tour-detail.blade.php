@@ -372,7 +372,7 @@
           @endif
 
           {{-- Policies --}}
-          @if($policies->isNotEmpty() || $tourLegalDocuments->isNotEmpty())
+          @if($policies->isNotEmpty() || $tourLegalDocuments->isNotEmpty() || $tour->hasWaiver())
             <div id="policies" class="scroll-mt-28">
               <h2 class="font-display text-2xl font-bold text-ink-900">Policies</h2>
               <div class="mt-5 divide-y divide-ink-100 overflow-hidden rounded-3xl ring-1 ring-ink-100">
@@ -383,8 +383,15 @@
                     <div class="px-5 pb-5 text-sm leading-6 text-ink-600"><div class="rich-text max-h-80 overflow-y-auto">{!! $doc->body !!}</div><a href="{{ $doc->url }}" target="_blank" class="mt-3 inline-block font-semibold text-brand-600 hover:underline">Open the full {{ $doc->title }} →</a></div>
                   </details>
                 @endforeach
+                {{-- The tour's own waiver (Tours → edit → Waiver), shown with the central documents; the full agreement has its own page. --}}
+                @if($tour->hasWaiver())
+                  <details class="group bg-white" @if($tourLegalDocuments->isEmpty()) open @endif>
+                    <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-semibold text-ink-900 hover:bg-sand-50">{{ $tour->waiver_title ?: 'Waiver for this trip' }}<span class="text-ink-400 transition group-open:rotate-180" aria-hidden="true">⌄</span></summary>
+                    <div class="px-5 pb-5 text-sm leading-6 text-ink-600"><div class="rich-text max-h-80 overflow-y-auto">{!! str_contains((string) $tour->waiver, '<') ? $tour->waiver : nl2br(e($tour->waiver)) !!}</div><a href="{{ route('front.tours.waiver', $tour->slug) }}" target="_blank" class="mt-3 inline-block font-semibold text-brand-600 hover:underline">Open the full waiver →</a></div>
+                  </details>
+                @endif
                 @foreach($policies as $field => $title)
-                  <details class="group bg-white" @if($loop->first && $tourLegalDocuments->isEmpty()) open @endif>
+                  <details class="group bg-white" @if($loop->first && $tourLegalDocuments->isEmpty() && !$tour->hasWaiver()) open @endif>
                     <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-semibold text-ink-900 hover:bg-sand-50">{{ $title }}<span class="text-ink-400 transition group-open:rotate-180" aria-hidden="true">⌄</span></summary>
                     <div class="px-5 pb-5 text-sm leading-6 text-ink-600">{!! nl2br(e($tour->{$field})) !!}</div>
                   </details>

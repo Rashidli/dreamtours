@@ -31,8 +31,9 @@
           <div class="mx-auto max-w-3xl space-y-10">
             @if($central)
               <article>
-                @if($tour->hasWaiver())<h2 class="font-display text-2xl font-bold text-ink-900">{{ $central->heading ?: $central->title }}</h2>@endif
-                <div class="rich-text {{ $tour->hasWaiver() ? 'mt-4' : '' }}">{!! $central->body !!}</div>
+                {{-- Name and heading come from Admin › Legal documents › Waiver. --}}
+                <h2 class="font-display text-2xl font-bold text-ink-900">{{ $central->heading ?: $central->title }}</h2>
+                <div class="rich-text mt-4">{!! $central->body !!}</div>
               </article>
             @endif
             @if($tour->hasWaiver())
