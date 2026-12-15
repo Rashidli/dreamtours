@@ -418,3 +418,15 @@ Commit-lər: 8f476e2 (sayt), booking form, a64af1e (müştəri/partnyor), 97ddf3
 
 **Spesifikasiya auditi (deploy-dan əvvəl tövsiyə olunur):**
 8. Spesifikasiyadakı 18 qəbul testini (AT-1…AT-18, §27) və §29 admin tənzimləmələri siyahısını sətir-sətir yoxlamaq → "var / yoxdur / qismən" cədvəli, kiçik boşluqları düzəltmək. Şübhəli nümunə: mesajlar üçün "quiet hours" ayarı.
+
+## 9. Tur parametrləri və qeydiyyat (brief, 2026-12-15) — staging-də, prod-da HƏLƏ YOX
+
+Brief: "Tour settings and website registration" (7 kateqoriya, otellər, otaq tutumu, uçuşlar, kruiz + kabinlər, instalment + email).
+İstifadəçi qərarları: depozit **nəfər başına**; instalment **aylıq**; ilk ödəniş **qeydiyyatdan 1 ay sonra**; heç bir ödəniş son tarixə sığmırsa instalment **göstərilmir**.
+
+- Migration `2026_12_15_000001_…` (yalnız əlavə): `tours.hotels/flights/room_options` (json), `tours.instalments_enabled`; `cruise_details` yeni sahələr (ship_name, ship_photos, embark_at, arrival_port, disembark_at, cruise_nights, sea_days, ports, amenities, dining, itinerary); `bookings.payment_plan` (json), `payment_plan_sent_at`; kateqoriyalar `vacation-package`, `all-inclusive` (saytda gizli).
+- Kateqoriyalar sahəsi 7 trip type-ı brief-dəki adlarla göstərir (`TourCategory::TRIP_TYPES`); saytda kateqoriyanın öz adı qalır. Cruise seçmək `is_cruise`-u açır. Cruise söndürüləndə kruiz məlumatı **silinmir** (əvvəl silinirdi).
+- Otaq/kabin kodları `App\Support\RoomOptions`: single/double/triple/quad, `room_N` (xüsusi tutum), `cabin_b_N` / `cabin_n_N`. Qiymətlər əvvəlki kimi hər tarixdə nəfər başına. `TourDeparture::fares()` turun söndürdüyü otaq/kabin qiymətlərini gizlədir (`fares(false)` hamısı — BookingSplit). Heç nə seçilməyibsə köhnə qayda: tarixdəki bütün otaq qiymətləri.
+- Instalment: `App\Support\InstalmentPlan` (server) = `app.js instalmentPlan` (brauzer), eyni hesab; submit-də imza (`payment_plan_seen`) yoxlanır. `payment_choice` = `instalment`. Plan emaili `App\Mail\InstalmentPlan`, `BookingMail::confirmed()` → bir dəfə. Email preview: `instalment-plan`.
+- Tur səhifəsi: "Your cruise" və "Hotels & flights" bölmələri (`front.partials.tour-stay-and-travel`).
+- Testlər: `tests/Feature/TourSettingsBriefTest.php` (brief-in qəbul yoxlamaları), tam dəst 12 baseline uğursuzluq (yeni yox).

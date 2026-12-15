@@ -195,7 +195,8 @@
                         @forelse($departure->prices->isEmpty() ? collect() : $departure->fares() as $price)
                           <li class="flex items-center justify-between gap-4 px-5 py-3.5">
                             <span class="text-sm text-ink-600">
-                              @if($price->is_room) Per person in a <b class="text-ink-900">{{ str($price->label)->replace(' room', '') }} room</b>
+                              @if($price->is_room && \App\Support\RoomOptions::isCabin($price->code)) Per person in a <b class="text-ink-900">{{ lcfirst($price->label) }}</b>
+                              @elseif($price->is_room) Per person in a <b class="text-ink-900">{{ str($price->label)->replace(' room', '')->replace('Room for ', 'room for ') }}{{ str_starts_with($price->code, 'room_') ? '' : ' room' }}</b>
                               @elseif(in_array($price->code, ['adult', 'child', 'infant'], true)) Per <b class="text-ink-900">{{ lcfirst($tour->priceLabel($price->code)) }}</b>
                               @elseif($price->code === 'senior') Per <b class="text-ink-900">senior (65+)</b>
                               @else Per <b class="text-ink-900">{{ lcfirst($price->label) }}</b> @endif
@@ -237,6 +238,9 @@
               @endif
             </div>
           @endif
+
+          {{-- Hotels, flights and cruise details from Trip details (tour settings brief §2–3) --}}
+          @include('front.partials.tour-stay-and-travel')
 
           {{-- Included / not included --}}
           @if($included->isNotEmpty() || $excluded->isNotEmpty())

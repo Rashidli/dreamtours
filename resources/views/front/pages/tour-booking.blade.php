@@ -25,6 +25,8 @@
     'needTerms' => $agreements['terms'],
     'needPrivacy' => $agreements['privacy'],
     'infantNeedsSeat' => (bool) $tour->infant_needs_seat,
+    // Monthly instalments (tour settings brief §5–6): the browser shows the plan, the server recalculates it.
+    'instalments' => $tour->instalments_enabled ? ['deadlineDays' => \App\Support\InstalmentPlan::deadlineDays($tour), 'today' => \App\Support\InstalmentPlan::today()->toDateString()] : null,
   ];
   // Central documents from Admin → Legal documents that this form asks the customer to accept
   $legal = $agreements['documents']->toBase(); // keyed by document key; toBase() so only() works on keys
@@ -95,14 +97,14 @@
               </div>
 
               <div class="mt-7">
-                <span class="{{ $label }}" x-text="roomPricing ? 'Choose your rooms' : 'Number of travellers'"></span>
-                <p x-show="roomPricing" class="-mt-1 mb-3 text-sm text-ink-500">Prices are per person. A Double room is for 2 people, Triple for 3 and Quad for 4. <span x-show="childPrice">Children aged {{ ($tour->infant_max_age ?? 1) + 1 }}–{{ $tour->child_max_age ?? 11 }} can be marked on the next step.</span></p>
+                <span class="{{ $label }}" x-text="roomPricing ? (prices.some((p) => p.code.startsWith('cabin_')) ? 'Choose your cabins' : 'Choose your rooms') : 'Number of travellers'"></span>
+                <p x-show="roomPricing" class="-mt-1 mb-3 text-sm text-ink-500">Prices are per person; each option shows how many guests share it. <span x-show="childPrice">Children aged {{ ($tour->infant_max_age ?? 1) + 1 }}–{{ $tour->child_max_age ?? 11 }} can be marked on the next step.</span></p>
                 <div class="divide-y divide-ink-100 rounded-2xl ring-1 ring-ink-200">
                   <template x-for="p in options" :key="p.code">
                     <div class="flex items-center justify-between gap-4 p-4">
                       <div class="min-w-0">
                         <p class="font-semibold text-ink-900" x-text="p.label"></p>
-                        <p class="text-sm text-ink-500" x-show="Number(p.price) > 0"><span x-text="money(p.price)"></span> <span x-text="taxNote"></span> <span x-text="p.occupancy ? 'per person · ' + p.occupancy + ' guests per room' : 'per person'"></span></p>
+                        <p class="text-sm text-ink-500" x-show="Number(p.price) > 0"><span x-text="money(p.price)"></span> <span x-text="taxNote"></span> <span x-text="p.occupancy ? 'per person · ' + p.occupancy + (p.occupancy === 1 ? ' guest per ' : ' guests per ') + (p.code.startsWith('cabin_') ? 'cabin' : 'room') : 'per person'"></span></p>
                         <p class="text-sm font-semibold text-emerald-700" x-show="!(Number(p.price) > 0)">Free</p>
                         <p class="text-xs text-ink-400" x-show="p.code === 'infant'">{{ $tour->infant_needs_seat ? 'Needs its own seat' : 'Sits on a parent’s lap — no seat needed' }}</p>
                       </div>
@@ -270,11 +272,12 @@
             <section x-show="step === 5" x-cloak>
               <h2 class="font-display text-xl font-bold text-ink-900">Deposit & payment</h2>
               {{-- Sprint notes 8/15: pay the deposit or everything now; close to departure only full payment. --}}
-              <input type="hidden" name="payment_choice" :value="fullOnly ? 'full' : paymentChoice">
+              <input type="hidden" name="payment_choice" :value="fullOnly ? 'full' : (paymentChoice === 'instalment' && !instalmentPlan ? 'deposit' : paymentChoice)">
+              <input type="hidden" name="payment_plan_seen" :value="payingInstalments ? instalmentPlan.signature : ''">
               <template x-if="fullOnly">
                 <p class="mt-4 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">This trip leaves within <span x-text="departure?.balanceDays || 7"></span> days, so the full amount is due now.</p>
               </template>
-              <div x-show="!fullOnly" class="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="How much do you want to pay now?">
+              <div x-show="!fullOnly" class="mt-4 grid gap-3" :class="instalmentPlan ? 'sm:grid-cols-3' : 'sm:grid-cols-2'" role="radiogroup" aria-label="How much do you want to pay now?">
                 <label class="flex cursor-pointer items-start gap-3 rounded-2xl p-4 ring-1" :class="paymentChoice === 'deposit' ? 'ring-2 ring-brand-600 bg-brand-50' : 'ring-ink-200 bg-white'">
                   <input type="radio" value="deposit" x-model="paymentChoice" class="mt-1 size-4 accent-brand-600">
                   <span><b class="block text-ink-900">Pay the deposit now</b><span class="text-sm text-ink-600"><span x-text="money(deposit)"></span> today, the rest by <span x-text="departure?.balanceDue"></span>.</span></span>
@@ -283,11 +286,29 @@
                   <input type="radio" value="full" x-model="paymentChoice" class="mt-1 size-4 accent-brand-600">
                   <span><b class="block text-ink-900">Pay in full now</b><span class="text-sm text-ink-600"><span x-text="money(total)"></span> — nothing left to pay later.</span></span>
                 </label>
+                <label x-show="instalmentPlan" class="flex cursor-pointer items-start gap-3 rounded-2xl p-4 ring-1" :class="paymentChoice === 'instalment' ? 'ring-2 ring-brand-600 bg-brand-50' : 'ring-ink-200 bg-white'">
+                  <input type="radio" value="instalment" x-model="paymentChoice" class="mt-1 size-4 accent-brand-600">
+                  <span><b class="block text-ink-900">Deposit + monthly instalments</b><span class="text-sm text-ink-600"><span x-text="money(deposit)"></span> today, then <span x-text="instalmentPlan?.count"></span> monthly <span x-text="instalmentPlan?.count === 1 ? 'payment' : 'payments'"></span>.</span></span>
+                </label>
+              </div>
+              {{-- The full plan, before confirmation; it follows any change of date or travellers. --}}
+              <div x-show="payingInstalments" x-cloak class="mt-4 overflow-hidden rounded-2xl ring-1 ring-ink-200">
+                <p class="bg-sand-50 px-4 py-3 text-sm font-semibold text-ink-900">Your payment plan</p>
+                <table class="w-full text-sm">
+                  <tbody class="divide-y divide-ink-100">
+                    <tr><td class="px-4 py-2 text-ink-600">Deposit — today</td><td class="px-4 py-2 text-right font-semibold" x-text="money(deposit)"></td></tr>
+                    <template x-for="item in (instalmentPlan?.items || [])" :key="item.n">
+                      <tr><td class="px-4 py-2 text-ink-600" x-text="'Payment ' + item.n + ' of ' + instalmentPlan.count + ' — due ' + formatDate(item.due)"></td><td class="px-4 py-2 text-right font-semibold" x-text="money(item.amount)"></td></tr>
+                    </template>
+                    <tr class="bg-sand-50"><td class="px-4 py-2 font-semibold text-ink-900">Total</td><td class="px-4 py-2 text-right font-bold" x-text="money(total)"></td></tr>
+                  </tbody>
+                </table>
+                <p class="px-4 py-3 text-xs text-ink-500">Everything is paid by <b x-text="formatDate(instalmentPlan?.final)"></b>. We email you this plan when your booking is confirmed.</p>
               </div>
               <div class="mt-5 grid gap-4 sm:grid-cols-3">
                 <div class="rounded-2xl bg-sand-50 p-4"><p class="text-xs uppercase text-ink-500">Tour total</p><p class="mt-1 font-display text-xl font-extrabold" x-text="money(total)"></p><p class="text-xs text-ink-400" x-text="taxNote"></p></div>
                 <div class="rounded-2xl bg-brand-600 p-4 text-white"><p class="text-xs uppercase text-white/80" x-text="payingFull ? 'Pay now (full amount)' : 'Pay now (deposit)'"></p><p class="mt-1 font-display text-xl font-extrabold" x-text="money(dueNow)"></p></div>
-                <div class="rounded-2xl bg-sand-50 p-4"><p class="text-xs uppercase text-ink-500">Balance later</p><p class="mt-1 font-display text-xl font-extrabold" x-text="money(total - dueNow)"></p><p class="text-xs text-ink-400" x-text="payingFull ? 'nothing more to pay' : 'due by ' + (departure?.balanceDue || '')"></p></div>
+                <div class="rounded-2xl bg-sand-50 p-4"><p class="text-xs uppercase text-ink-500">Balance later</p><p class="mt-1 font-display text-xl font-extrabold" x-text="money(total - dueNow)"></p><p class="text-xs text-ink-400" x-text="payingFull ? 'nothing more to pay' : (payingInstalments ? instalmentPlan.count + ' monthly payments, last by ' + formatDate(instalmentPlan.final) : 'due by ' + (departure?.balanceDue || ''))"></p></div>
               </div>
 
               @if($siteSettings->get('payment_instructions'))
@@ -365,7 +386,8 @@
                     </template>
                   </ul></dd></div>
                 <div class="grid gap-1 p-4 sm:grid-cols-[180px_1fr]" x-show="extrasSummary"><dt class="text-ink-500">Extras</dt><dd class="whitespace-pre-line text-ink-900" x-text="extrasSummary"></dd></div>
-                <div class="grid gap-1 p-4 sm:grid-cols-[180px_1fr]"><dt class="text-ink-500">Payment</dt><dd class="text-ink-900">Total <b x-text="money(total)"></b> <span x-text="taxNote"></span> · <span x-text="payingFull ? 'full payment now' : 'deposit now'"></span> <b x-text="money(dueNow)"></b> · balance later <b x-text="money(total - dueNow)"></b><br>Payment proof: <span x-text="fileName"></span></dd></div>
+                <div class="grid gap-1 p-4 sm:grid-cols-[180px_1fr]"><dt class="text-ink-500">Payment</dt><dd class="text-ink-900">Total <b x-text="money(total)"></b> <span x-text="taxNote"></span> · <span x-text="payingFull ? 'full payment now' : 'deposit now'"></span> <b x-text="money(dueNow)"></b> · balance later <b x-text="money(total - dueNow)"></b><br>
+                  <template x-if="payingInstalments"><span class="block text-ink-700"><span x-text="'Monthly instalments: ' + instalmentPlan.items.map((it) => money(it.amount) + ' on ' + formatDate(it.due)).join(' · ')"></span><br></span></template>Payment proof: <span x-text="fileName"></span></dd></div>
                 <div class="grid gap-1 p-4 sm:grid-cols-[180px_1fr]"><dt class="text-ink-500">Agreements</dt><dd class="text-ink-900">
                   <template x-if="needTerms"><span x-text="(acceptTerms ? '✓ ' : '✗ ') + @js($legal->only(['terms', 'refund'])->pluck('title')->implode(' and '))"></span></template><template x-if="needTerms"><br></template>
                   <template x-if="needPrivacy"><span x-text="(acceptPrivacy ? '✓' : '✗') + ' Privacy Policy'"></span></template><template x-if="needPrivacy"><br></template>

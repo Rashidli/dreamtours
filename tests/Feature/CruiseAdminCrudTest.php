@@ -13,7 +13,7 @@ class CruiseAdminCrudTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_cruise_details_are_created_updated_and_removed_with_tour(): void
+    public function test_cruise_details_are_created_updated_and_kept_when_cruise_is_switched_off(): void
     {
         $this->seed(CmsPermissionSeeder::class);
         Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
@@ -45,8 +45,10 @@ class CruiseAdminCrudTest extends TestCase
         $this->put(route('tours.update', $tour), $payload)->assertRedirect();
         $this->assertDatabaseHas('cruise_details', ['tour_id' => $tour->id, 'company' => 'Updated Line']);
 
+        // Switching Cruise off hides the section but keeps what staff entered (tour settings brief, Dec 2026).
         unset($payload['is_cruise']);
         $this->put(route('tours.update', $tour), $payload)->assertRedirect();
-        $this->assertDatabaseMissing('cruise_details', ['tour_id' => $tour->id]);
+        $this->assertFalse($tour->fresh()->is_cruise);
+        $this->assertDatabaseHas('cruise_details', ['tour_id' => $tour->id, 'company' => 'Updated Line']);
     }
 }

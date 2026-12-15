@@ -1224,7 +1224,7 @@ document.addEventListener("alpine:init", () => {
      Step-by-step tour booking (tour-booking.blade.php). Mirrors the server-side
      App\Support\BookingQuote arithmetic for the live price; the server recalculates.
      ------------------------------------------------------------------------ */
-  Alpine.data("bookingWizard", ({ departures = [], old = {}, errors = {}, depositPerPerson = null, depositPercent = 100, taxNote = "", countries = [], pickups = [], meals = [], hasWaiver = false, needTerms = true, needPrivacy = true, infantNeedsSeat = false }) => ({
+  Alpine.data("bookingWizard", ({ departures = [], old = {}, errors = {}, depositPerPerson = null, depositPercent = 100, taxNote = "", countries = [], pickups = [], meals = [], hasWaiver = false, needTerms = true, needPrivacy = true, infantNeedsSeat = false, instalments = null }) => ({
     departures,
     countries,
     pickups,
@@ -1249,7 +1249,8 @@ document.addEventListener("alpine:init", () => {
     emergencyPhone: old.emergency_contact_phone || "",
     roommate: old.roommate_request || "",
     fileName: "",
-    paymentChoice: old.payment_choice === "full" ? "full" : "deposit",
+    paymentChoice: ["full", "instalment"].includes(old.payment_choice) ? old.payment_choice : "deposit",
+    instalments,
     progressSent: false,
     acceptTerms: old.accept_terms === "1",
     acceptPrivacy: old.accept_privacy === "1",
@@ -1396,6 +1397,45 @@ document.addEventListener("alpine:init", () => {
     },
     get payingFull() {
       return this.fullOnly || this.paymentChoice === "full";
+    },
+    /**
+     * Monthly instalment plan, the same arithmetic as App\Support\InstalmentPlan on the server:
+     * first payment one month after registration, monthly, none after the final payment date
+     * (departure − the tour's deadline days); equal parts, the last one takes the rounding cents.
+     */
+    get instalmentPlan() {
+      const cfg = this.instalments;
+      const d = this.departure;
+      if (!cfg || !d || !d.date || this.fullOnly) return null;
+      const balanceCents = Math.round(this.total * 100) - Math.round(this.deposit * 100);
+      if (balanceCents <= 0) return null;
+      const iso = (y, m, day) => `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const [dy, dm, dd] = d.date.split("-").map(Number);
+      const finalDate = new Date(Date.UTC(dy, dm - 1, dd - cfg.deadlineDays));
+      const final = iso(finalDate.getUTCFullYear(), finalDate.getUTCMonth() + 1, finalDate.getUTCDate());
+      const [ty, tm, td] = cfg.today.split("-").map(Number);
+      const dates = [];
+      for (let k = 1; k <= 120; k++) {
+        const months = tm - 1 + k;
+        const y = ty + Math.floor(months / 12);
+        const m = (months % 12) + 1;
+        const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        const due = iso(y, m, Math.min(td, last));
+        if (due > final) break;
+        dates.push(due);
+      }
+      if (!dates.length) return null;
+      const each = Math.floor(balanceCents / dates.length);
+      const items = dates.map((due, i) => ({ n: i + 1, due, amount: (i === dates.length - 1 ? balanceCents - each * (dates.length - 1) : each) / 100 }));
+      return { items, count: items.length, balance: balanceCents / 100, final, signature: items.map((it) => it.due + ":" + it.amount.toFixed(2)).join("|") };
+    },
+    get payingInstalments() {
+      return !this.payingFull && this.paymentChoice === "instalment" && !!this.instalmentPlan;
+    },
+    formatDate(isoDate) {
+      if (!isoDate) return "";
+      const [y, m, d] = isoDate.split("-").map(Number);
+      return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-CA", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
     },
     get dueNow() {
       return this.payingFull ? this.total : this.deposit;

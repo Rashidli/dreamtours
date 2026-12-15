@@ -31,10 +31,18 @@ class TourDeparturePrice extends Model
 
     public function departure() { return $this->belongsTo(TourDeparture::class, 'tour_departure_id'); }
 
-    /** Adult / child / infant labels carry the tour's age limits. */
-    public function getLabelAttribute(): string { $tour = $this->departure?->tour; return $tour ? $tour->priceLabel($this->code) : (self::CODES[$this->code][0] ?? ucfirst($this->code)); }
+    /** Name of any fare code without a tour: base fares, rooms (also custom sizes) and cruise cabins. */
+    public static function labelFor(?string $code): ?string
+    {
+        if ($code === null || $code === '') return null;
 
-    public function getOccupancyAttribute(): ?int { return self::CODES[$this->code][1] ?? null; }
+        return \App\Support\RoomOptions::label($code) ?? (self::CODES[$code][0] ?? ucfirst(str_replace('_', ' ', $code)));
+    }
+
+    /** Adult / child / infant labels carry the tour's age limits. */
+    public function getLabelAttribute(): string { $tour = $this->departure?->tour; return $tour ? $tour->priceLabel($this->code) : self::labelFor($this->code); }
+
+    public function getOccupancyAttribute(): ?int { return \App\Support\RoomOptions::occupancy($this->code); }
 
     public function getIsRoomAttribute(): bool { return $this->occupancy !== null; }
 }

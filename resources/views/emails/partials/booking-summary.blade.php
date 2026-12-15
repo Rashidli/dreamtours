@@ -30,8 +30,9 @@
       <tr><td style="padding:10px 18px;font-size:14px;color:#0b1120;border-top:1px solid #e6eaf3;">
         <strong>{{ $passenger->first_name }} {{ $passenger->last_name }}</strong>
         @php($ageBand = $booking->tour && in_array($passenger->category, ['adult', 'child', 'infant'], true) ? $booking->tour->priceLabel($passenger->category) : str($passenger->category ?: 'adult')->replace('_', ' ')->ucfirst())
-        @php($room = \App\Models\TourDeparturePrice::CODES[$passenger->price_code] ?? null)
-        <span style="color:#6b7aa3;"> · {{ $ageBand }}@if($room && $room[1]) · {{ $room[0] }}@endif @if($passenger->room_number) · room {{ $passenger->room_number }}@endif</span>
+        {{-- Room or cabin the passenger shares (fixed sizes, custom sizes and cruise cabins). --}}
+        @php($room = \App\Support\RoomOptions::parse($passenger->price_code) ? \App\Models\TourDeparturePrice::labelFor($passenger->price_code) : null)
+        <span style="color:#6b7aa3;"> · {{ $ageBand }}@if($room) · {{ $room }}@endif @if($passenger->room_number) · {{ \App\Support\RoomOptions::isCabin($passenger->price_code) ? 'cabin' : 'room' }} {{ $passenger->room_number }}@endif</span>
         @if($mixedPickups && $passenger->pickupPoint)<br><span style="color:#6b7aa3;">Pick-up: {{ $passenger->pickupPoint->name }}</span>@endif
       </td></tr>
     @endforeach

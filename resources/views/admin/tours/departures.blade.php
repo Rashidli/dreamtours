@@ -107,18 +107,21 @@
         <div class="tf-prices">
           <span class="tf-label me-1">Prices</span>
           @forelse($departure->prices as $price)
-            <span class="tf-price">{{ $price->label }} <b>{{ money($price->price, $departure->currency) }}</b>
+            <span class="tf-price @if($price->is_room && !$tour->offersRoom($price->code)) opacity-50 @endif" @if($price->is_room && !$tour->offersRoom($price->code)) title="Not offered: this room option is switched off in Trip details" @endif>{{ $price->label }} <b>{{ money($price->price, $departure->currency) }}</b>@if($price->is_room && !$tour->offersRoom($price->code)) <small class="text-muted">not offered</small>@endif
               @can('edit-tour-departures')<form method="post" action="{{ route('tour-departure-prices.destroy', [$departure, $price]) }}" class="d-inline">@csrf @method('DELETE')<button class="tf-price-remove" title="Remove this price" aria-label="Remove {{ $price->label }} price" onclick="return confirm('Remove this price?')"><i class="ri-close-line"></i></button></form>@endcan
             </span>
           @empty
             <span class="tf-price">Per person <b>{{ money($departure->price, $departure->currency) }}</b></span>
           @endforelse
+          {{-- Room / cabin options switched on in Trip details but without a price here are not offered on this date. --}}
+          @php($unpriced = collect($tour->roomOptionCodes())->reject(fn ($code) => $departure->prices->contains('code', $code)))
+          @if($unpriced->isNotEmpty())<span class="text-warning small"><i class="ri-error-warning-line"></i> No price yet: {{ $unpriced->map(fn ($code) => $tour->priceLabel($code))->implode(', ') }}</span>@endif
         </div>
 
         @can('edit-tour-departures')
           <div class="tf-date-tools">
             <form class="tf-price-add" method="post" action="{{ route('tour-departure-prices.store', $departure) }}">@csrf
-              <select class="form-select" name="code" aria-label="Fare">@foreach(\App\Models\TourDeparturePrice::CODES as $code => [$label])<option value="{{ $code }}">{{ $tour->priceLabel($code) }}</option>@endforeach</select>
+              <select class="form-select" name="code" aria-label="Fare">@foreach($tour->priceCodes() as $code)<option value="{{ $code }}">{{ $tour->priceLabel($code) }}</option>@endforeach</select>
               <input type="number" step="0.01" min="0" class="form-control" name="price" placeholder="Price" aria-label="Price" required>
               <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="apply-all-{{ $departure->id }}" name="apply_to_all" value="1"><label class="form-check-label text-nowrap" for="apply-all-{{ $departure->id }}">All dates</label></div>
               <button class="btn btn-outline-primary text-nowrap"><i class="ri-add-line"></i> Add price</button>

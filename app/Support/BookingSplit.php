@@ -124,7 +124,7 @@ class BookingSplit
         if ($keepPrice && $p->price !== null) {
             return Money::of($p->price);
         }
-        $fare = $d->fares()->firstWhere('code', $p->price_code ?: ($p->category ?: 'adult')) ?? $d->fares()->firstWhere('code', 'adult');
+        $fare = $d->fares(false)->firstWhere('code', $p->price_code ?: ($p->category ?: 'adult')) ?? $d->fares(false)->firstWhere('code', 'adult');
 
         return Money::of($fare?->price ?? $d->price);
     }

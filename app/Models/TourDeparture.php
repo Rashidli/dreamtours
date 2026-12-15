@@ -63,9 +63,17 @@ class TourDeparture extends Model
      * The fares customers choose from. A date priced only by its base price, or whose
      * list holds only child / infant fares, still offers an adult fare at the base price.
      */
-    public function fares(): \Illuminate\Support\Collection
+    /**
+     * The date's price list. Room and cabin prices the tour no longer offers are left out
+     * (tour settings brief: registration shows only the options staff enabled); pass false
+     * to keep them, e.g. to price a passenger already booked on one.
+     */
+    public function fares(bool $offeredOnly = true): \Illuminate\Support\Collection
     {
-        $fares = $this->prices->sortBy('sort_order')->values();
+        $tour = $this->tour;
+        $fares = $this->prices->sortBy('sort_order')
+            ->filter(fn ($p) => !$offeredOnly || !$tour || !$p->is_room || $tour->offersRoom($p->code))
+            ->values();
         if ($fares->whereNotIn('code', self::REDUCED_FARES)->isEmpty()) {
             $adult = new TourDeparturePrice(['code' => 'adult', 'price' => $this->price, 'sort_order' => -1]);
             $adult->setRelation('departure', $this);

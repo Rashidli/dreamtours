@@ -32,6 +32,21 @@
     @if($booking->payment_terms_note)<div class="text-muted"><i class="ri-information-line"></i> {{ $booking->payment_terms_note }}</div>@endif
   @endif
 
+  {{-- The monthly plan the customer accepted at registration (tour settings brief §6–7); calculated, never typed. --}}
+  @if($plan = $booking->payment_plan)
+    <div class="border rounded mt-3">
+      <div class="d-flex justify-content-between align-items-center px-3 py-2 bg-light"><span class="fw-semibold"><i class="ri-calendar-schedule-line"></i> Instalment plan</span>
+        <span class="small {{ $booking->payment_plan_sent_at ? 'text-success' : 'text-muted' }}">{{ $booking->payment_plan_sent_at ? 'Emailed '.$booking->payment_plan_sent_at->timezone(\App\Http\Controllers\Admin\ActivityLogController::DISPLAY_TIMEZONE)->format('M j') : 'Emailed when confirmed' }}</span></div>
+      <table class="table table-sm mb-0">
+        <tr><td>Deposit at registration</td><td class="text-end">{{ $fmt($plan['deposit']) }}</td></tr>
+        @foreach($plan['items'] as $item)
+          <tr><td>Payment {{ $item['n'] }} of {{ $plan['count'] }} · due {{ \Illuminate\Support\Carbon::parse($item['due_date'])->format('M j, Y') }}</td><td class="text-end">{{ $fmt($item['amount']) }}</td></tr>
+        @endforeach
+        <tr class="fw-semibold"><td>Total · paid in full by {{ \Illuminate\Support\Carbon::parse($plan['final_due_date'])->format('M j, Y') }}</td><td class="text-end">{{ $fmt($plan['total']) }}</td></tr>
+      </table>
+    </div>
+  @endif
+
   @if($booking->tour_departure_id)
   <div class="d-grid gap-2 mt-3">
     @can('record-payments')<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#recordPayment"><i class="ri-add-circle-line"></i> Record payment</button>@endcan

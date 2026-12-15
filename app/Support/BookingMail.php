@@ -48,12 +48,30 @@ class BookingMail
     /** The office set the booking to Confirmed: tell the customer, once. */
     public static function confirmed(Booking $booking): void
     {
-        if ($booking->status !== 'confirmed' || $booking->confirmed_notice_sent_at || !$booking->tour_departure_id) {
+        if ($booking->status !== 'confirmed' || !$booking->tour_departure_id) {
+            return;
+        }
+        if ($booking->confirmed_notice_sent_at) {
+            self::instalmentPlan($booking);
+
             return;
         }
         $booking->loadMissing(['tour.translations', 'departure', 'pickupPoint.translations', 'passengers.pickupPoint.translations']);
         if (self::queue($booking->email, new BookingConfirmed($booking), $booking)) {
             $booking->forceFill(['confirmed_notice_sent_at' => now()])->saveQuietly();
+        }
+        self::instalmentPlan($booking);
+    }
+
+    /** Bookings with monthly instalments: the plan accepted at registration, once, when confirmed (tour settings brief §7). */
+    public static function instalmentPlan(Booking $booking): void
+    {
+        if ($booking->status !== 'confirmed' || empty($booking->payment_plan['items']) || $booking->payment_plan_sent_at) {
+            return;
+        }
+        $booking->loadMissing(['tour.translations', 'departure']);
+        if (self::queue($booking->email, new \App\Mail\InstalmentPlan($booking), $booking)) {
+            $booking->forceFill(['payment_plan_sent_at' => now()])->saveQuietly();
         }
     }
 

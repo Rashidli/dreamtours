@@ -15,8 +15,8 @@ class Tour extends Model implements Contract
     use Translatable, SoftDeletes, ResolvesMediaUrls;
 
     public array $translatedAttributes = ['name', 'slug', 'meta_title', 'meta_description', 'short_description', 'description', 'cancellation_policy', 'refund_policy', 'deposit_policy', 'boarding_rules', 'baggage_rules', 'important_notes', 'meal_options', 'waiver_title', 'waiver'];
-    protected $fillable = ['destination_id', 'main_image', 'duration_days', 'duration_nights', 'age_restriction', 'activity_level', 'deposit_per_person', 'balance_due_days', 'tax_included', 'infant_max_age', 'child_max_age', 'infant_needs_seat', 'is_private', 'is_cruise', 'show_on_home', 'show_in_carousel', 'auto_draft', 'badge', 'status', 'sort_order'];
-    protected $casts = ['auto_draft' => 'boolean', 'deposit_per_person' => 'decimal:2', 'balance_due_days' => 'integer', 'tax_included' => 'boolean', 'infant_max_age' => 'integer', 'child_max_age' => 'integer', 'infant_needs_seat' => 'boolean', 'is_private' => 'boolean', 'is_cruise' => 'boolean', 'show_on_home' => 'boolean', 'show_in_carousel' => 'boolean'];
+    protected $fillable = ['destination_id', 'main_image', 'duration_days', 'duration_nights', 'age_restriction', 'activity_level', 'deposit_per_person', 'balance_due_days', 'tax_included', 'infant_max_age', 'child_max_age', 'infant_needs_seat', 'is_private', 'is_cruise', 'show_on_home', 'show_in_carousel', 'auto_draft', 'badge', 'status', 'sort_order', 'hotels', 'flights', 'room_options', 'instalments_enabled'];
+    protected $casts = ['auto_draft' => 'boolean', 'deposit_per_person' => 'decimal:2', 'balance_due_days' => 'integer', 'tax_included' => 'boolean', 'infant_max_age' => 'integer', 'child_max_age' => 'integer', 'infant_needs_seat' => 'boolean', 'is_private' => 'boolean', 'is_cruise' => 'boolean', 'show_on_home' => 'boolean', 'show_in_carousel' => 'boolean', 'hotels' => 'array', 'flights' => 'array', 'room_options' => 'array', 'instalments_enabled' => 'boolean'];
 
     public function destination() { return $this->belongsTo(Destination::class); }
     public function categories() { return $this->belongsToMany(TourCategory::class, 'tour_category'); }
@@ -41,7 +41,7 @@ class Tour extends Model implements Contract
             'infant' => "Infant (0–{$infant})",
             'child' => 'Child ('.($infant + 1)."–{$child})",
             'adult' => 'Adult ('.($child + 1).'+)',
-            default => TourDeparturePrice::CODES[$code][0] ?? ucfirst($code),
+            default => TourDeparturePrice::labelFor($code),
         };
     }
 
@@ -57,6 +57,41 @@ class Tour extends Model implements Contract
     public function taxNote(): string
     {
         return $this->tax_included ? '' : (string) setting('price_tax_note');
+    }
+
+    /**
+     * Room / cabin codes staff enabled for this trip (tour settings brief §2, §4). A tour saved
+     * before these settings existed has none, and then every room price on a date is offered.
+     */
+    public function roomOptionCodes(): array
+    {
+        return \App\Support\RoomOptions::clean((array) $this->room_options);
+    }
+
+    public function offersRoom(string $code): bool
+    {
+        $codes = $this->roomOptionCodes();
+
+        return $codes === [] || in_array($code, $codes, true);
+    }
+
+    /** Fare codes staff can price on a date: the age fares plus this trip's room / cabin options. */
+    public function priceCodes(): array
+    {
+        $rooms = $this->roomOptionCodes() ?: array_keys(\App\Support\RoomOptions::FIXED);
+
+        return array_merge(['adult', 'child', 'infant', 'senior'], $rooms);
+    }
+
+    /** Hotels in the order staff entered them: city, name, stars, address. */
+    public function hotelList(): array
+    {
+        return array_values(array_filter((array) $this->hotels, fn ($h) => filled($h['name'] ?? null) || filled($h['city'] ?? null)));
+    }
+
+    public function flightList(): array
+    {
+        return array_values(array_filter((array) $this->flights, 'is_array'));
     }
 
     public function hasWaiver(): bool

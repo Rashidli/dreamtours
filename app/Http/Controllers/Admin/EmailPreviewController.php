@@ -43,6 +43,8 @@ class EmailPreviewController extends Controller
             'booking-received' => ['Booking request received', 'Customer', fn () => ($b = $booking()) ? new BookingReceived($b) : null],
             'booking-received-office' => ['New booking request', 'Office', fn () => ($b = $booking()) ? new BookingReceived($b, forAdmin: true) : null],
             'booking-confirmed' => ['Booking confirmed', 'Customer', fn () => ($b = $booking()) ? new BookingConfirmed($b) : null],
+            // A real plan when the sample booking has one, else a sample plan for it (preview only, never saved).
+            'instalment-plan' => ['Payment plan (instalments)', 'Customer', fn () => ($b = $booking()) ? new \App\Mail\InstalmentPlan(tap(clone $b, fn ($c) => $c->payment_plan = $b->payment_plan ?: \App\Support\InstalmentPlan::calculate((string) ($b->total_amount ?: 600), (string) ($b->deposit_amount ?: 100), now()->addMonths(5), 7, now()))) : null],
             'enquiry-received' => ['Request received (contact, call-back, private tour)', 'Customer', fn () => ($b = $enquiry()) ? new EnquiryReceived($b) : null],
             'enquiry-received-office' => ['New request (contact, call-back, private tour)', 'Office', fn () => ($b = $enquiry()) ? new EnquiryReceived($b, forAdmin: true) : null],
             'seat-assignment' => ['Seat numbers', 'Customer', fn () => ($b = $booking()) ? new SeatAssignment($b) : null],

@@ -76,6 +76,7 @@ class BookingPageController extends Controller
                 'basePrice' => (float) $d->price,
                 'fullOnly' => self::fullPaymentOnly($tour, $d),
                 'balanceDays' => self::balanceDueDays($tour),
+                'date' => \App\Support\InstalmentPlan::departureDate($d)->toDateString(),
                 'buses' => $d->busAvailability(),
                 'balanceDue' => \App\Support\TripTime::instant($d->departs_at)->subDays(self::balanceDueDays($tour))->timezone(\App\Support\TripTime::tz())->format('M j, Y'),
                 'pickups' => $d->availablePickupPoints()->pluck('id')->map(fn ($id) => (string) $id)->values(),
@@ -178,7 +179,8 @@ class BookingPageController extends Controller
             'passengers.*.meal_selection' => $meals ? ['required_unless:passengers.*.price_code,infant', 'nullable', 'string', Rule::in($meals)] : ['nullable', 'string', 'max:100'],
             'passengers.*.price_code' => ['nullable', 'string', 'max:20'],
             'passengers.*.phone' => ['nullable', 'string', 'max:30'],
-            'payment_choice' => ['nullable', Rule::in(['deposit', 'full'])],
+            'payment_choice' => ['nullable', Rule::in(['deposit', 'full', 'instalment'])],
+            'payment_plan_seen' => ['nullable', 'string', 'max:5000'],
             'roommate_request' => ['nullable', 'string', 'max:1000'],
             'phone' => ['required', 'string', 'max:30'],
             'whatsapp_country' => ['required', 'string', 'size:2'],
@@ -256,6 +258,19 @@ class BookingPageController extends Controller
             $fullOnly = self::fullPaymentOnly($tour, $departure);
             $choice = $fullOnly ? 'full' : ($data['payment_choice'] ?? 'deposit');
             $dueNow = $choice === 'full' ? $quote->total : $quote->deposit;
+            // Monthly instalments (tour settings brief §6): recalculated here from the tour's saved rules; the customer
+            // must have seen exactly this plan (a date, traveller or overnight change shows the new plan first).
+            $plan = null;
+            if ($choice === 'instalment') {
+                $plan = \App\Support\InstalmentPlan::make($tour, $departure, $quote->total, $quote->deposit);
+                if (!$plan) {
+                    throw ValidationException::withMessages(['payment_choice' => 'Monthly instalments are not available for this date. Please choose the deposit or full payment.']);
+                }
+                $signature = collect($plan['items'])->map(fn ($item) => $item['due_date'].':'.$item['amount'])->implode('|');
+                if (($data['payment_plan_seen'] ?? '') !== $signature) {
+                    throw ValidationException::withMessages(['payment_choice' => 'Your payment plan has been updated. Please check the new plan on the Payment step and submit again.']);
+                }
+            }
             if ($departure->available_seats < $quote->seatCount()) {
                 throw ValidationException::withMessages(['selections' => "Only {$departure->available_seats} seats are left on this date."]);
             }
@@ -297,6 +312,7 @@ class BookingPageController extends Controller
                 'total_amount' => $quote->total,
                 'deposit_amount' => $quote->deposit,
                 'payment_choice' => $choice,
+                'payment_plan' => $plan,
                 'payment_status' => 'proof_submitted',
                 'payment_proof' => $request->file('payment_proof')->store('payment-proofs', 'local'),
                 'policies_accepted_at' => $now,

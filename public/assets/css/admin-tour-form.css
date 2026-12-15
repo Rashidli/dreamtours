@@ -188,3 +188,15 @@
 /* View tabs can also be links (<a class="tl-tab active">). */
 a.tl-tab { text-decoration: none; }
 .tl-tab.active { background: #ebebeb; color: #303030; }
+
+/* Repeatable rows: hotels, flights, custom rooms, ports, cruise days, cabins (admin-repeater.js). */
+.tf-repeat { display: grid; gap: .5rem; }
+.tf-repeat:empty { display: none; }
+.tf-repeat.has-rows + .tf-repeat-empty { display: none; }
+.tf-repeat-row { background: #fff; }
+.tf-repeat-row.d-flex { padding: .25rem 0; background: transparent; }
+.tf-ordered .tf-order { min-width: 2.2rem; }
+.tf-room-option { cursor: pointer; background: #fff; }
+.tf-room-option:has(input:checked) { border-color: var(--vz-primary, #405189) !important; background: rgba(64, 81, 137, .06); }
+.tf-ship-photo { cursor: pointer; }
+.tf-ship-photo:has(input:not(:checked)) img { opacity: .35; }
