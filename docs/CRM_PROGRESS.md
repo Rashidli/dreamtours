@@ -478,5 +478,16 @@ Sahibkarın iki dizayn sənədi: `docs/Customizable-Dashboard-Implementation-Gui
 - Fərq: qlobal üst zolaq (axtarış, bildirişlər, istifadəçi menyusu) saxlanılıb — prototipdə yoxdur.
 
 ### Növbəti fazalar
-- Faza 5: QA, sahibkarla yoxlama, production deploy (yalnız "deploy" icazəsi ilə).
+### Faza 5 — QA (guide Step 8), staging-də keçdi (2026-12-22)
+1. Maliyyə uzlaşması: Total sales = Payments received + Outstanding (testdə 1449.99 = 583.33 + 866.66, staging-in real məlumatında 1068 = 110 + 958); qeyri-bərabər instalment-lər qəpik itkisi olmadan bölünür, Payment collection zolağı qalığa bərabərdir.
+2. Eyni widget-in 3 nüsxəsi öz dövrü/filtri ilə ayrı rəqəm və ayrı ledger linki verir.
+3. Widget/bölmə/dashboard silmək CRM qeydlərinə toxunmur (DashboardStudioTest).
+4. Sales rolu 96 widget-in heç birindən pul məbləği almır (cavabda məbləğ ümumiyyətlə yoxdur), maliyyə qrafikləri `restricted`, payments səhifəsi və matris API-si 403. Qeyd: bir batch endpoint olduğu üçün qadağan widget 403 yox, `{restricted:true}` qaytarır — məlumat eyni dərəcədə gizlidir.
+5. "No tour leader" alert-i açılır, sidebar sayğacı artır, rəhbər təyin olunanda özü bağlanır (DashboardAlertsTest).
+6. 1440 / 1280 / 768 / 390 px, açıq və qaranlıq rejim, Compact, Hide financial amounts (••••) — brauzerdə yoxlandı.
+7. Bütün rəqəmlər bir sorğuda (POST query); 45 san keş; staging-də Owner dashboard (22 widget) keşsiz 175 ms, keşdən 1 ms. Uğursuz rəqəm keşlənmir.
+8. Settings açıq ikən ad yazılanda fokus itmir və başlıq canlı dəyişir, Compact/Mask dərhal tətbiq olunur, Compact↔Wide panel qrafikləri yenidən ölçür.
+- Testlər: `DashboardQaTest` (4). `--filter=Dashboard` — 36 test keçir; tam dəst: köhnə 12 xəta, yenisi yoxdur.
+- Production üçün: 1 miqrasiya (`2026_12_22_000001_create_dashboard_studio`, yalnız 9 yeni cədvəl + `manage-dashboards` icazəsi Admin roluna), cron lazım deyil (alert-lər dashboard açılanda yoxlanır, ən çoxu 5 dəqiqədə bir); alert email-ləri default sönülüdür. Sidebar dizaynı bütün admin səhifələrində dəyişəcək.
+- Növbəti: production deploy — yalnız sahibkarın "deploy" icazəsi ilə.
 
