@@ -162,6 +162,14 @@ class Metrics
 
     protected static function money($v): float { return round((float) $v, 2); }
 
+    /** An amount in a note, written like the cards write it ("$1,234"). */
+    protected static function moneyText($v): string
+    {
+        $n = (float) $v;
+
+        return ($n < 0 ? '-' : '').'$'.number_format(abs($n), fmod($n, 1.0) == 0.0 ? 0 : 2);
+    }
+
     protected static function url(string $route, array $params = []): ?string
     {
         return \Route::has($route) ? route($route, array_filter($params, fn ($v) => $v !== null && $v !== '')) : null;
@@ -230,7 +238,7 @@ class Metrics
     {
         $n = DB::query()->fromSub(self::firstBookings($c), 'f')->whereBetween('first_at', [$c->fromUtc(), $c->toUtc()])->count();
 
-        return ['value' => $n, 'url' => self::url('customers.index')];
+        return ['value' => $n, 'url' => self::url('customers.index', ['signup_from' => $c->fromDate(), 'signup_to' => $c->toDate(), 'sort' => 'newest'])];
     }
 
     private static function m_sales_returning_customers(Context $c): array
@@ -240,7 +248,7 @@ class Metrics
             ->whereExists(fn ($s) => $s->from('bookings as earlier')->whereColumn('earlier.customer_id', 'bookings.customer_id')->where('earlier.created_at', '<', $from))
             ->distinct()->count('customer_id');
 
-        return ['value' => $n, 'url' => self::url('customers.index')];
+        return ['value' => $n, 'url' => self::url('customers.index', ['min_trips' => 2, 'trip_from' => $c->fromDate(), 'trip_to' => $c->toDate()])];
     }
 
     private static function m_sales_new_leads(Context $c): array
@@ -546,15 +554,23 @@ class Metrics
     {
         $f = self::tripFinance($c);
 
-        return ['value' => self::money($f['projected']), 'note' => $f['trips'].' trips · sales '.money($f['booked']).' · costs '.money(Money::add($f['expenses'], $f['commissions'])), 'url' => self::url('finance.index', ['from' => $c->fromDate(), 'to' => $c->toDate()])];
+        return ['value' => self::money($f['projected']), 'note' => $f['trips'].' trips · sales '.self::moneyText($f['booked']).' · costs '.self::moneyText(Money::add($f['expenses'], $f['commissions'])), 'url' => self::url('finance.index', ['from' => $c->fromDate(), 'to' => $c->toDate()])];
     }
 
     private static function m_fin_net_profit(Context $c): array
     {
-        $tours = self::tourIds($c);
-        $d = Finance::dashboard(['from' => $c->fromDate(), 'to' => $c->toDate(), 'tour' => $tours && count($tours) === 1 ? $tours[0] : null]);
+        $url = self::url('finance.index', ['from' => $c->fromDate(), 'to' => $c->toDate()]);
+        if (self::tourIds($c) !== null || (int) $c->option('location')) {
+            // A trip category or departure point is chosen: the trips run inside it; company overhead is not split by trip.
+            $ids = self::departsIn(self::departures($c, 'profit'), $c)->where('tour_departures.status', '!=', 'cancelled')
+                ->where('tour_departures.departs_at', '<', TripTime::now())->pluck('tour_departures.id')->all();
+            $left = Finance::sum(Finance::forDepartures($ids));
 
-        return ['value' => self::money($d['net_profit']), 'note' => $d['trips_left'].' trips run · overhead '.money($d['overhead']), 'url' => self::url('finance.index', ['from' => $c->fromDate(), 'to' => $c->toDate()])];
+            return ['value' => self::money($left['cash_position']), 'note' => count($ids).' trips run · overhead not included', 'url' => $url];
+        }
+        $d = Finance::dashboard(['from' => $c->fromDate(), 'to' => $c->toDate()]);
+
+        return ['value' => self::money($d['net_profit']), 'note' => $d['trips_left'].' trips run · overhead '.self::moneyText($d['overhead']), 'url' => $url];
     }
 
     private static function m_fin_profit_margin(Context $c): array
@@ -562,7 +578,7 @@ class Metrics
         $f = self::tripFinance($c);
         $booked = (float) $f['booked'];
 
-        return ['value' => $booked > 0 ? round((float) $f['projected'] / $booked * 100, 1) : null, 'note' => money($f['projected']).' of '.money($f['booked']), 'url' => self::url('finance.index', ['from' => $c->fromDate(), 'to' => $c->toDate()])];
+        return ['value' => $booked > 0 ? round((float) $f['projected'] / $booked * 100, 1) : null, 'note' => self::moneyText($f['projected']).' of '.self::moneyText($f['booked']), 'url' => self::url('finance.index', ['from' => $c->fromDate(), 'to' => $c->toDate()])];
     }
 
     private static function m_fin_partner_commissions(Context $c): array
@@ -907,7 +923,7 @@ class Metrics
         $spend = self::adSpend($c);
         $n = self::inRange(self::leads($c), $c)->count();
 
-        return ['value' => ($n && $spend) ? self::money($spend / $n) : null, 'note' => $spend ? money($spend)." ÷ {$n} leads" : 'No advertising expenses recorded', 'url' => self::url('expenses.index')];
+        return ['value' => ($n && $spend) ? self::money($spend / $n) : null, 'note' => $spend ? self::moneyText($spend)." ÷ {$n} leads" : 'No advertising expenses recorded', 'url' => self::url('expenses.index')];
     }
 
     private static function m_mkt_cost_per_booking(Context $c): array
@@ -915,7 +931,7 @@ class Metrics
         $spend = self::adSpend($c);
         $n = self::inRange(self::bookings($c), $c)->where('status', '!=', 'cancelled')->count();
 
-        return ['value' => ($n && $spend) ? self::money($spend / $n) : null, 'note' => $spend ? money($spend)." ÷ {$n} bookings" : 'No advertising expenses recorded', 'url' => self::url('expenses.index')];
+        return ['value' => ($n && $spend) ? self::money($spend / $n) : null, 'note' => $spend ? self::moneyText($spend)." ÷ {$n} bookings" : 'No advertising expenses recorded', 'url' => self::url('expenses.index')];
     }
 
     private static function m_mkt_roas(Context $c): array
@@ -926,7 +942,7 @@ class Metrics
                 ->whereNull('leads.deleted_at')->where(fn ($l) => $l->whereIn('leads.source', self::PAID_SOURCES)->orWhereNotNull('leads.utm_source')))
             ->sum(DB::raw('total_amount - discount_amount'));
 
-        return ['value' => $spend > 0 ? round($revenue / $spend * 100) : null, 'note' => $spend > 0 ? money($revenue).' sales ÷ '.money($spend).' spend' : 'No advertising expenses recorded', 'url' => self::url('finance.index')];
+        return ['value' => $spend > 0 ? round($revenue / $spend * 100) : null, 'note' => $spend > 0 ? self::moneyText($revenue).' sales ÷ '.self::moneyText($spend).' spend' : 'No advertising expenses recorded', 'url' => self::url('finance.index')];
     }
 
     private static function m_mkt_bestselling_tours(Context $c): array
@@ -1098,7 +1114,7 @@ class Metrics
         }
         $rows = ActivityLog::query()->where('actor_type', '!=', 'system')->latest('created_at')->limit((int) $c->option('limit', 8))->get();
 
-        return ['value' => $rows->count(), 'rows' => $rows->map(fn ($r) => ['label' => trim(($r->actor_name ?: 'Someone').' '.str_replace('_', ' ', (string) $r->action).' '.($r->subject_label ?? '')), 'icon' => self::activityIcon((string) $r->action, (string) $r->subject_type), 'when' => $r->created_at?->diffForHumans(null, true, true).' ago', 'value' => null])->all(), 'url' => self::url('activity-log.index')];
+        return ['value' => $rows->count(), 'rows' => $rows->map(fn ($r) => ['label' => self::activitySentence($r), 'icon' => self::activityIcon((string) $r->action, (string) $r->subject_type), 'when' => $r->created_at?->diffForHumans(null, true, true).' ago', 'value' => null])->all(), 'url' => self::url('activity-log.index')];
     }
 
     private static function m_web_pending_admin_tasks(Context $c): array
@@ -1107,6 +1123,21 @@ class Metrics
         $n = DB::table('staff_alerts')->whereNull('completed_at')->whereIn('permission', $perms)->count();
 
         return ['value' => $n, 'url' => self::url('alerts.index')];
+    }
+
+    /** "Super Admin updated dashboard QA test", "Super Admin hid alert Lead not answered: …". */
+    protected static function activitySentence($r): string
+    {
+        $verbs = ['dismissed_alert' => 'hid alert', 'dashboard_access_changed' => 'changed', 'dashboard_access_reset' => 'reset', 'status_changed' => 'changed the status of',
+            'payment_recorded' => 'recorded a payment on', 'payment_confirmed' => 'confirmed a payment on', 'refund_recorded' => 'recorded a refund on'];
+        $action = (string) $r->action;
+        $verb = $verbs[$action] ?? str_replace('_', ' ', $action);
+        $type = $r->subject_type ? strtolower(trim(preg_replace('/(?<!^)[A-Z]/', ' $0', class_basename((string) $r->subject_type)))) : null;
+        $changes = is_array($r->changes) ? $r->changes : (json_decode((string) $r->changes, true) ?: []);
+        $label = $r->subject_label ?: (isset($changes['alert_rule']) ? $changes['alert_rule'].' alert rule' : (isset($changes['alert']) ? trim($changes['alert'].': '.($changes['item'] ?? '')) : null));
+        $object = $label ? (($type && !str_contains(strtolower($label), $type) ? $type.' ' : '').$label) : ($type ? 'a '.$type : 'a setting');
+
+        return trim(($r->actor_name ?: 'Someone').' '.$verb.' '.$object);
     }
 
     /** A small icon for an activity row (the owner's design shows one per event). */

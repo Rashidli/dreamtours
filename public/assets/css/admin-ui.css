@@ -811,3 +811,9 @@ body.has-dt-sync .page-content { padding-bottom: 96px; }
 #sidebar-menu ul li.mm-active > a:not(.has-arrow) i, #sidebar-menu ul li ul.sub-menu li a.active i { color: #F1267B !important; }
 #sidebar-menu ul li.mm-active > a.has-arrow i { color: #fff !important; }
 #sidebar-menu .mm-active .active, #sidebar-menu .mm-active .active span { color: #fff !important; }
+/* Owner's design: a 256px side menu on desktop, so "Payments & balances" fits. */
+@media (min-width: 992px) {
+  body:not(.vertical-collpsed) .vertical-menu, body:not(.vertical-collpsed) .navbar-brand-box { width: 256px !important; }
+  body:not(.vertical-collpsed) .main-content { margin-left: 256px !important; }
+  body:not(.vertical-collpsed) .footer { left: 256px !important; }
+}

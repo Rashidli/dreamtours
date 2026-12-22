@@ -488,6 +488,25 @@ Sahibkarın iki dizayn sənədi: `docs/Customizable-Dashboard-Implementation-Gui
 7. Bütün rəqəmlər bir sorğuda (POST query); 45 san keş; staging-də Owner dashboard (22 widget) keşsiz 175 ms, keşdən 1 ms. Uğursuz rəqəm keşlənmir.
 8. Settings açıq ikən ad yazılanda fokus itmir və başlıq canlı dəyişir, Compact/Mask dərhal tətbiq olunur, Compact↔Wide panel qrafikləri yenidən ölçür.
 - Testlər: `DashboardQaTest` (4). `--filter=Dashboard` — 36 test keçir; tam dəst: köhnə 12 xəta, yenisi yoxdur.
-- Production üçün: 1 miqrasiya (`2026_12_22_000001_create_dashboard_studio`, yalnız 9 yeni cədvəl + `manage-dashboards` icazəsi Admin roluna), cron lazım deyil (alert-lər dashboard açılanda yoxlanır, ən çoxu 5 dəqiqədə bir); alert email-ləri default sönülüdür. Sidebar dizaynı bütün admin səhifələrində dəyişəcək.
+- Production üçün: 2 miqrasiya (`2026_12_22_000001_create_dashboard_studio` və `000002_create_dashboard_versions`, yalnız 10 yeni cədvəl + `manage-dashboards` icazəsi Admin roluna), cron lazım deyil (alert-lər dashboard açılanda yoxlanır, ən çoxu 5 dəqiqədə bir); alert email-ləri default sönülüdür. Sidebar dizaynı bütün admin səhifələrində dəyişəcək.
 - Növbəti: production deploy — yalnız sahibkarın "deploy" icazəsi ilə.
+
+### QA raundu 1 — brauzer extension hesabatı (64 yoxlama, 14 səhv), düzəlişlər (2026-12-22)
+Hesabat: `/root/uploads/qa-report.pdf`.
+- Kritik 1: alertlər rola görə süzülür — lead alertləri "marketing" sahəsinə bağlandı (Accountant / Tour Leader görmür); "Assigned only" səviyyəsində yalnız işçinin öz səfərlərinin alertləri görünür (önizləmədə heç biri).
+- Kritik 2: "Hide financial amounts" yandırılanda rəqəmlər yenidən sorğulanır; cədvəl (Trip profitability), qeydlər ("overhead $…"), CSV export da ••••.
+- Net profit trip category / departure point filtrinə tabedir (filtrdə: həmin səfərlərin nəticəsi, ofis xərci daxil deyil — qeyddə yazılır).
+- Müqayisə: bütöv aylar eyni sayda əvvəlki aylarla (This year → keçən il, This quarter → keçən rüb); ayar adı "Previous period" / "Same period last year". Dövr siyahısına "Last month".
+- Undo (panel və alət zolağında, Ctrl+Z; tez yazmaq bir addım sayılır) və **versiya tarixçəsi**: hər save / reset / restore-dan əvvəl layout saxlanır (son 30), Saved tabında "Show earlier versions" → Restore. Yeni cədvəl `dashboard_versions` (miqrasiya `2026_12_22_000002`, yalnız əlavə). Klassik görünüş ikonu saat yox, layout ikonudur.
+- Qaranlıq rejim üst zolağı və səhifə fonunu da tünd edir.
+- Önizləmədə Edit layout, kart dişliləri, alert × gizlənir; nişan "View only".
+- Recent activity: "Super Admin updated Low occupancy alert rule", "hid alert …", "updated dashboard QA test".
+- Yanlış Custom range: başa düşülən mesaj, köhnə rəqəmlər qalır.
+- Roles tabında Save paneli aşağıya bitişik.
+- Linklər filtrli: New customers (qeydiyyat dövrü), Returning (2+ səfər), alertlər: "View trips" (bu gündən N günə), "View overdue payments" (overdue=1), "View payments due".
+- Pie/donut bir göstərici saxlayır (seçim əvəz olunur, server də kəsir).
+- Mətnlər: "$" hər yerdə eyni, "1 payment", "for Sales roles", "60%", quick actions "under the filters"; alert izahı adı təkrarlamır.
+- Dizayn: qaranlıqda qrafik palitrası çəhrayı qalır, Low nişanı yaşıl, köməkçi yazıların kontrastı ≥4.5:1, sidebar 256px (masaüstü), başlıq sürüşəndə yuxarıda qalır, "+ Add chart" linki, böyük donut, cədvəl başlıqları dəyərlərlə bir xətdə, Payment collection boşluğu, Sales & marketing-də New leads çəhrayı, kartlarda yüngül kölgə, Booking growth qrafikində "This year / Last year" (yeni qrafik seçimi "Compare with last year").
+- Qalan (bilərəkdən): Upcoming departures-da sort düyməsi yoxdur; "+ Payment" bron seçmək üçün Outstanding siyahısını açır (ödəniş həmişə bronun üzərində yazılır); Sales Manager-də Revenue gizlənəndə Payments ayrıca sahədir; "Needs your attention" yeri sabitdir (2-ci bölmədən sonra); siçanla sürükləməni əl ilə yoxlamaq lazımdır.
+- Testlər: `DashboardQaTest` 8 test.
 

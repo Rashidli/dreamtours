@@ -64,7 +64,7 @@ class AlertEngine
             'on_instalment_plan' => ['On an instalment plan', 'bool', ''],
             'trip_category' => ['Trip category', 'choice', ''],
         ]],
-        'lead' => ['Leads not yet contacted', 'bookings', [
+        'lead' => ['Leads not yet contacted', 'marketing', [
             'hours_waiting' => ['Hours waiting', 'number', 'hours'],
             'source' => ['Source', 'choice', ''],
             'trip_category' => ['Trip category', 'choice', ''],
@@ -538,6 +538,16 @@ class AlertEngine
         }
         $events = DashboardAlertEvent::whereIn('rule_id', $rules->keys())->where('status', 'active')->orderByDesc('first_triggered_at')->limit(500)->get();
         $events = self::inScope($user, $events);
+        // "Assigned only": trip staff see alerts about their own departures, nothing company-wide.
+        $assigned = null;
+        $events = $events->filter(function ($e) use ($user, $rules, &$assigned) {
+            if (Access::level($user, self::domain($rules[$e->rule_id])) !== 'assigned') {
+                return true;
+            }
+            $assigned ??= self::assignedScope($user);
+
+            return isset($assigned[$e->subject_type][$e->subject_id]);
+        })->values();
         $rank = array_flip(array_keys(self::PRIORITIES));
 
         return $events->groupBy('rule_id')->map(function ($list, $ruleId) use ($rules) {
@@ -552,6 +562,21 @@ class AlertEngine
                 'items' => $list->take(25)->map(fn (DashboardAlertEvent $e) => ['id' => $e->id, 'label' => $e->label, 'message' => $e->message, 'url' => $e->url, 'since' => $e->first_triggered_at?->toIso8601String(), 'sinceText' => $e->first_triggered_at?->diffForHumans()])->values()->all(),
             ];
         })->sortBy(fn ($g) => [$rank[$g['priority']] ?? 9, -$g['count']])->values()->all();
+    }
+
+    /** Departures, bookings and holds of the trips this person is staffed on. */
+    private static function assignedScope(User $user): array
+    {
+        $deps = DB::table('departure_staff')->where('user_id', $user->id)->pluck('tour_departure_id')->map(fn ($v) => (int) $v)->all();
+        if (Access::previewing() || !$deps) {
+            return ['departure' => [], 'booking' => [], 'hold' => []];
+        }
+
+        return [
+            'departure' => array_flip($deps),
+            'booking' => array_flip(Booking::whereIn('tour_departure_id', $deps)->pluck('id')->all()),
+            'hold' => array_flip(DB::table('seat_holds')->whereIn('tour_departure_id', $deps)->pluck('id')->all()),
+        ];
     }
 
     /** Keeps only events whose record the person can open (global partner / region scopes apply here). */
@@ -595,7 +620,7 @@ class AlertEngine
             if ($f[1] === 'choice') {
                 $value = $cl['field'] === 'trip_category' ? (\App\Models\TourCategory::find($value)?->name ?? $value) : $value;
             }
-            $unit = $f[2] === 'CAD' ? '' : ($f[2] ? ' '.(is_numeric($value) && (float) $value == 1 ? rtrim($f[2], 's') : $f[2]) : '');
+            $unit = $f[2] === 'CAD' ? '' : ($f[2] === '%' ? '%' : ($f[2] ? ' '.(is_numeric($value) && (float) $value == 1 ? rtrim($f[2], 's') : $f[2]) : ''));
             $value = $f[2] === 'CAD' && is_numeric($value) ? '$'.number_format((float) $value, 0) : $value;
             $parts[] = $f[0].' '.(self::OPERATORS[$cl['operator'] ?? ''] ?? '').' '.$value.$unit;
         }
@@ -606,13 +631,31 @@ class AlertEngine
     /** Where "View …" on the dashboard leads: the list behind the rule's subject. */
     public static function action(DashboardAlertRule $rule): ?array
     {
-        $map = [
-            'departure' => ['View trips', 'tours.index'], 'balance' => ['View payments', 'payments.index'], 'lead' => ['Open leads', 'leads.index'],
-            'hold' => ['Review holds', 'seat-holds.index'], 'email' => ['Open messages', 'messages.index'],
-        ];
-        $a = $map[$rule->conditions['subject'] ?? ''] ?? null;
+        $c = (array) $rule->conditions;
+        $clause = function (string $field) use ($c) {
+            foreach ((array) ($c['clauses'] ?? []) as $cl) {
+                if (($cl['field'] ?? '') === $field) {
+                    return $cl;
+                }
+            }
 
-        return $a && \Illuminate\Support\Facades\Route::has($a[1]) ? ['label' => $a[0], 'url' => route($a[1])] : null;
+            return null;
+        };
+        $today = now(TripTime::tz());
+        $days = fn (string $field, int $fallback) => max(0, (int) ($clause($field)['value'] ?? $fallback));
+        [$label, $route, $params] = match ($c['subject'] ?? '') {
+            // The trips the rule looks at: leaving from today up to its day limit.
+            'departure' => ['View trips', 'tours.index', ['when' => 'upcoming', 'date_from' => $today->toDateString(), 'date_to' => $today->copy()->addDays($days('days_until_departure', 30))->toDateString()]],
+            'balance' => $clause('days_overdue')
+                ? ['View overdue payments', 'payments.index', ['tab' => 'outstanding', 'overdue' => 1]]
+                : ['View payments due', 'payments.index', ['tab' => 'outstanding', 'due_from' => $today->toDateString(), 'due_to' => $today->copy()->addDays($days('days_until_due', 7))->toDateString()]],
+            'lead' => ['Open leads', 'leads.index', []],
+            'hold' => ['Review holds', 'seat-holds.index', []],
+            'email' => ['Open messages', 'messages.index', []],
+            default => [null, null, []],
+        };
+
+        return $route && \Illuminate\Support\Facades\Route::has($route) ? ['label' => $label, 'url' => route($route, $params)] : null;
     }
 
     public static function badgeCount(User $user): int

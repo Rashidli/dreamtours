@@ -61,9 +61,12 @@
       checking: false,
       dragRef: null, dropRef: null, dropSection: null,
       seq: 0, timer: null, refreshTimer: null, controller: null, systemDark: false,
+      undoStack: [], undoLast: null, undoAt: 0, undoing: false,
+      versions: null, versionsLoading: false,
 
       init() {
         previewRole = this.boot.preview || null;
+        document.body.classList.add('ds-page');
         if (this.boot.previewRoles && this.boot.previewRoles.length) document.body.classList.add('ds-has-dock');
         this.systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', (e) => { this.systemDark = e.matches; });
@@ -86,7 +89,66 @@
         // Charts are drawn at their card's real width: redraw when the window or the panel changes size.
         let rt;
         window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { this.vw++; }, 120); });
-        this.$watch('dash.settings.hide_money', (v) => { if (!v) this.query(true); });
+        this.$watch('dash.settings.hide_money', () => this.query(true));
+        // The top bar and the page behind the dashboard follow its light / dark appearance.
+        const paintBody = () => document.body.classList.toggle('ds-body-dark', this.dark);
+        paintBody();
+        this.$watch('dark', paintBody);
+        // Undo: every change to the layout is remembered (quick typing counts as one step).
+        this.undoLast = JSON.stringify(this.dash);
+        this.$watch('dash', () => this.trackUndo());
+        document.addEventListener('keydown', (e) => {
+          if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return;
+          if (e.target.closest('input, textarea, select, [contenteditable]') || !this.undoStack.length || !this.canEdit) return;
+          e.preventDefault();
+          this.undo();
+        });
+      },
+      trackUndo() {
+        if (this.undoing) return;
+        const now = JSON.stringify(this.dash);
+        if (now === this.undoLast) return;
+        if (Date.now() - this.undoAt > 700) {
+          this.undoStack.push(this.undoLast);
+          if (this.undoStack.length > 40) this.undoStack.shift();
+        }
+        this.undoAt = Date.now();
+        this.undoLast = now;
+      },
+      resetUndo() { this.undoStack = []; this.undoLast = JSON.stringify(this.dash); this.undoAt = 0; },
+      undo() {
+        if (!this.undoStack.length || !this.canEdit) return;
+        const prev = this.undoStack.pop();
+        this.undoing = true;
+        this.dash = JSON.parse(prev);
+        this.undoLast = prev;
+        this.$nextTick(() => { this.undoing = false; });
+        this.query();
+        this.toast('Undone' + (this.undoStack.length ? ' · ' + this.undoStack.length + ' more' : ''));
+      },
+      // ── Version history (kept on the server before each save, reset and restore) ─────────
+      loadVersions() {
+        this.versionsLoading = true;
+        api(this.boot.urls.base + '/' + this.dash.id + '/versions', 'GET')
+          .then((data) => { this.versions = data.versions; this.versionsLoading = false; })
+          .catch((e) => { this.versionsLoading = false; this.toast(e.message, true); });
+      },
+      restoreVersion(v) {
+        if (!this.canEdit) return this.readOnly();
+        this.ui.confirm = {
+          title: 'Restore the version of ' + v.atText + '?',
+          text: 'The layout goes back to how it was then (' + v.sections + ' sections, ' + v.widgets + ' widgets). Today\'s layout is kept in the history, so you can switch back. Bookings, payments and other records are not affected.',
+          action: () => api(this.boot.urls.base + '/' + this.dash.id + '/versions/' + v.id + '/restore', 'POST').then((data) => {
+            data.dashboard.widgets.forEach((w) => { w.ref = 'w' + w.id; });
+            this.dash = data.dashboard;
+            this.savedJson = JSON.stringify(this.dash);
+            this.versions = data.versions;
+            this.resetUndo();
+            this.results = {};
+            this.query();
+            this.toast(data.message || 'Restored');
+          }).catch((e) => this.toast(e.message, true)),
+        };
       },
 
       // ── State helpers ─────────────────────────────────────────────────────────────────────
@@ -124,6 +186,7 @@
       },
       roleLabel() {
         if (this.boot.can.owner) return 'Owner';
+        if (this.boot.preview) return 'View only';
         return this.dash.personal ? 'Personal' : (this.canEdit ? 'Manager' : 'View only');
       },
 
@@ -171,6 +234,12 @@
         if (!only) this.loading = true;
         const global = Object.assign({}, this.filters, { compare: this.s.compare, mask: !!this.s.hide_money });
         if (global.date_range !== 'custom') { delete global.from; delete global.to; }
+        if (global.date_range === 'custom' && global.from && global.to && global.from > global.to) {
+          // A reversed range: say so in plain words and keep the figures of the last valid period.
+          this.loading = false;
+          this.toast('The end date is before the start date. Choose an end date on or after ' + global.from + '.', true);
+          return Promise.resolve();
+        }
         ['category', 'location'].forEach((k) => { if (!global[k]) delete global[k]; });
         return api(this.boot.urls.query, 'POST', { widgets, global, fresh: !!fresh }, controller.signal).then((data) => {
           if (!only && seq !== this.seq) return;
@@ -324,7 +393,7 @@
           const v = row[k];
           const cu = r && r.columnUnits && r.columnUnits[k];
           if (cu === 'money') {
-            const masked = v == null && this.s.hide_money;
+            const masked = this.s.hide_money || (v == null && r.masked);
             return '<td class="r"' + (k === 'profit' ? ' style="color:' + (Number(v) < 0 ? 'var(--ds-bad)' : '#059669') + ';font-weight:700"' : ' style="color:var(--ds-muted)"') + '>' + (masked || (v == null && r.masked) ? '••••' : esc(this.fmt(v, 'money', { currency: r.currency }))) + '</td>';
           }
           if (cu === 'percent') {
@@ -526,18 +595,32 @@
       },
       staffName(id) { return (this.boot.staff || []).find((u) => u.id === id)?.name || ('#' + id); },
       toggleUser(id) { const l = this.dash.shared_users, i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); },
+      // A note without the amounts it quotes when money is hidden ("9 trips run · overhead CA$0" → "9 trips run").
+      noteText(w) {
+        const r = this.results[w.ref];
+        const n = (r && r.note) || '';
+        if (!n || !(this.s.hide_money || r.masked) || !/\$/.test(n)) return n;
+        return n.split(' · ').filter((part) => !/\$/.test(part)).join(' · ');
+      },
       exportCsv() {
+        const hide = !!this.s.hide_money;
+        const money = (v, unit) => (hide && unit === 'money' && v !== '' && v != null ? '••••' : v);
         const cell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
         const lines = [['Section', 'Widget', 'Period', 'Value', 'Compared with'].map(cell).join(',')];
         this.dash.sections.forEach((sec) => this.visibleWidgets(sec).forEach((w) => {
           const r = this.results[w.ref];
           if (!r || r.restricted || r.unavailable) return;
           if (r.chart) {
-            r.chart.labels.forEach((l, i) => r.chart.series.forEach((sr) => lines.push([sec.title, this.title(w) + ' · ' + sr.label, l, sr.data[i] == null ? '' : sr.data[i], ''].map(cell).join(','))));
+            r.chart.labels.forEach((l, i) => r.chart.series.forEach((sr) => lines.push([sec.title, this.title(w) + ' · ' + sr.label, l, money(sr.data[i] == null ? '' : sr.data[i], sr.unit || r.chart.unit), ''].map(cell).join(','))));
             return;
           }
           if (Array.isArray(r.rows) && ['list', 'table', 'bar_chart', 'donut_chart', 'pie_chart'].includes(w.display)) {
-            r.rows.forEach((row) => lines.push([sec.title, this.title(w), r.period || '', (row.label || row.name || '') + (row.value != null ? ': ' + row.value : ''), ''].map(cell).join(',')));
+            const units = r.columnUnits || {};
+            r.rows.forEach((row) => {
+              const extra = Object.keys(units).filter((k) => row[k] != null).map((k) => k + ' ' + money(row[k], units[k])).join(' · ');
+              const v = row.value != null ? ': ' + money(row.value, row.unit || r.unit) : '';
+              lines.push([sec.title, this.title(w), r.period || '', (row.label || row.name || '') + v + (extra ? ' · ' + extra : ''), ''].map(cell).join(','));
+            });
             return;
           }
           const d = this.delta(w);
@@ -553,6 +636,7 @@
       // Card identity colours from the owner's design: a fixed colour for the headline figures, then a cycle.
       cardColour(w, section) {
         if (w.colour) return w.colour;
+        if (w.type_key === 'sales_new_leads' && section && /market/i.test(section.title || '')) return '#F1267B';
         const fixed = {
           fin_total_sales_value: '#F1267B', fin_payments_received: '#10B981', fin_outstanding_balances: '#F59E0B', fin_net_profit: 'ink',
           sales_new_bookings: '#F1267B', sales_total_passengers: 'ink', sales_new_leads: '#3B82F6', ops_avg_occupancy_rate: '#10B981',
@@ -630,6 +714,8 @@
           this.dash = data.dashboard;
           this.results = Object.assign({}, this.results, refs);
           this.savedJson = JSON.stringify(this.dash);
+          this.resetUndo();
+          this.versions = null;
           const entry = this.dashboards.find((d) => d.id === this.dash.id);
           if (entry) entry.name = this.dash.name;
           this.ui.saving = false;
@@ -640,6 +726,7 @@
       },
       discard() {
         this.dash = JSON.parse(this.savedJson);
+        this.$nextTick(() => this.resetUndo());
         this.applyFilterDefaults(false);
         this.query();
       },
@@ -667,6 +754,8 @@
         dashboard.widgets.forEach((w) => { w.ref = 'w' + w.id; });
         this.dash = dashboard;
         this.savedJson = JSON.stringify(dashboard);
+        this.$nextTick(() => this.resetUndo());
+        this.versions = null;
         this.saveUrl = saveUrl;
         this.results = {};
         this.ui.addTo = dashboard.sections[0]?.id ?? '';
@@ -894,10 +983,19 @@
         const first = src.metrics.find((m) => m.key === (cfg.metrics || [])[0]);
         return src.metrics.map((m) => Object.assign({}, m, { sameUnit: !first || m.unit === first.unit }));
       },
+      maxMetrics(cfg) { return ['pie', 'donut'].includes(cfg.type) ? 1 : 3; },
       toggleMetric(cfg, key) {
         const i = cfg.metrics.indexOf(key);
         if (i >= 0) { if (cfg.metrics.length > 1) cfg.metrics.splice(i, 1); }
+        else if (this.maxMetrics(cfg) === 1) cfg.metrics = [key]; // pie / donut: picking another replaces it
         else if (cfg.metrics.length < 3) cfg.metrics.push(key);
+        this.liveModal();
+      },
+      chartTypeChanged(cfg) {
+        if (cfg.metrics.length > this.maxMetrics(cfg)) {
+          cfg.metrics = cfg.metrics.slice(0, 1);
+          this.toast('Pie and donut charts show one measure: kept "' + (this.chartSource(cfg.source).metrics.find((m) => m.key === cfg.metrics[0])?.label || cfg.metrics[0]) + '".');
+        }
         this.liveModal();
       },
       chartSourceChanged(cfg) {

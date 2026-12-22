@@ -126,6 +126,8 @@ Route::prefix('admin')->group(function () {
             Route::put('{dashboard}', 'update')->whereNumber('dashboard')->name('update');
             Route::delete('{dashboard}', 'destroy')->whereNumber('dashboard')->name('destroy');
             Route::post('{dashboard}/reset', 'reset')->whereNumber('dashboard')->name('reset');
+            Route::get('{dashboard}/versions', 'versions')->whereNumber('dashboard')->name('versions');
+            Route::post('{dashboard}/versions/{version}/restore', 'restoreVersion')->whereNumber(['dashboard', 'version'])->name('versions.restore');
         });
         Route::get('security', [\App\Http\Controllers\Admin\TwoFactorController::class, 'manage'])->name('security.manage');
         Route::post('security/recovery-codes', [\App\Http\Controllers\Admin\TwoFactorController::class, 'newCodes'])->name('security.codes');

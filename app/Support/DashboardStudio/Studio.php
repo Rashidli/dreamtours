@@ -2,6 +2,8 @@
 
 namespace App\Support\DashboardStudio;
 
+use App\Support\TripTime;
+
 use App\Models\Dashboard;
 use App\Models\DashboardSection;
 use App\Models\DashboardWidget;
@@ -336,6 +338,51 @@ class Studio
      * Save the whole configuration in one transaction. Only dashboard rows change: widgets left out are removed from
      * the layout (their bookings, payments and customers are untouched). Widgets this person cannot see are kept.
      */
+    // ── Versions ─────────────────────────────────────────────────────────────────────────────
+    public const VERSIONS_KEPT = 30;
+
+    /** The whole saved layout of a dashboard, in the shape save() accepts. */
+    public static function snapshot(Dashboard $d): array
+    {
+        $d->load(['sections', 'widgets']);
+        $wKeys = ['id', 'section_id', 'type_key', 'enabled', 'title', 'display', 'date_basis', 'date_range', 'filters', 'show_customer_count', 'show_comparison', 'comparison_period', 'colour', 'width', 'click_url', 'visible_roles', 'mobile_position', 'mobile_hidden', 'is_locked'];
+
+        return [
+            'name' => $d->name, 'purpose' => $d->purpose, 'settings' => (array) $d->settings,
+            'shared_roles' => (array) $d->shared_roles, 'shared_users' => (array) $d->shared_users,
+            'sections' => $d->sections->sortBy('sort_order')->map(fn ($s) => ['id' => $s->id, 'title' => $s->title, 'collapsed' => (bool) $s->is_collapsed, 'visible' => (bool) $s->is_visible])->values()->all(),
+            'widgets' => $d->widgets->sortBy('position')->map(fn ($w) => $w->only($wKeys))->values()->all(),
+        ];
+    }
+
+    /** Keeps the layout as it is now, before a change replaces it. Only the last VERSIONS_KEPT stay. */
+    public static function remember(Dashboard $d, ?User $by, string $summary): void
+    {
+        $snap = self::snapshot($d);
+        $last = DB::table('dashboard_versions')->where('dashboard_id', $d->id)->latest('id')->value('snapshot');
+        if ($last && json_decode($last, true) == json_decode(json_encode($snap), true)) {
+            return; // nothing changed since the last kept version
+        }
+        DB::table('dashboard_versions')->insert(['dashboard_id' => $d->id, 'snapshot' => json_encode($snap), 'summary' => mb_substr($summary, 0, 190), 'created_by' => $by?->id, 'created_at' => now()]);
+        $keep = DB::table('dashboard_versions')->where('dashboard_id', $d->id)->latest('id')->limit(self::VERSIONS_KEPT)->pluck('id');
+        DB::table('dashboard_versions')->where('dashboard_id', $d->id)->whereNotIn('id', $keep)->delete();
+    }
+
+    /** @return list<array{id:int, at:string, atText:string, by:?string, summary:?string, widgets:int, sections:int}> */
+    public static function versions(Dashboard $d): array
+    {
+        return DB::table('dashboard_versions')->leftJoin('users', 'users.id', '=', 'dashboard_versions.created_by')
+            ->where('dashboard_id', $d->id)->latest('dashboard_versions.id')->limit(self::VERSIONS_KEPT)
+            ->get(['dashboard_versions.id', 'dashboard_versions.created_at', 'dashboard_versions.summary', 'dashboard_versions.snapshot', 'users.name'])
+            ->map(function ($v) {
+                $snap = json_decode($v->snapshot, true) ?: [];
+                $at = \Illuminate\Support\Carbon::parse($v->created_at);
+
+                return ['id' => (int) $v->id, 'at' => $at->toIso8601String(), 'atText' => $at->copy()->timezone(TripTime::tz())->format('M j, g:i A'), 'ago' => $at->diffForHumans(),
+                    'by' => $v->name, 'summary' => $v->summary, 'name' => $snap['name'] ?? null, 'widgets' => count($snap['widgets'] ?? []), 'sections' => count($snap['sections'] ?? [])];
+            })->all();
+    }
+
     public static function save(Dashboard $d, array $data, User $by): Dashboard
     {
         $settings = self::cleanSettings((array) ($data['settings'] ?? []));
@@ -495,6 +542,10 @@ class Studio
                 $c = (new Context($user, $range, $global['from'] ?? null, $global['to'] ?? null, $filters))->withComparison($cmp);
                 try {
                     $r = Metrics::compute($def['key'], $c);
+                    if (isset($r['note']) && is_string($r['note'])) {
+                        // "1 payments" → "1 payment".
+                        $r['note'] = preg_replace('/(?<![\d.,])1 (payment|booking|lead|customer|trip|expense|seat|passenger|departure|hold|message|refund|enquiry|visit)s\b/', '1 $1', $r['note']);
+                    }
 
                     return ['period' => $r['period'] ?? ($def['kind'] === 'range' ? Metrics::periodLabel($c) : null)] + $r;
                 } catch (\Throwable $e) {

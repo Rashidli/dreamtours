@@ -7,7 +7,13 @@ use App\Models\Tour;
 use App\Models\TourDeparture;
 use App\Models\User;
 use App\Support\BookingMoney;
+use App\Models\Dashboard;
+use App\Models\DashboardAlertRule;
+use App\Support\DashboardStudio\AlertEngine;
 use App\Support\DashboardStudio\Catalog;
+use App\Support\DashboardStudio\Context;
+use App\Support\DashboardStudio\Studio;
+use Illuminate\Support\Facades\DB;
 use Database\Seeders\CmsPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -144,5 +150,78 @@ class DashboardQaTest extends TestCase
 
         $fresh = $this->actingAs($this->owner)->postJson(route('dashboard-studio.query'), ['widgets' => $widgets, 'global' => ['date_range' => 'all_time'], 'fresh' => true])->json('results');
         $this->assertEqualsWithDelta(1249.0, $fresh['fin_total_sales_value']['value'], 0.001, 'Refresh skips the cache');
+    }
+
+    /** QA round 1, bug 1: trip staff see alerts of their own trips only; lead alerts need lead access. */
+    public function test_trip_staff_see_only_alerts_of_their_own_trips(): void
+    {
+        $mine = $this->booking($this->niagara, '100.00', 4)->departure;
+        $this->booking($this->ottawa, '100.00', 4);
+        AlertEngine::evaluate(false);
+        $this->assertSame(2, collect(AlertEngine::visibleFor($this->owner))->firstWhere('key', 'alert_missing_tour_leader')['count']);
+
+        $role = Role::firstOrCreate(['name' => 'Tour Leader', 'guard_name' => 'web']);
+        $role->syncPermissions(Permission::whereIn('name', ['list-assigned-departures'])->get());
+        $driver = User::factory()->create();
+        $driver->assignRole($role);
+        DB::table('departure_staff')->insert(['tour_departure_id' => $mine->id, 'user_id' => $driver->id, 'role' => 'driver', 'created_at' => now(), 'updated_at' => now()]);
+        $groups = collect(AlertEngine::visibleFor($driver->fresh()));
+        $this->assertSame(1, $groups->firstWhere('key', 'alert_missing_tour_leader')['count'], 'only the trip this person works on');
+
+        $this->assertSame('marketing', AlertEngine::domain(DashboardAlertRule::where('key', 'alert_unanswered_lead')->first()));
+        // The owner previewing the role sees what an unassigned tour leader would: no trip alerts.
+        $this->actingAs($this->owner)->get(route('home', ['as_role' => 'Tour Leader']))->assertOk();
+        $this->assertNull(collect($this->actingAs($this->owner)->getJson(route('dashboard-studio.alerts', ['as_role' => 'Tour Leader']))->json('alerts'))->firstWhere('key', 'alert_missing_tour_leader'));
+    }
+
+    /** QA round 1, bug 2: hidden amounts are hidden in tables and notes too. */
+    public function test_hidden_amounts_cover_tables_and_notes(): void
+    {
+        $this->pay($this->booking($this->niagara, '480.00', -3), '480.00');
+        $r = $this->figures($this->owner, [['ref' => 't', 'type_key' => 'fin_profit_per_trip', 'display' => 'table'], ['ref' => 'n', 'type_key' => 'fin_net_profit']], ['mask' => true]);
+        $this->assertNotEmpty($r['t']['rows']);
+        foreach ($r['t']['rows'] as $row) {
+            $this->assertNull($row['sales']);
+            $this->assertNull($row['profit']);
+        }
+        $this->assertStringNotContainsString('$', (string) ($r['n']['note'] ?? ''));
+        $this->assertStringNotContainsString('480', json_encode($r));
+    }
+
+    /** QA round 1, bugs 3 and 4: net profit follows the trip filters; a year compares with the year before. */
+    public function test_net_profit_follows_filters_and_a_year_compares_with_last_year(): void
+    {
+        $this->pay($this->booking($this->niagara, '300.00', -3), '300.00');
+        $all = $this->figures($this->owner, [['ref' => 'n', 'type_key' => 'fin_net_profit']], ['date_range' => 'this_year']);
+        $none = $this->figures($this->owner, [['ref' => 'n', 'type_key' => 'fin_net_profit']], ['date_range' => 'this_year', 'location' => 999999]);
+        $this->assertSame(0.0, (float) $none['n']['value']);
+        $this->assertStringContainsString('0 trips run', $none['n']['note']);
+        $this->assertNotSame($all['n']['note'], $none['n']['note']);
+
+        $c = (new Context($this->owner, 'this_year'))->withComparison('previous_month');
+        $this->assertSame(now('America/Toronto')->subYear()->startOfYear()->toDateString(), $c->previous->fromDate());
+        $this->assertSame(now('America/Toronto')->subYear()->endOfYear()->toDateString(), $c->previous->toDate());
+        $q = (new Context($this->owner, 'last_month'));
+        $this->assertSame(now('America/Toronto')->subMonthNoOverflow()->startOfMonth()->toDateString(), $q->fromDate());
+    }
+
+    /** QA round 1, bug 5: every save keeps the earlier layout, which can be restored. */
+    public function test_an_earlier_version_can_be_restored(): void
+    {
+        Studio::ensureDefaults();
+        $d = Studio::createFromPreset('sales', $this->owner, false, 'Versioned');
+        $before = Studio::serialize($d, $this->owner);
+        $this->actingAs($this->owner)->putJson(route('dashboard-studio.update', $d), ['name' => 'Versioned v2', 'sections' => $before['sections'], 'widgets' => []])->assertOk();
+        $this->assertSame(0, $d->widgets()->count());
+
+        $versions = $this->actingAs($this->owner)->getJson(route('dashboard-studio.versions', $d))->assertOk()->json('versions');
+        $this->assertCount(1, $versions);
+        $this->assertSame(count($before['widgets']), $versions[0]['widgets']);
+        $this->actingAs($this->sales)->getJson(route('dashboard-studio.versions', $d))->assertForbidden();
+
+        $this->actingAs($this->owner)->postJson(route('dashboard-studio.versions.restore', [$d, $versions[0]['id']]))->assertOk();
+        $this->assertSame(count($before['widgets']), $d->widgets()->count());
+        $this->assertSame('Versioned', $d->fresh()->name);
+        $this->assertCount(2, Studio::versions($d), 'the replaced layout is kept too');
     }
 }

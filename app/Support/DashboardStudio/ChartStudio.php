@@ -62,7 +62,7 @@ class ChartStudio extends Metrics
     /** The guide's 12 recommended charts. [name, config, width, date range] */
     public const TEMPLATES = [
         'tpl_revenue_expenses' => ['Monthly revenue & expenses', ['source' => 'finance', 'metrics' => ['revenue', 'expenses'], 'group' => 'month', 'type' => 'bar'], 'w-xl', 'this_year'],
-        'tpl_booking_growth' => ['Booking volume growth', ['source' => 'bookings', 'metrics' => ['count'], 'group' => 'month', 'type' => 'area'], 'w-lg', 'this_year'],
+        'tpl_booking_growth' => ['Booking volume growth', ['source' => 'bookings', 'metrics' => ['count'], 'group' => 'month', 'type' => 'line', 'compare_year' => true], 'w-lg', 'this_year'],
         'tpl_profitable_tours' => ['Most profitable tours', ['source' => 'finance', 'metrics' => ['profit'], 'group' => 'tour', 'type' => 'bar', 'limit' => 10], 'w-lg', 'this_year'],
         'tpl_leads_channel' => ['Leads by channel', ['source' => 'leads', 'metrics' => ['count'], 'group' => 'source', 'type' => 'donut'], 'w-md', 'this_year'],
         'tpl_fleet_occupancy' => ['Occupancy by departure', ['source' => 'occupancy', 'metrics' => ['occupancy'], 'group' => 'departure', 'type' => 'bar', 'threshold' => 60, 'limit' => 15], 'w-xl', 'next_30_days'],
@@ -92,6 +92,9 @@ class ChartStudio extends Metrics
         $picked = array_slice(array_values(array_filter($picked, fn ($m) => $metrics[$m][1] === $unit)), 0, 3); // one axis: one unit
         $type = array_key_exists($in['type'] ?? '', self::TYPES) ? $in['type'] : 'bar';
         $group = in_array($in['group'] ?? '', $groups, true) ? $in['group'] : $groups[0];
+        if (in_array($type, ['pie', 'donut'], true)) {
+            $picked = array_slice($picked, 0, 1); // a pie shows the shares of one measure
+        }
 
         return array_filter([
             'source' => $source, 'metrics' => $picked, 'group' => $group, 'type' => $type,
@@ -100,6 +103,8 @@ class ChartStudio extends Metrics
             'threshold' => isset($in['threshold']) && is_numeric($in['threshold']) && $in['threshold'] !== '' ? max(0, min(100000, (float) $in['threshold'])) : null,
             'days' => isset($in['days']) && is_numeric($in['days']) ? max(1, min(365, (int) $in['days'])) : null,
             'show_values' => !empty($in['show_values']), 'show_percent' => !empty($in['show_percent']), 'show_legend' => !array_key_exists('show_legend', $in) || !empty($in['show_legend']),
+            // A second line for the same months a year earlier: one measure over time, lines / areas / bars.
+            'compare_year' => !empty($in['compare_year']) && count($picked) === 1 && in_array($group, ['day', 'week', 'month'], true) && in_array($type, ['line', 'area', 'bar'], true) && $source !== 'forecast',
         ], fn ($v) => $v !== null);
     }
 
@@ -189,6 +194,29 @@ class ChartStudio extends Metrics
                 $s['data'] = array_map(fn ($i) => $s['data'][$i], $order);
             }
             unset($s);
+        }
+        if (!empty($cfg['compare_year']) && $timeGroup && count($series) === 1) {
+            // The same buckets one year earlier, matched by position (Jan ↔ Jan).
+            $p = clone $c;
+            $p->from = $c->from->copy()->subYear();
+            $p->to = $c->to->copy()->subYear();
+            $prevFacts = match ($cfg['source']) {
+                'bookings' => self::bookingFacts($p, $cfg), 'payments' => self::paymentFacts($p), 'leads' => self::leadFacts($p),
+                'occupancy' => self::occupancyFacts($p), 'expenses' => self::expenseFacts($p), 'finance' => self::financeFacts($p),
+                'marketing' => self::marketingFacts($p), default => [],
+            };
+            $prevKeys = self::buckets($from->subYear(), $to->subYear(), $group);
+            $prevGrouped = [];
+            foreach ($prevFacts as $f) {
+                if (($k = self::groupKey($f, $group)) !== null) {
+                    $prevGrouped[$k][] = $f;
+                }
+            }
+            $m = $cfg['metrics'][0];
+            $thisYear = $c->rangeKey === 'this_year';
+            $series[0]['label'] = $thisYear ? 'This year' : $series[0]['label'];
+            $series[] = ['key' => $m.'_last_year', 'label' => $thisYear ? 'Last year' : 'Same period last year', 'unit' => $metrics[$m][1],
+                'data' => array_map(fn ($i) => isset($prevKeys[$i]) ? self::aggregate($cfg['source'], $m, $prevGrouped[$prevKeys[$i]] ?? []) : null, array_keys($keys))];
         }
         $labels = self::labels($keys, $group, $facts);
         $unit = $series[0]['unit'];

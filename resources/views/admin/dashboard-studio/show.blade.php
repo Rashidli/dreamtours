@@ -26,7 +26,7 @@
         <button type="button" class="ds-icon-btn" x-bind:class="{ 'is-on': s.hide_money }" x-show="boot.can.money" x-on:click="s.hide_money = !s.hide_money" x-bind:aria-pressed="s.hide_money" x-bind:title="s.hide_money ? 'Show amounts' : 'Hide financial amounts (privacy mode)'"><i x-bind:class="s.hide_money ? 'ri-eye-off-line' : 'ri-eye-line'"></i><span class="visually-hidden">Hide financial amounts</span></button>
         <button type="button" class="ds-icon-btn" x-on:click="s.appearance = dark ? 'light' : 'dark'" x-bind:title="dark ? 'Light mode' : 'Dark mode'"><i x-bind:class="dark ? 'ri-sun-line' : 'ri-moon-line'"></i><span class="visually-hidden">Toggle dark mode</span></button>
         <button type="button" class="ds-icon-btn" x-on:click="query(true)" title="Refresh figures"><i class="ri-refresh-line" x-bind:class="{ 'ri-spin': loading }"></i><span class="visually-hidden">Refresh</span></button>
-        <a class="ds-icon-btn" href="{{ route('home.classic') }}" title="Classic view: the earlier fixed dashboard"><i class="ri-history-line"></i><span class="visually-hidden">Classic view</span></a>
+        <a class="ds-icon-btn" href="{{ route('home.classic') }}" title="Classic view: the earlier fixed dashboard"><i class="ri-layout-2-line"></i><span class="visually-hidden">Classic view</span></a>
         <button type="button" class="ds-btn" x-on:click="exportCsv()" title="Download the figures on screen as a spreadsheet (CSV)"><i class="ri-download-2-line"></i> Export</button>
         <button type="button" class="ds-btn ds-btn-primary" x-show="!boot.preview" x-on:click="ui.panel ? done() : (ui.panel = true)"><i class="ri-equalizer-line"></i> <span x-text="ui.panel ? 'Close settings' : 'Customize dashboard'"></span></button>
       </div>
@@ -59,7 +59,8 @@
       </select>
       <span class="ds-spacer"></span>
       <span class="ds-stamp" x-text="loading ? 'Loading…' : updatedText()"></span>
-      <button type="button" class="ds-btn" x-bind:class="{ 'is-on': ui.edit }" x-on:click="canEdit ? (ui.edit = !ui.edit) : readOnly()" x-bind:aria-pressed="ui.edit"><i class="ri-layout-grid-line"></i> <span x-text="ui.edit ? 'Done editing' : 'Edit layout'"></span></button>
+      <button type="button" class="ds-btn" x-show="!boot.preview" x-bind:class="{ 'is-on': ui.edit }" x-on:click="canEdit ? (ui.edit = !ui.edit) : readOnly()" x-bind:aria-pressed="ui.edit"><i class="ri-layout-grid-line"></i> <span x-text="ui.edit ? 'Done editing' : 'Edit layout'"></span></button>
+      <button type="button" class="ds-btn" x-show="(ui.edit || ui.panel) && canEdit && undoStack.length" x-on:click="undo()" title="Undo the last change (Ctrl+Z)"><i class="ri-arrow-go-back-line"></i> Undo</button>
     </div>
 
     <template x-if="ui.edit">
@@ -101,14 +102,14 @@
               <button type="button" class="ds-alert-main" x-on:click="alertsOpen[g.rule_id] = !alertsOpen[g.rule_id]" x-bind:aria-expanded="!!alertsOpen[g.rule_id]">
                 <span class="ds-alert-dot" aria-hidden="true"></span>
                 <span class="ds-prio-pill" x-text="g.priorityLabel"></span>
-                <span class="ds-alert-text"><strong x-text="alertHeadline(g)"></strong> <small x-show="g.summary" x-text="'(' + g.name + ': ' + g.summary + ')'"></small></span>
+                <span class="ds-alert-text"><strong x-text="alertHeadline(g)"></strong> <small x-show="g.summary" x-text="'· ' + g.summary"></small></span>
               </button>
               <template x-if="g.action"><a class="ds-alert-go" x-bind:href="g.action.url"><span x-text="g.action.label"></span> <i class="ri-arrow-right-line"></i></a></template>
               <ul class="ds-alert-items" x-show="alertsOpen[g.rule_id]">
                 <template x-for="item in g.items" :key="item.id">
                   <li>
                     <div class="txt"><a x-bind:href="item.url || '#'" x-text="item.label"></a><small x-text="item.message"></small></div>
-                    <button type="button" x-on:click="dismissAlert(item)" title="Hide until the situation changes" aria-label="Hide this alert"><i class="ri-close-line"></i></button>
+ <button type="button" x-show="!boot.preview" x-on:click="dismissAlert(item)" title="Hide until the situation changes" aria-label="Hide this alert"><i class="ri-close-line"></i></button>
                   </li>
                 </template>
                 <template x-if="g.count > g.items.length"><li class="ds-help" x-text="'and ' + (g.count - g.items.length) + ' more'"></li></template>
@@ -124,6 +125,7 @@
             <button type="button" class="ds-section-toggle" x-on:click="section.collapsed = !section.collapsed" x-bind:aria-expanded="!section.collapsed"><i class="ri-arrow-down-s-line"></i><span x-text="section.title"></span></button>
             <span class="ds-count" x-text="visibleWidgets(section).length + (visibleWidgets(section).length === 1 ? ' widget' : ' widgets')"></span>
             <template x-if="ui.edit && !section.visible"><span class="ds-chip muted">Hidden section</span></template>
+            <template x-if="canEdit && visibleWidgets(section).some((w) => w.type_key === 'custom_chart')"><button type="button" class="ds-head-link" style="margin-left:auto" x-on:click="ui.addTo = section.id; ui.panel = true; ui.tab = 'charts'"><i class="ri-add-line"></i> <span>Add chart</span></button></template>
           </div>
           <div class="ds-grid" x-show="!section.collapsed">
             <template x-for="w in visibleWidgets(section)" :key="w.ref">
@@ -137,7 +139,7 @@
                   <div class="ds-card-title"><span x-text="title(w)"></span>
                     <small x-show="results[w.ref]?.period && (w.type_key === 'custom_chart' || (w.date_range && w.date_range !== 'default' && w.date_range !== filters.date_range))" x-text="w.type_key === 'custom_chart' ? chartSubtitle(w) : results[w.ref]?.period"></small>
                   </div>
-                  <div class="ds-card-tools">
+                  <div class="ds-card-tools" x-show="!boot.preview">
                     <template x-if="ui.edit && !locked"><button type="button" class="ds-handle" title="Drag to move" aria-hidden="true" tabindex="-1"><i class="ri-drag-move-2-line"></i></button></template>
                     <button type="button" x-on:click.stop="canEdit ? startModal(w) : readOnly()" x-bind:title="'Settings for ' + title(w)"><i class="ri-settings-3-line"></i><span class="visually-hidden">Widget settings</span></button>
                   </div>
@@ -157,20 +159,20 @@
                         <template x-if="w.display === 'progress_bar' || w.display === 'percentage_card'"><div class="ds-progress" role="progressbar" x-bind:aria-valuenow="Math.round(progress(w))" aria-valuemin="0" aria-valuemax="100"><span x-bind:style="'width:' + progress(w) + '%'"></span></div></template>
                         <div class="ds-note">
                           <template x-if="w.show_customer_count && results[w.ref].customers != null"><span x-text="results[w.ref].customers + ' customers · '"></span></template>
-                          <span x-text="results[w.ref].note || ''"></span>
-                          <template x-if="delta(w)"><span x-text="(results[w.ref].note || (w.show_customer_count && results[w.ref].customers != null) ? ' · ' : '') + delta(w).label + ' (' + delta(w).prev + ')'"></span></template>
+                          <span x-text="noteText(w)"></span>
+                          <template x-if="delta(w)"><span x-text="(noteText(w) || (w.show_customer_count && results[w.ref].customers != null) ? ' · ' : '') + delta(w).label + ' (' + delta(w).prev + ')'"></span></template>
                         </div>
                       </div>
                     </template>
                     <template x-if="w.type_key === 'custom_chart' && w.display !== 'table'"><div x-html="chartHtml(w)"></div></template>
                     <template x-if="w.type_key === 'custom_chart' && w.display === 'table'"><div x-html="chartTableHtml(w)"></div></template>
-                    <template x-if="w.type_key === 'custom_chart' && results[w.ref].note"><div class="ds-note" x-text="results[w.ref].note"></div></template>
+                    <template x-if="w.type_key === 'custom_chart' && noteText(w)"><div class="ds-note" x-text="noteText(w)"></div></template>
                     <template x-if="w.display === 'collection_bar'"><div x-html="collectionHtml(w)"></div></template>
                     <template x-if="w.display === 'list'"><div x-html="listHtml(w)"></div></template>
                     <template x-if="w.display === 'table'"><div x-html="tableHtml(w)"></div></template>
                     <template x-if="w.display === 'bar_chart'"><div x-html="barsHtml(w)"></div></template>
                     <template x-if="w.display === 'donut_chart' || w.display === 'pie_chart'"><div x-html="donutHtml(w, w.display === 'pie_chart')"></div></template>
-                    <template x-if="['list','table','bar_chart','donut_chart','pie_chart'].includes(w.display) && results[w.ref].note"><div class="ds-note" x-text="results[w.ref].note"></div></template>
+                    <template x-if="['list','table','bar_chart','donut_chart','pie_chart'].includes(w.display) && noteText(w)"><div class="ds-note" x-text="noteText(w)"></div></template>
                   </div>
                 </template>
 
@@ -300,7 +302,7 @@
           <label class="ds-switch-row" x-show="boot.can.money"><span class="txt"><strong>Hide financial amounts</strong><span>Shows •••• instead of money (for screen sharing)</span></span><span class="ds-switch"><input type="checkbox" x-model="s.hide_money"><span></span></span></label>
           <label class="ds-switch-row"><span class="txt"><strong>Show zero values</strong><span>Off: cards with 0 are hidden</span></span><span class="ds-switch"><input type="checkbox" x-model="s.show_zero"><span></span></span></label>
           <label class="ds-switch-row"><span class="txt"><strong>Hide empty sections</strong><span>Sections with nothing to show collapse away</span></span><span class="ds-switch"><input type="checkbox" x-model="s.hide_empty_sections"><span></span></span></label>
-          <label class="ds-switch-row"><span class="txt"><strong>Show quick actions</strong><span>Shortcut buttons above the filters</span></span><span class="ds-switch"><input type="checkbox" x-model="s.show_quick_actions"><span></span></span></label>
+          <label class="ds-switch-row"><span class="txt"><strong>Show quick actions</strong><span>Shortcut buttons under the filters</span></span><span class="ds-switch"><input type="checkbox" x-model="s.show_quick_actions"><span></span></span></label>
           <label class="ds-switch-row"><span class="txt"><strong>Show "Needs attention"</strong><span>Open alerts at the top of this dashboard</span></span><span class="ds-switch"><input type="checkbox" x-model="s.show_alerts"><span></span></span></label>
           <label class="ds-switch-row"><span class="txt"><strong>Remember last filters</strong><span>Keep my date range and filters next time</span></span><span class="ds-switch"><input type="checkbox" x-model="s.remember_filters"><span></span></span></label>
         </div>
@@ -383,7 +385,7 @@
       <div x-show="ui.tab === 'actions'">
         <div class="ds-box">
           <h3 class="ds-box-title"><i class="ri-flashlight-line"></i> Quick actions</h3>
-          <p class="ds-help" style="margin:-4px 0 10px">Shortcut buttons above the filters. Pick which show, their order, names and colours. Each person only sees the actions they are allowed to do.</p>
+          <p class="ds-help" style="margin:-4px 0 10px">Shortcut buttons under the filters. Pick which show, their order, names and colours. Each person only sees the actions they are allowed to do.</p>
           <label class="ds-switch-row"><span class="txt"><strong>Show quick actions</strong></span><span class="ds-switch"><input type="checkbox" x-model="s.show_quick_actions"><span></span></span></label>
         </div>
         <ul class="ds-order-list">
@@ -513,7 +515,7 @@
           <div>
             <div class="ds-role-head">
               <div><strong x-text="accessRole().name"></strong>
-                <span x-text="(accessRole().users === 1 ? '1 person' : accessRole().users + ' people') + ' · ' + (accessRole().guide ? 'recommended settings of a ' + accessRole().guide : 'not in the guide: follows its permissions')"></span></div>
+                <span x-text="(accessRole().users === 1 ? '1 person' : accessRole().users + ' people') + ' · ' + (accessRole().guide ? 'recommended settings for ' + accessRole().guide + ' roles' : 'not in the guide: follows its permissions')"></span></div>
               <a class="ds-mini-btn" x-bind:href="previewUrl(accessRole().name)"><i class="ri-eye-line"></i> Preview as this role</a>
             </div>
             <ul class="ds-access-list">
@@ -577,6 +579,22 @@
             </li>
           </template>
         </ul>
+        <div class="ds-box" x-show="canEdit">
+          <h3 class="ds-box-title"><i class="ri-history-line"></i> Version history</h3>
+          <p class="ds-help" style="margin:0 0 10px">The layout of "<span x-text="dash.name"></span>" is kept before every save, reset and restore (last 30). Restore puts an earlier one back.</p>
+          <template x-if="versions === null"><button type="button" class="ds-mini-btn" x-on:click="loadVersions()" x-bind:disabled="versionsLoading"><i class="ri-time-line"></i> <span x-text="versionsLoading ? 'Loading…' : 'Show earlier versions'"></span></button></template>
+          <template x-if="versions !== null && !versions.length"><p class="ds-help" style="margin:0">No earlier versions yet. One is kept the next time you save.</p></template>
+          <template x-if="versions && versions.length">
+            <ul class="ds-version-list">
+              <template x-for="v in versions" :key="v.id">
+                <li>
+                  <div class="txt"><strong x-text="v.atText"></strong><span x-text="(v.by ? v.by + ' · ' : '') + v.sections + ' sections · ' + v.widgets + ' widgets' + (v.summary ? ' · ' + v.summary.toLowerCase() : '')"></span></div>
+                  <button type="button" class="ds-mini-btn" x-on:click="restoreVersion(v)"><i class="ri-restart-line"></i> Restore</button>
+                </li>
+              </template>
+            </ul>
+          </template>
+        </div>
         <div class="ds-box">
           <h3 class="ds-box-title"><i class="ri-add-box-line"></i> New dashboard</h3>
           <div class="ds-fields">
@@ -601,6 +619,7 @@
     <div class="ds-panel-foot">
       <button type="button" class="ds-mini-btn" x-on:click="resetDefaults()" x-show="canEdit">Reset defaults</button>
       <span class="ds-spacer"></span>
+      <button type="button" class="ds-mini-btn" x-show="canEdit" x-on:click="undo()" x-bind:disabled="!undoStack.length" title="Undo the last change (Ctrl+Z)"><i class="ri-arrow-go-back-line"></i> Undo</button>
       <span class="ds-dirty" x-show="dirty && canEdit">Unsaved changes</span>
       <button type="button" class="ds-btn ds-btn-primary" x-on:click="save()" x-bind:disabled="!canEdit || !dirty || ui.saving"><i class="ri-check-line"></i> <span x-text="ui.saving ? 'Saving…' : 'Save changes'"></span></button>
       <button type="button" class="ds-btn ds-btn-dark" x-on:click="done()">Done</button>
@@ -633,8 +652,8 @@
                     <template x-for="src in boot.chartMeta.sources.filter(x => x.metrics.some(m => m.allowed))" :key="src.key"><option x-bind:value="src.key" x-text="src.label" x-bind:selected="src.key === modalCopy.filters.chart.source"></option></template>
                   </select><div class="ds-help" x-text="chartSource(modalCopy.filters.chart.source).note"></div></div>
                 <div class="ds-field"><label>Chart type</label>
-                  <select class="ds-select" x-model="modalCopy.filters.chart.type"><template x-for="(label, key) in boot.chartMeta.types" :key="key"><option x-bind:value="key" x-text="label" x-bind:selected="key === modalCopy.filters.chart.type"></option></template></select></div>
-                <div class="ds-field full"><label>Measure (up to 3, same unit)</label>
+                  <select class="ds-select" x-model="modalCopy.filters.chart.type" x-on:change="chartTypeChanged(modalCopy.filters.chart)"><template x-for="(label, key) in boot.chartMeta.types" :key="key"><option x-bind:value="key" x-text="label" x-bind:selected="key === modalCopy.filters.chart.type"></option></template></select></div>
+                <div class="ds-field full"><label x-text="maxMetrics(modalCopy.filters.chart) === 1 ? 'Measure (pie and donut show one)' : 'Measure (up to 3, same unit)'">Measure (up to 3, same unit)</label>
                   <div class="ds-roles">
                     <template x-for="m in chartMetrics(modalCopy.filters.chart)" :key="m.key">
                       <label x-bind:style="m.allowed && m.sameUnit ? '' : 'opacity:.45'"><input type="checkbox" x-bind:checked="modalCopy.filters.chart.metrics.includes(m.key)" x-bind:disabled="!m.allowed || !m.sameUnit" x-on:change="toggleMetric(modalCopy.filters.chart, m.key)"> <span x-text="m.label"></span></label>
@@ -651,6 +670,7 @@
                 <div class="ds-field" x-show="modalCopy.filters.chart.source === 'bookings'"><label>Bookings</label>
                   <select class="ds-select" x-model="modalCopy.filters.chart.status"><option value="all">All</option><option value="active">Not cancelled</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option></select></div>
                 <label class="ds-switch-row full"><span class="txt"><strong>Show values</strong><span>Numbers on bars and points</span></span><span class="ds-switch"><input type="checkbox" x-model="modalCopy.filters.chart.show_values"><span></span></span></label>
+                <label class="ds-switch-row full" x-show="modalCopy.filters.chart.metrics.length === 1 && ['day','week','month'].includes(modalCopy.filters.chart.group) && ['line','area','bar'].includes(modalCopy.filters.chart.type)"><span class="txt"><strong>Compare with last year</strong><span>A second line for the same months a year earlier</span></span><span class="ds-switch"><input type="checkbox" x-model="modalCopy.filters.chart.compare_year" x-on:change="liveModal()"><span></span></span></label>
                 <label class="ds-switch-row full"><span class="txt"><strong>Show percentage share</strong><span>In tooltips</span></span><span class="ds-switch"><input type="checkbox" x-model="modalCopy.filters.chart.show_percent"><span></span></span></label>
                 <label class="ds-switch-row full"><span class="txt"><strong>Show legend</strong><span>For charts with two or three measures</span></span><span class="ds-switch"><input type="checkbox" x-model="modalCopy.filters.chart.show_legend"><span></span></span></label>
               </div>

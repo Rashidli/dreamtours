@@ -135,6 +135,10 @@ class DashboardStudioController extends Controller
             'global.compare' => ['nullable', 'string', 'max:30'],
             'global.mask' => ['nullable', 'boolean'],
             'fresh' => ['nullable', 'boolean'],
+        ], [
+            'global.to.after_or_equal' => 'The end date is before the start date.',
+            'global.from.date' => 'The start date is not a valid date.',
+            'global.to.date' => 'The end date is not a valid date.',
         ]);
         $global = (array) $request->input('global', []); // validate() keeps only the listed sub-keys
         $global = [
@@ -208,6 +212,7 @@ class DashboardStudioController extends Controller
         abort_unless(Studio::canEdit($user, $dashboard), 403, $dashboard->isPersonal() ? 'This is someone else\'s dashboard.' : 'Only managers with "Manage dashboards" can change company dashboards. Clone it to make your own.');
         $request->validate(['name' => ['required', 'string', 'max:120'], 'settings' => ['nullable', 'array'], 'sections' => ['nullable', 'array'], 'widgets' => ['nullable', 'array']]);
         $before = ['widgets' => $dashboard->widgets()->count(), 'sections' => $dashboard->sections()->count()];
+        Studio::remember($dashboard, $user, 'Before a save');
         $saved = Studio::save($dashboard, $request->all(), $user);
         if ($request->boolean('make_default') && !$saved->isPersonal() && Access::canManage($user)) {
             DB::transaction(function () use ($saved) {
@@ -236,10 +241,34 @@ class DashboardStudioController extends Controller
     public function reset(Request $request, Dashboard $dashboard): JsonResponse
     {
         abort_unless(Studio::canEdit($request->user(), $dashboard), 403);
+        Studio::remember($dashboard, $request->user(), 'Before a reset to defaults');
         Studio::resetToPreset($dashboard);
         Activity::record('updated', $dashboard, ['reset' => 'to preset']);
 
         return response()->json(['dashboard' => Studio::serialize($dashboard->fresh(), $request->user())]);
+    }
+
+    /** Earlier versions of a dashboard (kept before each save and reset). */
+    public function versions(Request $request, Dashboard $dashboard): JsonResponse
+    {
+        abort_unless(Studio::canEdit($request->user(), $dashboard), 403);
+
+        return response()->json(['versions' => Studio::versions($dashboard)]);
+    }
+
+    /** Puts an earlier version back; the layout it replaces is kept as a version too, so a restore can be undone. */
+    public function restoreVersion(Request $request, Dashboard $dashboard, int $version): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless(Studio::canEdit($user, $dashboard), 403);
+        $row = DB::table('dashboard_versions')->where('dashboard_id', $dashboard->id)->where('id', $version)->first();
+        abort_unless($row, 404);
+        $snap = json_decode($row->snapshot, true) ?: [];
+        Studio::remember($dashboard, $user, 'Before restoring the version of '.\Illuminate\Support\Carbon::parse($row->created_at)->timezone(\App\Support\TripTime::tz())->format('M j, g:i A'));
+        $saved = Studio::save($dashboard, $snap, $user);
+        Activity::record('updated', $saved, ['restored_version' => $version]);
+
+        return response()->json(['dashboard' => Studio::serialize($saved->fresh(), $user), 'versions' => Studio::versions($saved), 'message' => 'Earlier version restored']);
     }
 
     /** Remember the chosen dashboard and (when the dashboard asks for it) the last filters. */
@@ -308,7 +337,7 @@ class DashboardStudioController extends Controller
         $visible = collect(AlertEngine::visibleFor($user, false))->flatMap(fn ($g) => collect($g['items'])->pluck('id'));
         abort_unless($event->status === 'active' && $visible->contains($event->id), 404);
         AlertEngine::dismiss($event, $user);
-        Activity::record('dismissed_alert', null, ['alert' => $event->rule?->name, 'item' => $event->label]);
+        Activity::record('dismissed_alert', null, ['alert' => $event->rule?->name, 'item' => $event->label], null, trim(($event->rule?->name ?? 'Alert').': '.$event->label));
 
         return response()->json(['ok' => true, 'alerts' => AlertEngine::visibleFor($user)]);
     }
@@ -317,7 +346,7 @@ class DashboardStudioController extends Controller
     {
         abort_unless(Access::canManage($request->user()), 403);
         $rule = DashboardAlertRule::create(AlertEngine::cleanRule($request->all()) + ['updated_by' => $request->user()->id]);
-        Activity::record('created', null, ['alert_rule' => $rule->name]);
+        Activity::record('created', null, ['alert_rule' => $rule->name], null, $rule->name.' alert rule');
 
         return $this->afterRuleChange($request, $rule, 201);
     }
@@ -331,7 +360,7 @@ class DashboardStudioController extends Controller
         }
         $before = $rule->only(['enabled', 'priority', 'email_notification']);
         $rule->update($data + ['updated_by' => $request->user()->id]);
-        Activity::record('updated', null, ['alert_rule' => $rule->name, 'before' => $before, 'after' => $rule->only(['enabled', 'priority', 'email_notification'])]);
+        Activity::record('updated', null, ['alert_rule' => $rule->name, 'before' => $before, 'after' => $rule->only(['enabled', 'priority', 'email_notification'])], null, $rule->name.' alert rule');
 
         return $this->afterRuleChange($request, $rule);
     }
@@ -340,7 +369,7 @@ class DashboardStudioController extends Controller
     {
         abort_unless(Access::canManage($request->user()), 403);
         abort_if((bool) $rule->key, 422, 'The 17 standard rules cannot be deleted; switch them off instead.');
-        Activity::record('deleted', null, ['alert_rule' => $rule->name]);
+        Activity::record('deleted', null, ['alert_rule' => $rule->name], null, $rule->name.' alert rule');
         $rule->delete(); // its alert history goes with it; CRM records are untouched
 
         return response()->json(['ok' => true, 'alerts' => AlertEngine::visibleFor($request->user()), 'rules' => $this->rules($request->user())]);
