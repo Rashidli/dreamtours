@@ -40,6 +40,7 @@ class Metrics
         if (!$w || !method_exists(self::class, $method)) {
             return ['unavailable' => 'Unknown widget'];
         }
+        self::$linkScope = self::linkScope($c);
         $out = self::$method($c) + ['unit' => $w['unit']];
         if (isset($out['unavailable'])) {
             return $out;
@@ -174,9 +175,33 @@ class Metrics
         return ($n < 0 ? '-' : '').'$'.number_format(abs($n), fmod($n, 1.0) == 0.0 ? 0 : 2);
     }
 
+    /** The dashboard / widget filters a card's link carries, so the list opens the same rows (set per widget). */
+    protected static array $linkScope = [];
+
+    protected static function linkScope(Context $c): array
+    {
+        return [
+            'categories' => array_values(array_unique(array_filter(array_map('intval', array_merge((array) $c->option('categories', []), [$c->option('category')]))))),
+            'location' => (int) $c->option('location'),
+        ];
+    }
+
     protected static function url(string $route, array $params = []): ?string
     {
-        return \Route::has($route) ? route($route, array_filter($params, fn ($v) => $v !== null && $v !== '')) : null;
+        if (!\Route::has($route)) {
+            return null;
+        }
+        $cats = self::$linkScope['categories'] ?? [];
+        $point = self::$linkScope['location'] ?? 0;
+        if (in_array($route, ['bookings.index', 'payments.index'], true)) {
+            $params += ['category' => $cats ?: null, 'departure_point' => $point ?: null];
+        } elseif ($route === 'tours.index' && $cats) {
+            $params += ['category_id' => $cats];
+        } elseif ($route === 'finance.index' && count($cats) === 1) {
+            $params += ['category' => $cats[0]];
+        }
+
+        return route($route, array_filter($params, fn ($v) => $v !== null && $v !== '' && $v !== []));
     }
 
     private static function bookedRange(Context $c): array { return ['booked_from' => $c->fromDate(), 'booked_to' => $c->toDate()]; }
@@ -558,7 +583,7 @@ class Metrics
     {
         $f = self::tripFinance($c);
 
-        return ['value' => self::money($f['projected']), 'note' => $f['trips'].' trips · sales '.self::moneyText($f['booked']).' · costs '.self::moneyText(Money::add($f['expenses'], $f['commissions'])), 'url' => self::url('finance.index', ['from' => $c->fromDate(), 'to' => $c->toDate()])];
+        return ['value' => self::money($f['projected']), 'note' => $f['trips'].' trips incl. upcoming · sales '.self::moneyText($f['booked']).' · costs '.self::moneyText(Money::add($f['expenses'], $f['commissions'])), 'url' => self::url('finance.index', ['from' => $c->fromDate(), 'to' => $c->toDate()])];
     }
 
     private static function m_fin_net_profit(Context $c): array
@@ -570,11 +595,11 @@ class Metrics
                 ->where('tour_departures.departs_at', '<', TripTime::now())->pluck('tour_departures.id')->all();
             $left = Finance::sum(Finance::forDepartures($ids));
 
-            return ['value' => self::money($left['cash_position']), 'note' => count($ids).' trips run · overhead not included', 'url' => $url];
+            return ['value' => self::money($left['cash_position']), 'note' => 'Only trips already run ('.count($ids).') · overhead not included', 'url' => $url];
         }
         $d = Finance::dashboard(['from' => $c->fromDate(), 'to' => $c->toDate()]);
 
-        return ['value' => self::money($d['net_profit']), 'note' => $d['trips_left'].' trips run · overhead '.self::moneyText($d['overhead']), 'url' => $url];
+        return ['value' => self::money($d['net_profit']), 'note' => 'Only trips already run ('.$d['trips_left'].') · less overhead '.self::moneyText($d['overhead']), 'url' => $url];
     }
 
     private static function m_fin_profit_margin(Context $c): array

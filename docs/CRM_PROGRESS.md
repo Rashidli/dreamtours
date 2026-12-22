@@ -554,3 +554,23 @@ Hesabat: `/root/uploads/qa-report.pdf`.
   - Mesaj detalında ardıcıl boş sətirlər birə endirilir. Bu yalnız göstərişə aiddir, saxlanan məlumat dəyişmir.
 - **Alerts-dəki "Website error"-lar köhnədir.** Bunlar ya test skriptlərindən qalıb, ya da artıq düzəldilib (instalment email `6c483f6`-da, waiver səhifələri 200 qaytarır). Siyahıdan "Mark done" ilə bağlana bilər.
 - **Testlər.** Tam dəst: 375 keçdi, 12 köhnə uğursuz test.
+
+### Dashboard sənədlərlə tutuşdurma QA-sı (brauzer extension): 7 səhv → düzəldildi (2026-12-22)
+- **Sahibkarın qərarı:** Net profit yalnız baş tutmuş turlar üzrə hesablanır ("qərar baş tutmuş turlar olsun ancaq"). Kartda "Only trips already run (N) · less overhead" yazılır, Gross profit-də isə "incl. upcoming".
+- **Received vs outstanding:** "Total" qruplaşmasında pie/donut hər metrikanı ayrıca dilim kimi göstərir.
+- **Lock layout:** bütün yerləşdirmə əməliyyatlarını bağlayır (ox, en, bölmə, Disable, Remove, Duplicate, əlavə). Kartda "Layout locked" yazılır.
+- **Kartın keçidi filtrləri saxlayır.** Yeni `App\Support\ListScope` köməkçisi əlavə olundu. Bookings və Payments siyahıları `category[]` və `departure_point` filtrlərini qəbul edir və onları chip kimi göstərir. Dashboard bu filtrləri keçidə özü əlavə edir. Tours üçün `category_id[]`, Finance üçün tək `category` ötürülür.
+- **Payments → "Of which overdue":** yalnız vaxtı keçmiş hissəni göstərir (dashboard ilə eyni), ümumi qalıq altda ayrıca yazılır.
+- **Faizin rəngi:** yaxşı/pis dəyişikliyə bağlıdır, kartın rənginə yox.
+- **Switch-lər:** "Show comparison" switch-i düzəldi. Qaranlıq rejimin switch qaydası artıq yanılı vəziyyəti üstələmir.
+- **Əlavə düzəlişlər:**
+  - Seat hold və Registration link sürətli düymələri standart olaraq aktivdir. Staging-də Owner dashboard (id 1) da yeniləndi.
+  - Automatic refresh-də "Custom…" seçimi var (1–240 dəqiqə).
+  - Compact mode-da kartın boşluğu 8px oldu.
+  - Studio tabı URL-də (`?tab=`) saxlanır, hər tab yuxarıdan açılır.
+- **Hələ edilməyib (sənəddə var):**
+  - widget filtrləri: istiqamət, ödəniş statusu, konkret tur, valyuta;
+  - Calendar və Line görünüşü adi widget-lərdə;
+  - USD/EUR/GBP məzənnələri (açıq sual: əl ilə, yoxsa avtomatik mənbədən);
+  - 7 sənəd kateqoriyası (açıq sual: Ski & Winter və City Break yaradılsınmı).
+- **Testlər.** `DashboardQaRound3Test` (2 test). Tam dəst: 377 keçdi, 12 köhnə uğursuz test.

@@ -77,6 +77,9 @@
         this.alertsFolded = folded === null ? this.narrow : folded === '1';
         this.applyFilterDefaults(true);
         if (boot.tab) { this.ui.panel = true; this.ui.tab = boot.tab; }
+        // The open Studio tab is in the address (?tab=…) so a reload or a shared link opens it; each tab starts at its top.
+        this.$watch('ui.tab', () => { this.syncTabUrl(); const body = document.querySelector('.ds-panel-body'); if (body) body.scrollTop = 0; });
+        this.$watch('ui.panel', () => this.syncTabUrl());
         this.ui.addTo = this.dash.sections[0]?.id ?? '';
         this.query();
         this.setupRefresh();
@@ -158,6 +161,16 @@
       setTheme(theme) { if (window.adminTheme) window.adminTheme.set(theme); },
       get rootClass() { return { 'ds-dark': this.dark, 'ds-compact': this.s.compact, 'settings-open': this.ui.panel, 'is-editing': this.ui.edit }; },
       get locked() { return !!this.s.layout_locked; },
+      // A locked layout cannot be rearranged: not by dragging, arrows, width, sections, adding or removing cards.
+      // A refresh interval that is not one of the presets (Custom…).
+      refreshCustom() { const m = this.s.refresh_minutes; return m != null && !this.boot.refresh.some((o) => o.value === m); },
+      syncTabUrl() {
+        if (this.boot.preview) return;
+        const u = new URL(location.href);
+        if (this.ui.panel) u.searchParams.set('tab', this.ui.tab); else u.searchParams.delete('tab');
+        history.replaceState(history.state, '', u);
+      },
+      blockedByLock() { if (!this.locked) return false; this.toast('The layout is locked. Turn off "Lock layout" to move, resize, add or remove cards.'); return true; },
       get canEdit() { return !!this.dash.editable && !this.boot.preview; },
       def(key) { return key === 'custom_chart' ? this.boot.chartDef : (this.boot.catalog.find((c) => c.key === key) || null); },
       title(w) { return (w.title && w.title.trim()) || this.def(w.type_key)?.label || w.type_key; },
@@ -451,6 +464,7 @@
         return this.boot.catalog.filter((c) => (!this.ui.module || c.module === this.ui.module) && (!q || (c.label + ' ' + c.about + ' ' + c.key).toLowerCase().includes(q)));
       },
       addWidget(key) {
+        if (this.blockedByLock()) return;
         if (!this.canEdit) return this.readOnly();
         const def = this.def(key);
         let section = this.dash.sections.find((s) => String(s.id) === String(this.ui.addTo)) || this.dash.sections[0];
@@ -464,6 +478,7 @@
         this.$nextTick(() => document.querySelector('[data-ref="' + w.ref + '"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
       },
       duplicate(w) {
+        if (this.blockedByLock()) return;
         if (!this.canEdit) return this.readOnly();
         const copy = clone(w);
         copy.id = null; copy.ref = this.newRef(); copy.title = this.title(w) + ' (copy)';
@@ -473,11 +488,13 @@
         return copy;
       },
       remove(w) {
+        if (this.blockedByLock()) return;
         if (!this.canEdit) return this.readOnly();
         this.dash.widgets = this.dash.widgets.filter((x) => x !== w);
         this.toast('Widget removed from the layout (no data is deleted). Save to keep the change.');
       },
       move(w, step) {
+        if (this.blockedByLock()) return;
         const list = this.dash.widgets;
         const same = list.filter((x) => String(x.section_id) === String(w.section_id));
         const pos = same.indexOf(w), target = same[pos + step];
@@ -486,6 +503,7 @@
         list.splice(a, 1, target); list.splice(b, 1, w);
       },
       moveToSection(w, sectionId) {
+        if (this.blockedByLock()) return;
         const list = this.dash.widgets;
         list.splice(list.indexOf(w), 1);
         w.section_id = sectionId;
@@ -493,6 +511,7 @@
         list.splice(lastIdx + 1, 0, w);
       },
       resize(w, step) {
+        if (this.blockedByLock()) return;
         const keys = this.boot.widths.map((x) => x.key);
         const i = Math.max(0, Math.min(keys.length - 1, keys.indexOf(w.width) + step));
         w.width = keys[i];
@@ -544,7 +563,7 @@
       },
       startModal(w) { this.modalBackup = clone(w); this.openWidget(w); },
       modalDuplicate() { const w = this.modalWidget(); if (!w) return; this.liveModal(); const copy = this.duplicate(w); this.closeModal(true); if (copy) this.startModal(copy); },
-      modalRemove() { const w = this.modalWidget(); if (!w) return; this.closeModal(true); this.remove(w); },
+      modalRemove() { const w = this.modalWidget(); if (!w || this.blockedByLock()) return; this.closeModal(true); this.remove(w); },
       // ── Roles & Visibility (owner) ───────────────────────────────────────────────────────
       previewUrl(role, id) {
         return this.boot.urls.home + '?as_role=' + encodeURIComponent(role) + '&dashboard=' + (id || this.dash.id);
@@ -671,17 +690,20 @@
 
       // ── Sections ──────────────────────────────────────────────────────────────────────────
       addSection(title) {
+        if (this.blockedByLock()) return;
         const s = { id: 'new-' + Date.now().toString(36), key: '', title: title || 'New section', collapsed: false, visible: true };
         this.dash.sections.push(s);
         this.ui.addTo = s.id;
         return s;
       },
       moveSection(s, step) {
+        if (this.blockedByLock()) return;
         const list = this.dash.sections, i = list.indexOf(s), j = i + step;
         if (j < 0 || j >= list.length) return;
         list.splice(i, 1); list.splice(j, 0, s);
       },
       removeSection(s) {
+        if (this.blockedByLock()) return;
         if (this.dash.sections.length <= 1) return this.toast('A dashboard needs at least one section.', true);
         const others = this.dash.sections.filter((x) => x !== s);
         const target = others[0];
@@ -694,6 +716,7 @@
         return this.dash.widgets.slice().sort((a, b) => (a.mobile_position ?? (1000 + this.dash.widgets.indexOf(a))) - (b.mobile_position ?? (1000 + this.dash.widgets.indexOf(b))));
       },
       moveMobile(w, step) {
+        if (this.blockedByLock()) return;
         const list = this.mobileList();
         list.forEach((x, i) => { x.mobile_position = i; });
         const i = list.indexOf(w), j = i + step;
@@ -984,7 +1007,7 @@
         const first = src.metrics.find((m) => m.key === (cfg.metrics || [])[0]);
         return src.metrics.map((m) => Object.assign({}, m, { sameUnit: !first || m.unit === first.unit }));
       },
-      maxMetrics(cfg) { return ['pie', 'donut'].includes(cfg.type) ? 1 : 3; },
+      maxMetrics(cfg) { return ['pie', 'donut'].includes(cfg.type) && cfg.group !== 'total' ? 1 : 3; }, // ungrouped pie: one slice per measure
       toggleMetric(cfg, key) {
         const i = cfg.metrics.indexOf(key);
         if (i >= 0) { if (cfg.metrics.length > 1) cfg.metrics.splice(i, 1); }
@@ -995,7 +1018,7 @@
       chartTypeChanged(cfg) {
         if (cfg.metrics.length > this.maxMetrics(cfg)) {
           cfg.metrics = cfg.metrics.slice(0, 1);
-          this.toast('Pie and donut charts show one measure: kept "' + (this.chartSource(cfg.source).metrics.find((m) => m.key === cfg.metrics[0])?.label || cfg.metrics[0]) + '".');
+          this.toast('Pie and donut charts grouped by a field show one measure (pick "Total" to compare measures as slices): kept "' + (this.chartSource(cfg.source).metrics.find((m) => m.key === cfg.metrics[0])?.label || cfg.metrics[0]) + '".');
         }
         this.liveModal();
       },

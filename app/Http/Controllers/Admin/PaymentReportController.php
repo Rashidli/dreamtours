@@ -69,6 +69,7 @@ class PaymentReportController extends Controller
             ->when($f['status'] ?? null, fn ($q, $status) => $q->where('booking_payments.status', $status))
             ->when($f['method'] ?? null, fn ($q, $method) => $q->where('booking_payments.method', $method))
             ->when($f['tour'] ?? null, fn ($q, $tour) => $q->where('bookings.tour_id', $tour))
+            ->tap(fn ($q) => \App\Support\ListScope::apply($q, request())) // trip category / departure point (dashboard links)
             ->when($f['recorded_by'] ?? null, fn ($q, $user) => $q->where('booking_payments.recorded_by', $user))
             ->when($f['q'] ?? null, fn ($q, $term) => $q->where(fn ($x) => $x->where('booking_payments.receipt_number', 'like', "%{$term}%")->orWhere('booking_payments.reference', 'like', "%{$term}%")
                 ->orWhere('bookings.reference', 'like', "%{$term}%")->orWhereRaw("concat_ws(' ', bookings.first_name, bookings.last_name) like ?", ["%{$term}%"])->orWhere('bookings.email', 'like', "%{$term}%")));
@@ -98,6 +99,7 @@ class PaymentReportController extends Controller
             ->where('bookings.status', '!=', 'cancelled')
             ->where('bookings.outstanding_amount', '>', 0)
             ->when($f['tour'] ?? null, fn ($q, $tour) => $q->where('bookings.tour_id', $tour))
+            ->tap(fn ($q) => \App\Support\ListScope::apply($q, request())) // trip category / departure point (dashboard links)
             ->when($f['trip_from'] ?? null, fn ($q, $date) => $q->where('tour_departures.departs_at', '>=', Carbon::parse($date, ActivityLogController::DISPLAY_TIMEZONE)->startOfDay()->utc()))
             ->when($f['trip_to'] ?? null, fn ($q, $date) => $q->where('tour_departures.departs_at', '<=', Carbon::parse($date, ActivityLogController::DISPLAY_TIMEZONE)->endOfDay()->utc()))
             ->when($f['due_from'] ?? null, fn ($q, $date) => $q->where('bookings.balance_due_date', '>=', $date))
@@ -134,6 +136,9 @@ class PaymentReportController extends Controller
         $period = $this->ledgerTotals(['from' => $f['from'], 'to' => $f['to']]);
         $owing = $this->owing(['overdue' => false, 'today' => $f['today']])->toBase()->selectRaw(self::OWING_SUMS)->first();
         $overdue = $this->owing(['overdue' => true, 'today' => $f['today']])->toBase()->selectRaw(self::OWING_SUMS)->first();
+        // What is actually late: missed instalments and passed balance dates, not the instalments still to come (same as the dashboard).
+        $overdue->past_due = round($this->owing(['overdue' => true, 'today' => $f['today']])->select('bookings.*')->get()
+            ->sum(fn (Booking $b) => \App\Support\DashboardStudio\Metrics::schedule($b, $f['today'])['overdue']), 2);
         $methods = BookingPayment::whereBetween('paid_on', [$f['from'], $f['to']])->where('status', 'confirmed')
             ->selectRaw("method, coalesce(sum(case when kind = 'payment' then amount end), 0) as received, coalesce(sum(case when kind = 'refund' then amount end), 0) as refunded, count(*) as n")
             ->groupBy('method')->orderByDesc('received')->get();

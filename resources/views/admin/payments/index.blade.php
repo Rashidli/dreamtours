@@ -17,6 +17,7 @@
   $chipUrl = fn (array $drop) => $tabUrl($tab, collect(request()->except(array_merge($drop, ['page', 'tab', 'export'])))->filter(fn ($v) => $v !== null && $v !== '')->all());
   if (in_array($tab, ['ledger', 'outstanding'], true) && filled($f['q'] ?? null)) $chips->push(['Search: “'.$f['q'].'”', $chipUrl(['q'])]);
   if (in_array($tab, ['ledger', 'outstanding'], true) && filled($f['tour'] ?? null)) $chips->push(['Tour: '.($tours->firstWhere('id', (int) $f['tour'])?->name ?? '#'.$f['tour']), $chipUrl(['tour'])]);
+  if (in_array($tab, ['ledger', 'outstanding'], true)) foreach (\App\Support\ListScope::labels(request()) as [$scopeLabel, $scopeParam]) $chips->push([$scopeLabel, $chipUrl([$scopeParam])]);
   if ($tab === 'ledger') {
     if (filled($f['kind'] ?? null)) $chips->push([$f['kind'] === 'refund' ? 'Refunds only' : 'Payments only', $chipUrl(['kind'])]);
     if (filled($f['status'] ?? null)) $chips->push(['Status: '.\App\Models\BookingPayment::STATUSES[$f['status']][0], $chipUrl(['status'])]);
@@ -64,7 +65,7 @@
 
 @if(in_array($tab, ['overview', 'ledger'], true))
 {{-- Period first (it drives every figure). The ledger's own filters sit in the list card and belong to this form via form="pay-filters". --}}
-<form id="pay-filters" class="pay-period" method="get" action="{{ route('payments.index') }}">
+<form id="pay-filters" class="pay-period" method="get" action="{{ route('payments.index') }}">{!! \App\Support\ListScope::hiddenInputs(request()) !!}
   <input type="hidden" name="tab" value="{{ $tab }}">
   <div class="pay-seg" role="group" aria-label="Quick periods">
     @foreach($presets as $label => [$a, $b])
@@ -112,8 +113,8 @@
           <span class="pay-amount">{{ money($owing->outstanding) }}</span>
         </a>
         <a class="pay-owed-row" href="{{ $tabUrl('outstanding', ['overdue' => 1]) }}">
-          <span><span class="d-block {{ $overdue->bookings_count ? 'text-danger' : '' }}">Of which overdue</span><span class="pay-sub">{{ $overdue->bookings_count }} {{ str('booking')->plural($overdue->bookings_count) }} past a due date (balance or instalment)</span></span>
-          <span class="pay-amount {{ $overdue->bookings_count ? 'text-danger' : '' }}">{{ money($overdue->outstanding) }}</span>
+          <span><span class="d-block {{ $overdue->bookings_count ? 'text-danger' : '' }}">Of which overdue</span><span class="pay-sub">{{ $overdue->bookings_count }} {{ str('booking')->plural($overdue->bookings_count) }} past a due date (balance or instalment)@if($overdue->bookings_count && abs($overdue->outstanding - $overdue->past_due) > 0.004) · {{ money($overdue->outstanding) }} owed on them in all, the rest not due yet @endif</span></span>
+          <span class="pay-amount {{ $overdue->bookings_count ? 'text-danger' : '' }}">{{ money($overdue->past_due) }}</span>
         </a>
       </div>
     </div></div>
@@ -216,7 +217,7 @@
   </div>
 
   <div class="card tl-card pay-list"><div class="card-body p-0">
-    <form id="owing-filters" method="get" action="{{ route('payments.index') }}">
+    <form id="owing-filters" method="get" action="{{ route('payments.index') }}">{!! \App\Support\ListScope::hiddenInputs(request()) !!}
       <input type="hidden" name="tab" value="outstanding">
       <div class="tl-search-bar">
         <label class="tl-search-field"><i class="ri-search-line" aria-hidden="true"></i><input type="search" name="q" value="{{ $f['q'] ?? '' }}" placeholder="Search booking, name or email" aria-label="Search balances">@if(filled($f['q'] ?? null))<a href="{{ $chipUrl(['q']) }}" class="tl-search-clear" aria-label="Clear the search"><i class="ri-close-circle-fill"></i></a>@endif</label>

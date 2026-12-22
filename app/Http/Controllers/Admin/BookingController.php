@@ -97,6 +97,7 @@ class BookingController extends Controller
             ->when($r->filled('tour_id'), fn ($q) => $q->where('tour_id', $r->integer('tour_id')))
             ->when($r->filled('tour_departure_id'), fn ($q) => $q->where('tour_departure_id', $r->integer('tour_departure_id')))
             ->when($r->filled('pickup_point_id'), fn ($q) => $q->whereHas('passengers', fn ($p) => $p->where('pickup_point_id', $r->integer('pickup_point_id'))))
+            ->tap(fn ($q) => \App\Support\ListScope::apply($q, $r)) // trip category / departure point (dashboard links)
             ->when($r->filled('status'), fn ($q) => $q->where('status', $r->status))
             ->when($r->filled('payment_status'), fn ($q) => $q->where('payment_status', $r->payment_status))
             // Booked between two dates, in the office's time zone (the dashboard's "bookings today" opens this).

@@ -149,5 +149,5 @@ html.admin-dark .btn-outline-danger { color: #F87171 !important; border-color: r
 html.admin-dark .btn-outline-danger:hover, html.admin-dark .btn-outline-danger:focus { color: #FECACA !important; background-color: rgba(248, 113, 113, .14) !important; border-color: rgba(248, 113, 113, .7) !important; }
 html.admin-dark .text-danger { color: #F87171 !important; }
 /* Dashboard settings: switches that are off */
-html.admin-dark .ds-switch span { background: #3B414D; }
+html.admin-dark .ds-switch input:not(:checked) + span { background: #3B414D; }
 html.admin-dark .ds-switch span::after { background: #E5E7EB; }

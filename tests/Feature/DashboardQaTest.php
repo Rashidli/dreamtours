@@ -195,7 +195,7 @@ class DashboardQaTest extends TestCase
         $all = $this->figures($this->owner, [['ref' => 'n', 'type_key' => 'fin_net_profit']], ['date_range' => 'this_year']);
         $none = $this->figures($this->owner, [['ref' => 'n', 'type_key' => 'fin_net_profit']], ['date_range' => 'this_year', 'location' => 999999]);
         $this->assertSame(0.0, (float) $none['n']['value']);
-        $this->assertStringContainsString('0 trips run', $none['n']['note']);
+        $this->assertStringContainsString('Only trips already run (0)', $none['n']['note']);
         $this->assertNotSame($all['n']['note'], $none['n']['note']);
 
         $c = (new Context($this->owner, 'this_year'))->withComparison('previous_month');

@@ -16,6 +16,7 @@
   if (request()->filled('pickup_point_id')) $chips->push(['Pickup: '.($pickups->firstWhere('id', (int) request('pickup_point_id'))?->name ?? '#'.request('pickup_point_id')), $without('pickup_point_id')]);
   if (request()->filled('payment_status')) $chips->push(['Payment: '.(\App\Models\Booking::PAYMENT_STATUSES[request('payment_status')] ?? request('payment_status')), $without('payment_status')]);
   if (request()->filled('type')) $chips->push(['Type: '.$typeLabel(request('type')), $without('type')]);
+  foreach (\App\Support\ListScope::labels(request()) as [$scopeLabel, $scopeParam]) $chips->push([$scopeLabel, $without($scopeParam)]);
   $filtered = $chips->isNotEmpty() || request()->filled('status');
 @endphp
 <div class="main-content"><div class="page-content"><div class="container-fluid">
@@ -29,7 +30,7 @@
                 </div>
             </div>
 <div class="card tl-card"><div class="card-body p-0">
-<form id="booking-filters" method="get" action="{{ route('bookings.index') }}">
+<form id="booking-filters" method="get" action="{{ route('bookings.index') }}">{!! \App\Support\ListScope::hiddenInputs(request()) !!}
  <div class="tl-tabs-bar">
   <div class="tl-tabs" role="radiogroup" aria-label="Booking status"><input type="radio" class="btn-check" name="status" id="status-all" value="" @checked(!request()->filled('status')) onchange="this.form.submit()"><label class="tl-tab" for="status-all">All</label>@foreach(\App\Models\Booking::STATUSES as $key=>$label)<input type="radio" class="btn-check" name="status" id="status-{{ $key }}" value="{{ $key }}" @checked(request('status')===$key) onchange="this.form.submit()"><label class="tl-tab" for="status-{{ $key }}">{{ $label }}</label>@endforeach</div>
  </div>

@@ -66,7 +66,7 @@
     <template x-if="ui.edit">
       <div class="ds-box" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px">
         <i class="ri-drag-move-2-line" style="color:var(--ds-brand);font-size:1.2rem"></i>
-        <span style="flex:1;min-width:220px;font-size:.86rem">Drag cards to reorder or move them between sections, or use the arrow buttons. Width buttons change the card size. Disabled widgets show dashed.</span>
+        <span style="flex:1;min-width:220px;font-size:.86rem" x-text="locked ? 'The layout is locked: cards cannot be moved, resized, added or removed. Turn off Lock layout to change it.' : 'Drag cards to reorder or move them between sections, or use the arrow buttons. Width buttons change the card size. Disabled widgets show dashed.'"></span>
         <label class="ds-switch-row" style="border:0;padding:0;gap:8px"><span class="txt"><strong>Lock layout</strong></span><span class="ds-switch"><input type="checkbox" x-model="s.layout_locked"><span></span></span></label>
         <button type="button" class="ds-btn ds-btn-primary" x-on:click="save()" x-bind:disabled="!dirty || ui.saving"><i class="ri-save-line"></i> Save layout</button>
       </div>
@@ -176,7 +176,10 @@
                   </div>
                 </template>
 
-                <template x-if="ui.edit">
+                <template x-if="ui.edit && locked">
+                  <div class="ds-edit-bar ds-edit-locked"><i class="ri-lock-line" aria-hidden="true"></i> Layout locked</div>
+                </template>
+                <template x-if="ui.edit && !locked">
                   <div class="ds-edit-bar">
                     <button type="button" x-on:click.stop="move(w, -1)" title="Move earlier" aria-label="Move earlier"><i class="ri-arrow-left-line"></i></button>
                     <button type="button" x-on:click.stop="move(w, 1)" title="Move later" aria-label="Move later"><i class="ri-arrow-right-line"></i></button>
@@ -185,7 +188,7 @@
                     <select x-on:click.stop x-on:change="moveToSection(w, $event.target.value)" aria-label="Move to section">
                       <template x-for="sec in dash.sections" :key="sec.id"><option x-bind:value="sec.id" x-text="sec.title" x-bind:selected="String(sec.id) === String(w.section_id)"></option></template>
                     </select>
-                    <button type="button" x-on:click.stop="w.enabled = !w.enabled" x-bind:title="w.enabled ? 'Disable' : 'Enable'"><i x-bind:class="w.enabled ? 'ri-eye-line' : 'ri-eye-off-line'"></i></button>
+                    <button type="button" x-on:click.stop="blockedByLock() || (w.enabled = !w.enabled)" x-bind:title="w.enabled ? 'Disable' : 'Enable'"><i x-bind:class="w.enabled ? 'ri-eye-line' : 'ri-eye-off-line'"></i></button>
                     <button type="button" x-on:click.stop="duplicate(w)" title="Duplicate" aria-label="Duplicate"><i class="ri-file-copy-line"></i></button>
                     <button type="button" x-on:click.stop="remove(w)" title="Remove from layout" aria-label="Remove from layout"><i class="ri-delete-bin-line"></i></button>
                   </div>
@@ -273,9 +276,14 @@
                 <template x-for="(label, key) in boot.compare" :key="key"><option x-bind:value="key" x-text="label" x-bind:selected="key === s.compare"></option></template>
               </select></div>
             <div class="ds-field"><label>Automatic refresh</label>
-              <select class="ds-select" x-on:change="s.refresh_minutes = $event.target.value ? parseInt($event.target.value, 10) : null">
-                <template x-for="o in boot.refresh" :key="String(o.value)"><option x-bind:value="o.value ?? ''" x-text="o.label" x-bind:selected="(o.value ?? null) === (s.refresh_minutes ?? null)"></option></template>
-              </select><div class="ds-help">Pauses while the browser tab is hidden.</div></div>
+              <select class="ds-select" x-on:change="$event.target.value === 'custom' ? (s.refresh_minutes = (refreshCustom() ? s.refresh_minutes : 15)) : (s.refresh_minutes = $event.target.value ? parseInt($event.target.value, 10) : null)">
+                <template x-for="o in boot.refresh" :key="String(o.value)"><option x-bind:value="o.value ?? ''" x-text="o.label" x-bind:selected="!refreshCustom() && (o.value ?? null) === (s.refresh_minutes ?? null)"></option></template>
+                <option value="custom" x-bind:selected="refreshCustom()">Custom…</option>
+              </select>
+              <template x-if="refreshCustom()">
+                <div class="d-flex align-items-center gap-2 mt-2"><span class="ds-help m-0">Every</span><input type="number" class="ds-input" style="width:90px" min="1" max="240" step="1" x-bind:value="s.refresh_minutes" x-on:change="s.refresh_minutes = Math.max(1, Math.min(240, parseInt($event.target.value, 10) || 15)); $event.target.value = s.refresh_minutes" aria-label="Refresh every N minutes"><span class="ds-help m-0">minutes (1–240)</span></div>
+              </template>
+              <div class="ds-help">Pauses while the browser tab is hidden.</div></div>
           </div>
         </div>
         <template x-if="boot.can.manage">
@@ -456,7 +464,7 @@
           <button type="button" class="ds-mini-btn" style="margin-top:6px" x-on:click="addSection()"><i class="ri-add-line"></i> Add section</button>
         </div>
         <div class="ds-box">
-          <label class="ds-switch-row"><span class="txt"><strong>Lock layout</strong><span>Hides drag handles so nothing moves by accident</span></span><span class="ds-switch"><input type="checkbox" x-model="s.layout_locked"><span></span></span></label>
+          <label class="ds-switch-row"><span class="txt"><strong>Lock layout</strong><span>Nothing can be moved, resized, added or removed until you unlock it</span></span><span class="ds-switch"><input type="checkbox" x-model="s.layout_locked"><span></span></span></label>
           <label class="ds-switch-row"><span class="txt"><strong>Edit layout on the dashboard</strong><span>Drag cards, change widths, move between sections</span></span><span class="ds-switch"><input type="checkbox" x-model="ui.edit"><span></span></span></label>
         </div>
       </div>
@@ -660,7 +668,7 @@
                     </template>
                   </div></div>
                 <div class="ds-field"><label>Group by</label>
-                  <select class="ds-select" x-model="modalCopy.filters.chart.group"><template x-for="g in chartSource(modalCopy.filters.chart.source).groups" :key="g"><option x-bind:value="g" x-text="boot.chartMeta.groups[g]" x-bind:selected="g === modalCopy.filters.chart.group"></option></template></select></div>
+                  <select class="ds-select" x-model="modalCopy.filters.chart.group" x-on:change="chartTypeChanged(modalCopy.filters.chart)"><template x-for="g in chartSource(modalCopy.filters.chart.source).groups" :key="g"><option x-bind:value="g" x-text="boot.chartMeta.groups[g]" x-bind:selected="g === modalCopy.filters.chart.group"></option></template></select></div>
                 <div class="ds-field" x-show="['category','destination','tour','staff','partner','status','method','source','departure','expense_category'].includes(modalCopy.filters.chart.group)"><label>Show at most</label>
                   <input type="number" min="3" max="30" class="ds-input" x-model.number="modalCopy.filters.chart.limit" placeholder="15"></div>
                 <div class="ds-field" x-show="modalCopy.filters.chart.source === 'forecast'"><label>Days ahead</label>

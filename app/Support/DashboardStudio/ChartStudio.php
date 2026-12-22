@@ -92,8 +92,8 @@ class ChartStudio extends Metrics
         $picked = array_slice(array_values(array_filter($picked, fn ($m) => $metrics[$m][1] === $unit)), 0, 3); // one axis: one unit
         $type = array_key_exists($in['type'] ?? '', self::TYPES) ? $in['type'] : 'bar';
         $group = in_array($in['group'] ?? '', $groups, true) ? $in['group'] : $groups[0];
-        if (in_array($type, ['pie', 'donut'], true)) {
-            $picked = array_slice($picked, 0, 1); // a pie shows the shares of one measure
+        if (in_array($type, ['pie', 'donut'], true) && $group !== 'total') {
+            $picked = array_slice($picked, 0, 1); // a pie shows the shares of one measure; ungrouped, each measure is a slice
         }
 
         return array_filter([
@@ -219,6 +219,11 @@ class ChartStudio extends Metrics
                 'data' => array_map(fn ($i) => isset($prevKeys[$i]) ? self::aggregate($cfg['source'], $m, $prevGrouped[$prevKeys[$i]] ?? []) : null, array_keys($keys))];
         }
         $labels = self::labels($keys, $group, $facts);
+        if ($group === 'total' && in_array($cfg['type'], ['pie', 'donut'], true) && count($series) > 1) {
+            // Ungrouped pie: each measure is one slice (Received vs outstanding).
+            $labels = array_column($series, 'label');
+            $series = [['key' => 'share', 'label' => 'Total', 'unit' => $series[0]['unit'], 'data' => array_map(fn ($x) => $x['data'][0] ?? 0, $series)]];
+        }
         $unit = $series[0]['unit'];
         $first = $series[0]['data'];
         $total = in_array($unit, ['money', 'count'], true) ? round(array_sum(array_map('floatval', $first)), 2) : null;
