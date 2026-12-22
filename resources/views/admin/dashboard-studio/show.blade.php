@@ -170,6 +170,7 @@
                     <template x-if="w.display === 'collection_bar'"><div x-html="collectionHtml(w)"></div></template>
                     <template x-if="w.display === 'list'"><div x-html="listHtml(w)"></div></template>
                     <template x-if="w.display === 'table'"><div x-html="tableHtml(w)"></div></template>
+                    <template x-if="w.display === 'calendar'"><div x-html="calShiftBy && calendarHtml(w)"></div></template>
                     <template x-if="w.display === 'bar_chart'"><div x-html="barsHtml(w)"></div></template>
                     <template x-if="w.display === 'donut_chart' || w.display === 'pie_chart'"><div x-html="donutHtml(w, w.display === 'pie_chart')"></div></template>
                     <template x-if="['list','table','bar_chart','donut_chart','pie_chart'].includes(w.display) && noteText(w)"><div class="ds-note" x-text="noteText(w)"></div></template>
@@ -289,13 +290,13 @@
         <template x-if="boot.can.manage">
           <div class="ds-box">
             <h3 class="ds-box-title"><i class="ri-exchange-dollar-line"></i> Exchange rates</h3>
-            <p class="ds-help" style="margin:-4px 0 10px">Amounts are stored in CAD. Enter how much 1 CAD is worth to show figures in another currency. Rates are dated; nothing is converted with an old rate without showing its date.</p>
+            <p class="ds-help" style="margin:-4px 0 10px">Amounts are stored in CAD. Rates come every day from the Central Bank of Azerbaijan (CBAR official rates, worked out through AZN). You can type a different rate: it is used for today, then the next CBAR rate takes over.</p>
             <div class="ds-fields">
               <template x-for="c in boot.currencies.filter(c => c.code !== 'CAD')" :key="c.code">
-                <div class="ds-field"><label x-text="'1 CAD = ? ' + c.code"></label><input type="number" min="0" step="0.0001" class="ds-input" x-model.number="c.rate" placeholder="Not set"><div class="ds-help" x-text="rateAge(c)"></div></div>
+                <div class="ds-field"><label x-text="'1 CAD = ? ' + c.code"></label><input type="number" min="0" step="0.0001" class="ds-input" x-model.number="c.rate" placeholder="Not set"><div class="ds-help" x-bind:style="c.stale ? 'color:var(--ds-bad);font-weight:600' : ''" x-text="rateAge(c)"></div></div>
               </template>
             </div>
-            <button type="button" class="ds-mini-btn" style="margin-top:10px" x-on:click="saveRates()"><i class="ri-save-line"></i> Save rates</button>
+            <button type="button" class="ds-mini-btn" style="margin-top:10px" x-on:click="saveRates()"><i class="ri-save-line"></i> Save typed rates</button>
           </div>
         </template>
         <div class="ds-box">
@@ -700,6 +701,35 @@
             <div class="ds-roles">
               <template x-for="c in boot.categories" :key="c.id"><label><input type="checkbox" x-bind:checked="(modalCopy.filters.categories || []).includes(c.id)" x-on:change="modalCopy.filters.categories = modalCopy.filters.categories || []; toggleRole(modalCopy.filters.categories, c.id); liveModal()"> <span x-text="c.name"></span></label></template>
             </div><div class="ds-help">None ticked = the dashboard's category filter.</div></div>
+          {{-- The guide's other widget filters: specific tours, destinations, payment status and a display currency. --}}
+          <details class="ds-field full ds-more" x-bind:open="moreFilterCount() > 0">
+            <summary>More filters <span class="ds-count" x-show="moreFilterCount()" x-text="moreFilterCount()"></span></summary>
+            <label class="mt-2">Tours</label>
+            <input type="search" class="ds-input" placeholder="Find a tour" x-model="ui.tourSearch" aria-label="Find a tour">
+            <div class="ds-roles ds-pick-list">
+              <template x-for="t in boot.tours.filter(t => !ui.tourSearch || t.name.toLowerCase().includes(ui.tourSearch.toLowerCase()))" :key="t.id"><label><input type="checkbox" x-bind:checked="(modalCopy.filters.tours || []).includes(t.id)" x-on:change="modalCopy.filters.tours = modalCopy.filters.tours || []; toggleRole(modalCopy.filters.tours, t.id); liveModal()"> <span x-text="t.name"></span></label></template>
+            </div>
+            <div class="ds-help">None ticked = every tour.</div>
+            <template x-if="boot.destinations.length">
+              <div><label class="mt-2">Destinations</label>
+                <div class="ds-roles">
+                  <template x-for="d in boot.destinations" :key="d.id"><label><input type="checkbox" x-bind:checked="(modalCopy.filters.destinations || []).includes(d.id)" x-on:change="modalCopy.filters.destinations = modalCopy.filters.destinations || []; toggleRole(modalCopy.filters.destinations, d.id); liveModal()"> <span x-text="d.name"></span></label></template>
+                </div></div>
+            </template>
+            <template x-if="['sales', 'finance', 'charts'].includes(modalDef()?.module)">
+              <div><label class="mt-2">Payment status</label>
+                <div class="ds-roles">
+                  <template x-for="p in boot.paymentStatuses" :key="p.key"><label><input type="checkbox" x-bind:checked="(modalCopy.filters.payment_status || []).includes(p.key)" x-on:change="modalCopy.filters.payment_status = modalCopy.filters.payment_status || []; toggleRole(modalCopy.filters.payment_status, p.key); liveModal()"> <span x-text="p.label"></span></label></template>
+                </div><div class="ds-help">Counts only bookings in these payment states. None ticked = all.</div></div>
+            </template>
+            <template x-if="boot.can.money">
+              <div><label class="mt-2">Currency</label>
+                <select class="ds-select" x-on:change="modalCopy.filters.currency = $event.target.value || undefined; liveModal()">
+                  <option value="" x-bind:selected="!modalCopy.filters.currency">Dashboard currency</option>
+                  <template x-for="c in boot.currencies" :key="c.code"><option x-bind:value="c.code" x-text="c.label + (c.rate ? '' : ' — no rate')" x-bind:disabled="!c.rate" x-bind:selected="modalCopy.filters.currency === c.code"></option></template>
+                </select></div>
+            </template>
+          </details>
           <template x-for="f in filterKeys(modalDef())" :key="f[0]">
             <div class="ds-field"><label x-text="f[1]"></label><input type="number" min="0" class="ds-input" x-model.number="modalCopy.filters[f[0]]"></div>
           </template>

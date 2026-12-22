@@ -86,6 +86,11 @@ class Metrics
         if ($tours) {
             $ids = $ids === null ? $tours : array_values(array_intersect($ids, $tours));
         }
+        $destinations = array_filter(array_map('intval', (array) $c->option('destinations', [])));
+        if ($destinations) {
+            $inDest = DB::table('tours')->whereIn('destination_id', $destinations)->pluck('id')->map(fn ($v) => (int) $v)->all();
+            $ids = $ids === null ? $inDest : array_values(array_intersect($ids, $inDest));
+        }
 
         return $ids === null ? null : ($ids ?: [0]);
     }
@@ -106,7 +111,10 @@ class Metrics
         $assigned = self::assignedDepartures($c, $domain);
         $location = (int) $c->option('location');
 
+        $paid = self::paymentStatuses($c);
+
         return Booking::query()
+            ->when($paid, fn ($q) => $q->whereIn('bookings.payment_status', $paid))
             ->when($tours !== null, fn ($q) => $q->whereIn('bookings.tour_id', $tours))
             ->when($assigned !== null, fn ($q) => $q->whereIn('bookings.tour_departure_id', $assigned))
             ->when($location, fn ($q) => $q->where('bookings.pickup_point_id', $location));
@@ -152,7 +160,14 @@ class Metrics
 
         // whereHas('booking') applies the booking's partner / region scopes too.
         return BookingPayment::query()->where('booking_payments.kind', $kind)
-            ->whereHas('booking', fn ($b) => $b->when($tours !== null, fn ($q) => $q->whereIn('tour_id', $tours))->when($location, fn ($q) => $q->where('pickup_point_id', $location)));
+            ->whereHas('booking', fn ($b) => $b->when($tours !== null, fn ($q) => $q->whereIn('tour_id', $tours))->when($location, fn ($q) => $q->where('pickup_point_id', $location))
+                ->when(self::paymentStatuses($c), fn ($q, $paid) => $q->whereIn('payment_status', $paid)));
+    }
+
+    /** The widget's payment status filter (Unpaid, Deposit paid, …), or [] for all. */
+    protected static function paymentStatuses(Context $c): array
+    {
+        return array_values(array_intersect((array) $c->option('payment_status', []), array_keys(Booking::PAYMENT_STATUSES)));
     }
 
     protected static function inRange(Builder $q, Context $c, string $column = 'created_at'): Builder
@@ -489,23 +504,30 @@ class Metrics
         $end = now(TripTime::tz())->addDays($days)->toDateString();
         $amount = 0.0;
         $bookings = 0;
+        $perDay = [];
         foreach (self::schedules($c, $withPlan) as $s) {
-            $sum = collect($s['due'])->filter(fn ($d) => $d[0] >= $today && $d[0] <= $end)->sum(fn ($d) => $d[1]);
+            $due = collect($s['due'])->filter(fn ($d) => $d[0] >= $today && $d[0] <= $end);
+            $sum = $due->sum(fn ($d) => $d[1]);
             if ($sum > 0) {
                 $amount += $sum;
                 $bookings++;
             }
+            foreach ($due as [$date, $part]) {
+                $perDay[$date] = [($perDay[$date][0] ?? 0) + $part, ($perDay[$date][1] ?? 0) + 1];
+            }
         }
+        ksort($perDay);
 
-        return [$amount, $bookings, $end];
+        return [$amount, $bookings, $end, $perDay];
     }
 
     private static function m_fin_expected_payments(Context $c): array
     {
         $days = max(1, (int) $c->option('days', 30));
-        [$amount, $n, $end] = self::dueWithin($c, $days);
+        [$amount, $n, $end, $perDay] = self::dueWithin($c, $days);
 
-        return ['value' => self::money($amount), 'note' => "{$n} bookings · next {$days} days", 'url' => self::url('payments.index', ['tab' => 'outstanding', 'due_from' => TripTime::today(), 'due_to' => $end])];
+        return ['value' => self::money($amount), 'note' => "{$n} bookings · next {$days} days", 'url' => self::url('payments.index', ['tab' => 'outstanding', 'due_from' => TripTime::today(), 'due_to' => $end]),
+            'events' => self::dueEvents($perDay), 'calendarTo' => $end];
     }
 
     private static function m_fin_deposits_received(Context $c): array
@@ -526,9 +548,22 @@ class Metrics
     private static function m_fin_upcoming_instalments(Context $c): array
     {
         $days = max(1, (int) $c->option('days', 7));
-        [$amount, $n, $end] = self::dueWithin($c, $days, true);
+        [$amount, $n, $end, $perDay] = self::dueWithin($c, $days, true);
 
-        return ['value' => self::money($amount), 'note' => "{$n} bookings · next {$days} days", 'url' => self::url('payments.index', ['tab' => 'outstanding', 'due_from' => TripTime::today(), 'due_to' => $end])];
+        return ['value' => self::money($amount), 'note' => "{$n} bookings · next {$days} days", 'url' => self::url('payments.index', ['tab' => 'outstanding', 'due_from' => TripTime::today(), 'due_to' => $end]),
+            'events' => self::dueEvents($perDay), 'calendarTo' => $end];
+    }
+
+    /** Calendar entries for money due: one per day, opening that day's balances. */
+    private static function dueEvents(array $perDay): array
+    {
+        $out = [];
+        foreach ($perDay as $date => [$sum, $n]) {
+            $out[] = ['date' => $date, 'amount' => round($sum, 2), 'label' => $n.' '.($n === 1 ? 'payment' : 'payments').' due',
+                'url' => self::url('payments.index', ['tab' => 'outstanding', 'due_from' => $date, 'due_to' => $date])];
+        }
+
+        return $out;
     }
 
     private static function m_fin_overdue_instalments(Context $c): array
@@ -713,8 +748,15 @@ class Metrics
             default => $rows,
         };
 
+        // Calendar: every departure in the window (not only the first N rows of the table).
+        $events = self::upcoming($c, 'passenger_lists')->with('tour.translations')->orderBy('departs_at')->limit(120)->get()
+            ->map(fn (TourDeparture $d) => ['date' => TripTime::local($d->departs_at)?->toDateString(), 'label' => self::tripLabel($d),
+                'sub' => TripTime::local($d->departs_at)?->format('g:i A').' · '.max(0, (int) $d->capacity - (int) $d->reserved_seats).' seats free',
+                'url' => self::url('tour-departures.passengers', ['departure' => $d->id])])->filter(fn ($e) => $e['date'])->values()->all();
+
         return ['value' => $deps->count(), 'columns' => ['label' => 'Trip', 'date' => 'Date', 'booked' => 'Booked', 'held' => 'Held', 'free' => 'Available', 'occupancy' => 'Occupancy'],
-            'rows' => $rows->values()->all(), 'note' => 'Next '.(int) $c->option('days', 30).' days', 'url' => self::url('tours.index')];
+            'rows' => $rows->values()->all(), 'note' => 'Next '.(int) $c->option('days', 30).' days', 'url' => self::url('tours.index'),
+            'events' => $events, 'calendarTo' => now(TripTime::tz())->addDays(max(1, (int) $c->option('days', 30)))->toDateString()];
     }
 
     private static function dayDepartures(Context $c, int $offset): Builder

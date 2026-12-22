@@ -600,3 +600,34 @@ body.ds-page .main-content { overflow: clip; }
 /* A switch row inside a field (widget settings → Show comparison) keeps its own layout: .ds-field label is block. */
 .ds-field label.ds-switch-row { display: flex; font-weight: 400; margin-bottom: 0; }
 .ds-switch { display: inline-block; }
+
+/* Widget settings → More filters */
+.ds-more > summary { cursor: pointer; font-weight: 600; font-size: .8rem; color: var(--ds-text); list-style: none; display: flex; align-items: center; gap: 6px; }
+.ds-more > summary::before { content: '▸'; color: var(--ds-muted); transition: transform .15s; }
+.ds-more[open] > summary::before { transform: rotate(90deg); }
+.ds-more .ds-count { background: var(--ds-brand); color: #fff; border-radius: 999px; font-size: .68rem; padding: 0 6px; line-height: 16px; }
+.ds-pick-list { max-height: 168px; overflow-y: auto; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--ds-border); border-radius: 8px; }
+.ds-pick-list label { flex: 1 1 100%; }
+
+/* Calendar display */
+.ds-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.ds-cal-head strong { font-size: .85rem; color: var(--ds-ink); }
+.ds-cal-head .ds-icon-btn[disabled] { opacity: .35; pointer-events: none; }
+.ds-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.ds-cal-wd { font-size: .66rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ds-faint); text-align: center; padding-bottom: 2px; }
+.ds-cal-day { min-height: 40px; border-radius: 6px; padding: 3px 5px; display: flex; flex-direction: column; justify-content: space-between; background: var(--ds-canvas); color: var(--ds-text); font-size: .72rem; text-decoration: none; }
+.ds-cal-day b { font-weight: 600; }
+.ds-cal-day.is-out { background: transparent; }
+.ds-cal-day.is-past { opacity: .5; }
+.ds-cal-day.is-today { box-shadow: inset 0 0 0 2px var(--ds-brand); }
+.ds-cal-day.has-events { background: var(--ds-brand-soft); color: var(--ds-ink); }
+.ds-cal-day.has-events em { font-style: normal; font-weight: 700; font-size: .68rem; color: var(--ds-brand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+a.ds-cal-day.has-events:hover { box-shadow: inset 0 0 0 1px var(--ds-brand); }
+.ds-cal-agenda { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--ds-border); }
+.ds-cal-agenda a { display: flex; gap: 10px; align-items: baseline; padding: 6px 2px; border-bottom: 1px solid var(--ds-border); color: var(--ds-text); text-decoration: none; font-size: .78rem; }
+.ds-cal-agenda a:hover { background: var(--ds-canvas); }
+.ds-cal-agenda .d { flex: 0 0 52px; color: var(--ds-muted); font-weight: 600; }
+.ds-cal-agenda .l { flex: 1; min-width: 0; }
+.ds-cal-agenda .l small { display: block; color: var(--ds-faint); }
+.ds-cal-agenda .a { font-weight: 700; color: var(--ds-ink); white-space: nowrap; }
+.ds-cal-more { font-size: .72rem; color: var(--ds-muted); padding-top: 6px; }

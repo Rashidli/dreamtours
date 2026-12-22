@@ -10,6 +10,7 @@
   </testsuites>
   <php>
     <env name="APP_ENV" value="testing"/>
+    <env name="EXCHANGE_RATES_AUTO" value="false"/>
     <env name="BCRYPT_ROUNDS" value="4"/>
     <env name="CACHE_DRIVER" value="array"/>
     <!-- Laravel 11+ reads CACHE_STORE; without it tests wrote seed settings into the site's file cache. -->

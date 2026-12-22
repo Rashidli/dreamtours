@@ -2,6 +2,9 @@
 
 return [
 
+    // Daily CBAR exchange rates for the dashboard (App\Support\ExchangeRates). Off in tests: no network calls.
+    'exchange_rates' => ['auto' => env('EXCHANGE_RATES_AUTO', true)],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

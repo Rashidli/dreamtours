@@ -36,6 +36,9 @@ class Catalog
     private const L = ['list', 'table', 'bar_chart', 'donut_chart', 'pie_chart'];
     private const T = ['table', 'list'];
     private const F = ['list', 'table'];
+    // With a calendar (guide: Calendar display) for figures that fall on days: departures, payments due.
+    private const NC = ['number_card', 'progress_bar', 'calendar'];
+    private const TC = ['table', 'list', 'calendar'];
 
     public static function all(): array
     {
@@ -81,10 +84,10 @@ class Catalog
             'fin_payments_received' => ['Payments received', 'Confirmed payments received in the period (refunds shown separately)', 'finance', 'payments', 'money', self::N, 'range', 'w-sm'],
             'fin_outstanding_balances' => ['Outstanding balances', 'Unpaid balance on active bookings right now', 'finance', 'payments', 'money', ['number_card', 'progress_bar', 'collection_bar'], 'snapshot', 'w-sm'],
             'fin_overdue_payments' => ['Overdue payments', 'Balances past their due date (final balance or a missed instalment)', 'finance', 'payments', 'money', self::N, 'snapshot', 'w-sm'],
-            'fin_expected_payments' => ['Expected payments', 'Money due in the next N days by each booking\'s own schedule (instalments or balance date)', 'finance', 'payments', 'money', self::N, 'snapshot', 'w-sm'],
+            'fin_expected_payments' => ['Expected payments', 'Money due in the next N days by each booking\'s own schedule (instalments or balance date)', 'finance', 'payments', 'money', self::NC, 'snapshot', 'w-sm'],
             'fin_deposits_received' => ['Deposits received', 'Deposits covered on bookings made in the period', 'finance', 'payments', 'money', self::N, 'range', 'w-sm'],
             'fin_pending_deposits' => ['Pending deposits', 'Deposits still not paid on active bookings', 'finance', 'payments', 'money', self::N, 'snapshot', 'w-sm'],
-            'fin_upcoming_instalments' => ['Upcoming instalments', 'Instalments due in the next 7 days', 'finance', 'payments', 'money', self::N, 'snapshot', 'w-sm'],
+            'fin_upcoming_instalments' => ['Upcoming instalments', 'Instalments due in the next 7 days', 'finance', 'payments', 'money', self::NC, 'snapshot', 'w-sm'],
             'fin_overdue_instalments' => ['Overdue instalments', 'Instalments past their date that the payments so far do not cover', 'finance', 'payments', 'money', self::N, 'snapshot', 'w-sm'],
             'fin_refunds_issued' => ['Refunds issued', 'Refunds paid out in the period', 'finance', 'payments', 'money', self::N, 'range', 'w-sm'],
             'fin_pending_refunds' => ['Pending refunds', 'Refunds recorded but not yet confirmed', 'finance', 'payments', 'money', self::N, 'snapshot', 'w-sm'],
@@ -101,7 +104,7 @@ class Catalog
             'fin_card_received' => ['Card payments', 'Credit / debit card payments received in the period', 'finance', 'payments', 'money', self::N, 'range', 'w-sm'],
 
             // ── C. Tours & Operations (23) ─────────────────────────────────────────
-            'ops_upcoming_trips' => ['Upcoming departures', 'Departures in the next N days with booked, held and free seats', 'ops', 'bookings', 'list', self::T, 'upcoming', 'w-full'],
+            'ops_upcoming_trips' => ['Upcoming departures', 'Departures in the next N days with booked, held and free seats', 'ops', 'bookings', 'list', self::TC, 'upcoming', 'w-full'],
             'ops_today_departures' => ['Departing today', 'Trips leaving today', 'ops', 'bookings', 'count', self::N, 'snapshot', 'w-sm'],
             'ops_tomorrow_departures' => ['Departing tomorrow', 'Trips leaving tomorrow', 'ops', 'bookings', 'count', self::N, 'snapshot', 'w-sm'],
             'ops_trips_in_progress' => ['Trips in progress', 'Trips that have left and not returned yet', 'ops', 'bookings', 'count', self::N, 'snapshot', 'w-sm'],

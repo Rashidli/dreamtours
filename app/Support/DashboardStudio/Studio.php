@@ -299,37 +299,36 @@ class Studio
             ->values()->all();
     }
 
+    /** Tours and destinations for a widget's own filters. */
+    public static function tours(): array
+    {
+        return \App\Models\Tour::withTranslation()->get()->sortBy(fn ($t) => mb_strtolower((string) $t->name))
+            ->map(fn ($t) => ['id' => $t->id, 'name' => \Illuminate\Support\Str::limit((string) $t->name, 70)])->values()->all();
+    }
+
+    public static function destinations(): array
+    {
+        return \App\Models\Destination::withTranslation()->get()->sortBy(fn ($d) => mb_strtolower((string) $d->name))
+            ->map(fn ($d) => ['id' => $d->id, 'name' => (string) $d->name])->filter(fn ($d) => $d['name'] !== '')->values()->all();
+    }
+
     public static function locations(): array
     {
         return DB::table('pickup_points')->whereNull('deleted_at')->where('is_active', true)->orderBy('sort_order')->get(['id', 'address'])
             ->map(fn ($p) => ['id' => $p->id, 'name' => \Illuminate\Support\Str::limit((string) $p->address, 60)])->all();
     }
 
-    // ── Exchange rates (no hard-coded rates: entered by staff, dated) ───────────────────────────
+    // ── Exchange rates (no hard-coded rates: CBAR daily or entered by staff, dated) ─────────────
 
-    /** @return array<string, array{rate: float, date: string}> 1 CAD = rate in the currency */
+    /** @return array<string, array{rate: float, date: string, source: string, by: ?string, stale: bool}> 1 CAD = rate */
     public static function rates(): array
     {
-        $raw = setting('dashboard_fx_rates');
-        $rates = is_string($raw) ? (json_decode($raw, true) ?: []) : (array) $raw;
-
-        return array_filter($rates, fn ($r) => is_array($r) && (float) ($r['rate'] ?? 0) > 0);
+        return \App\Support\ExchangeRates::latest();
     }
 
     public static function saveRates(array $input, User $by): void
     {
-        $out = [];
-        foreach (array_keys(self::CURRENCIES) as $code) {
-            if ($code === 'CAD') {
-                continue;
-            }
-            $rate = (float) ($input[$code] ?? 0);
-            if ($rate > 0) {
-                $old = self::rates()[$code] ?? null;
-                $out[$code] = ['rate' => round($rate, 6), 'date' => ($old && (float) $old['rate'] === round($rate, 6)) ? $old['date'] : now()->toDateString(), 'by' => $by->name];
-            }
-        }
-        Setting::set('dashboard_fx_rates', json_encode($out));
+        \App\Support\ExchangeRates::saveManual($input, $by->id);
     }
 
     // ── Saving a configuration ──────────────────────────────────────────────────────────────────
@@ -465,8 +464,12 @@ class Studio
     {
         $filters = [];
         foreach ((array) ($w['filters'] ?? []) as $k => $v) {
-            if (in_array($k, ['categories', 'tours'], true)) {
+            if (in_array($k, ['categories', 'tours', 'destinations'], true)) {
                 $filters[$k] = array_values(array_filter(array_map('intval', (array) $v)));
+            } elseif ($k === 'payment_status') {
+                $filters[$k] = array_values(array_intersect((array) $v, array_keys(\App\Models\Booking::PAYMENT_STATUSES)));
+            } elseif ($k === 'currency' && is_string($v) && array_key_exists($v, self::CURRENCIES)) {
+                $filters[$k] = $v;
             } elseif (in_array($k, ['days', 'threshold', 'min_passengers', 'minutes', 'limit'], true) && $v !== '' && $v !== null) {
                 $filters[$k] = max(0, min(1000, (int) $v));
             } elseif (in_array($k, ['sort', 'basis'], true) && is_string($v)) {
@@ -563,7 +566,10 @@ class Studio
                 }
             }
             $result = self::limitDetail($user, $def, $result);
-            $out[$ref] = self::convert($result, $rate, $currency, $mask);
+            // A widget may show its own currency (Widget settings → Currency); without a rate it stays in the dashboard's.
+            $own = (string) ($filters['currency'] ?? '');
+            $ownRate = $own === 'CAD' ? 1.0 : (float) ($rates[$own]['rate'] ?? 0);
+            $out[$ref] = $own !== '' && $ownRate > 0 ? self::convert($result, $ownRate, $own, $mask) : self::convert($result, $rate, $currency, $mask);
         }
 
         return $out;
@@ -618,6 +624,11 @@ class Studio
                 if (is_numeric($row[$col] ?? null)) {
                     $r['rows'][$i][$col] = $mask ? null : round((float) $row[$col] * $rate, 2);
                 }
+            }
+        }
+        foreach ($r['events'] ?? [] as $i => $e) {
+            if (isset($e['amount'])) {
+                $r['events'][$i]['amount'] = $mask ? null : round((float) $e['amount'] * $rate, 2);
             }
         }
         foreach ($r['buckets'] ?? [] as $i => $b) {

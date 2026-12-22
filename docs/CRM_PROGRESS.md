@@ -569,8 +569,23 @@ Hesabat: `/root/uploads/qa-report.pdf`.
   - Compact mode-da kartın boşluğu 8px oldu.
   - Studio tabı URL-də (`?tab=`) saxlanır, hər tab yuxarıdan açılır.
 - **Hələ edilməyib (sənəddə var):**
-  - widget filtrləri: istiqamət, ödəniş statusu, konkret tur, valyuta;
-  - Calendar və Line görünüşü adi widget-lərdə;
-  - USD/EUR/GBP məzənnələri (açıq sual: əl ilə, yoxsa avtomatik mənbədən);
+  - Line görünüşü adi widget-lərdə (Chart widget-də var);
   - 7 sənəd kateqoriyası (açıq sual: Ski & Winter və City Break yaradılsınmı).
 - **Testlər.** `DashboardQaRound3Test` (2 test). Tam dəst: 377 keçdi, 12 köhnə uğursuz test.
+
+### Məzənnələr, widget filtrləri və Calendar görünüşü (2026-12-22, staging)
+- **Məzənnələr: CBAR-ın rəsmi məzənnəsi.**
+  - Yeni `exchange_rates` cədvəli: tarix, valyuta, `per_cad` (1 CAD = ?), mənbə (cbar / valyuta / manual), kim daxil edib.
+  - `App\Support\ExchangeRates` əsas mənbə kimi `cbar.az/currencies/DD.MM.YYYY.xml` faylını oxuyur. CBAR hər valyutanı AZN ilə verir, ona görə çarpaz məzənnə hesablanır: 1 CAD in USD = CAD/AZN ÷ USD/AZN.
+  - Ehtiyat mənbə valyuta.com calculator-udur, yalnız X/AZN cütləri və yalnız `source=cbar` qəbul olunur. Onun CAD çarpaz cütləri `afor` mənbəlidir və işlədilmir.
+  - Cron yoxdur: məzənnə gündə bir dəfə, ilk ehtiyac olanda çəkilir. Uğursuz cəhddən sonra 1 saat gözlənilir.
+  - Əl ilə yazılan məzənnə həmin gün üçün CBAR-dan üstündür. Məzənnə 2 gündən köhnədirsə, qırmızı xəbərdarlıq çıxır.
+  - Köhnə `dashboard_fx_rates` dəyəri migrasiyada `manual` sətrinə köçürülür.
+  - Testlərdə avtomatik çəkmə söndürülüb: `EXCHANGE_RATES_AUTO=false` (`config/services.php` → `exchange_rates.auto`).
+- **Widget filtrləri (Widget settings → More filters).** Konkret turlar (axtarışla), istiqamətlər (`tours.destination_id`), ödəniş statusu (Sales/Finance/Chart widget-ləri) və widget-in öz valyutası. Filtrlər `Metrics::tourIds`, `bookings()` və `payments()` vasitəsilə tətbiq olunur.
+- **Calendar görünüşü.** Upcoming departures, Expected payments və Upcoming instalments widget-lərində var.
+  - Ay şəbəkəsi göstərilir: günə hover edəndə detallar çıxır, kliklə səyahətçi siyahısı və ya həmin günün ödənişləri açılır.
+  - Ay keçidi: 1 ay geri, 12 ay irəli. Şəbəkənin altında həmin ayın siyahısı var.
+  - Hadisələrdəki məbləğlər də seçilmiş valyutaya çevrilir.
+- **Testlər.** `DashboardRatesFiltersCalendarTest` (6 test).
+

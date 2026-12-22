@@ -49,7 +49,8 @@
       loading: true,
       lastUpdated: null,
       filters: { date_range: 'this_month', from: '', to: '', category: '', location: '', currency: 'CAD' },
-      ui: { panel: false, wide: false, tab: 'general', edit: false, modal: null, search: '', module: '', addTo: '', confirm: null, toast: null, saving: false, newName: '', newPreset: 'custom', newCompany: false, mobileOrder: false, accessRole: '', staffSearch: '' },
+      calShiftBy: {},
+      ui: { panel: false, wide: false, tab: 'general', edit: false, modal: null, search: '', tourSearch: '', module: '', addTo: '', confirm: null, toast: null, saving: false, newName: '', newPreset: 'custom', newCompany: false, mobileOrder: false, accessRole: '', staffSearch: '' },
       modalCopy: null,
       accessDraft: boot.access ? JSON.parse(JSON.stringify(boot.access.matrix)) : {},
       accessSaving: false,
@@ -164,6 +165,10 @@
       // A locked layout cannot be rearranged: not by dragging, arrows, width, sections, adding or removing cards.
       // A refresh interval that is not one of the presets (Custom…).
       refreshCustom() { const m = this.s.refresh_minutes; return m != null && !this.boot.refresh.some((o) => o.value === m); },
+      moreFilterCount() {
+        const f = (this.modalCopy && this.modalCopy.filters) || {};
+        return (f.tours || []).length + (f.destinations || []).length + (f.payment_status || []).length + (f.currency ? 1 : 0);
+      },
       syncTabUrl() {
         if (this.boot.preview) return;
         const u = new URL(location.href);
@@ -284,8 +289,9 @@
       },
 
       // ── Formatting ────────────────────────────────────────────────────────────────────────
-      money(v, cur) {
+      money(v, cur, short) {
         if (v == null || isNaN(v)) return '—';
+        if (short && Math.abs(v) >= 1000) return new Intl.NumberFormat('en-CA', { style: 'currency', currency: cur || this.filters.currency || 'CAD', notation: 'compact', maximumFractionDigits: 1 }).format(v);
         const whole = Math.abs(v) >= 1000 || Number.isInteger(v);
         return new Intl.NumberFormat('en-CA', { style: 'currency', currency: cur || this.filters.currency || 'CAD', minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).format(v);
       },
@@ -389,6 +395,49 @@
         }).join('');
         const legend = rows.map((x, i) => '<li><span class="sw" style="background:' + (x.other ? 'var(--series-other)' : SLOTS[i % SLOTS.length]) + '"></span><span class="lbl" title="' + esc(x.label) + '">' + esc(x.label) + '</span><span class="val">' + esc(this.fmt(x.value, x.unit, x)) + (masked ? '' : ' <small style="color:var(--ds-muted);font-weight:500">' + Math.round(Number(x.value) / total * 100) + '%</small>') + '</span></li>').join('');
         return '<div class="ds-donut"><svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="' + esc(title) + '">' + paths + '</svg><ul class="ds-legend">' + legend + '</ul></div>';
+      },
+      // Calendar display (guide: "Calendar"): a month grid with each day's departures or money due, plus that month's list.
+      calendarHtml(w) {
+        const r = this.results[w.ref] || {};
+        const events = (r.events || []).filter((e) => e.date);
+        const masked = !!r.masked;
+        const pad = (n) => String(n).padStart(2, '0');
+        const iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+        const now = new Date();
+        const shift = this.calShiftBy[w.ref] || 0;
+        const first = new Date(now.getFullYear(), now.getMonth() + shift, 1);
+        const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+        const lead = (first.getDay() + 6) % 7; // weeks start on Monday
+        const today = iso(now);
+        const byDay = {};
+        events.forEach((e) => { (byDay[e.date] = byDay[e.date] || []).push(e); });
+        const monthKey = first.getFullYear() + '-' + pad(first.getMonth() + 1);
+        const inMonth = events.filter((e) => e.date.startsWith(monthKey));
+        const isMoney = inMonth.some((e) => e.amount !== undefined);
+        const title = first.toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
+        const ref = esc(JSON.stringify(w.ref));
+        let cells = '';
+        for (let i = 0; i < lead; i++) cells += '<span class="ds-cal-day is-out" aria-hidden="true"></span>';
+        for (let d = 1; d <= days; d++) {
+          const key = monthKey + '-' + pad(d);
+          const list = byDay[key] || [];
+          const cls = 'ds-cal-day' + (key === today ? ' is-today' : '') + (key < today ? ' is-past' : '') + (list.length ? ' has-events' : '');
+          if (!list.length) { cells += '<span class="' + cls + '"><b>' + d + '</b></span>'; continue; }
+          const sum = list.reduce((t, e) => t + (Number(e.amount) || 0), 0);
+          const tip = '<b>' + esc(new Date(key + 'T12:00:00').toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' })) + '</b><br>'
+            + list.slice(0, 5).map((e) => esc(e.label) + (e.amount !== undefined ? ' · ' + (masked ? '••••' : esc(this.money(e.amount, r.currency))) : (e.sub ? ' · ' + esc(e.sub) : ''))).join('<br>') + (list.length > 5 ? '<br>+' + (list.length - 5) + ' more' : '');
+          const tag = isMoney ? (masked ? '••' : esc(this.money(sum, r.currency, true))) : String(list.length);
+          cells += '<a class="' + cls + '" href="' + esc(list.length === 1 || isMoney ? (list[0].url || '#') : (r.url || '#')) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(key + ': ' + list.map((e) => e.label).join(', ')) + '"><b>' + d + '</b><em>' + tag + '</em></a>';
+        }
+        const agenda = inMonth.slice(0, 6).map((e) => '<li><a href="' + esc(e.url || '#') + '"><span class="d">' + esc(new Date(e.date + 'T12:00:00').toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })) + '</span><span class="l">' + esc(e.label) + (e.sub ? '<small>' + esc(e.sub) + '</small>' : '') + '</span>' + (e.amount !== undefined ? '<span class="a">' + (masked ? '••••' : esc(this.money(e.amount, r.currency))) + '</span>' : '') + '</a></li>').join('');
+        return '<div class="ds-cal">'
+          + '<div class="ds-cal-head"><button type="button" class="ds-icon-btn" aria-label="Previous month" x-on:click="calShift(' + ref + ', -1)"' + (shift <= -1 ? ' disabled' : '') + '><i class="ri-arrow-left-s-line"></i></button><strong>' + esc(title) + '</strong><button type="button" class="ds-icon-btn" aria-label="Next month" x-on:click="calShift(' + ref + ', 1)"' + (shift >= 12 ? ' disabled' : '') + '><i class="ri-arrow-right-s-line"></i></button></div>'
+          + '<div class="ds-cal-grid" role="grid"><span class="ds-cal-wd">Mon</span><span class="ds-cal-wd">Tue</span><span class="ds-cal-wd">Wed</span><span class="ds-cal-wd">Thu</span><span class="ds-cal-wd">Fri</span><span class="ds-cal-wd">Sat</span><span class="ds-cal-wd">Sun</span>' + cells + '</div>'
+          + (inMonth.length ? '<ul class="ds-cal-agenda">' + agenda + '</ul>' + (inMonth.length > 6 ? '<div class="ds-cal-more">+' + (inMonth.length - 6) + ' more this month</div>' : '') : '<div class="ds-zero-note">Nothing this month' + (r.calendarTo && monthKey > r.calendarTo.slice(0, 7) ? ' — this widget looks ahead to ' + esc(r.calendarTo) : '') + '.</div>')
+          + '</div>';
+      },
+      calShift(ref, by) {
+        this.calShiftBy = Object.assign({}, this.calShiftBy, { [ref]: Math.max(-1, Math.min(12, (this.calShiftBy[ref] || 0) + by)) });
       },
       tableHtml(w) {
         const r = this.results[w.ref];
@@ -829,15 +878,17 @@
         const rates = {};
         this.boot.currencies.forEach((c) => { if (c.code !== 'CAD') rates[c.code] = c.rate || null; });
         api(this.boot.urls.rates, 'POST', { rates }).then((data) => {
-          this.boot.currencies.forEach((c) => { if (data.rates[c.code]) { c.rate = data.rates[c.code].rate; c.date = data.rates[c.code].date; } else if (c.code !== 'CAD') { c.rate = null; c.date = null; } });
-          this.toast('Exchange rates saved');
+          this.boot.currencies.forEach((c) => { if (data.rates[c.code]) { Object.assign(c, data.rates[c.code]); } else if (c.code !== 'CAD') { c.rate = null; c.date = null; } });
+          this.toast('Typed rates saved for today');
           this.query(true);
         }).catch((e) => this.toast(e.message, true));
       },
       rateAge(c) {
-        if (!c.date) return '';
+        if (!c.date) return 'No rate yet: CBAR could not be reached. Type one to use this currency.';
         const days = Math.floor((Date.now() - new Date(c.date + 'T12:00:00').getTime()) / 86400000);
-        return days >= 1 ? 'set ' + c.date + (days > 1 ? ' — ' + days + ' days old' : '') : 'set today';
+        const from = c.source === 'manual' ? 'typed' + (c.by ? ' by ' + c.by : '') : 'CBAR';
+        const when = days >= 1 ? c.date + (days > 1 ? ' — ' + days + ' days old' : '') : 'today';
+        return from + ', ' + when + (c.stale ? '. Old rate: CBAR could not be reached since.' : '');
       },
 
       // ── Statistics & Charts ──────────────────────────────────────────────────────────────
