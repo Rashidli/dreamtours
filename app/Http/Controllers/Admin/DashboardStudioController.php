@@ -4,14 +4,18 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Dashboard;
+use App\Models\DashboardAlertEvent;
+use App\Models\DashboardAlertRule;
 use App\Models\User;
 use App\Support\Activity;
 use App\Support\DashboardStudio\Access;
+use App\Support\DashboardStudio\AlertEngine;
 use App\Support\DashboardStudio\Catalog;
 use App\Support\DashboardStudio\Context;
 use App\Support\DashboardStudio\Studio;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -32,6 +36,7 @@ class DashboardStudioController extends Controller
         if (!$user->can('list-bookings') && !$user->can('list-tours') && ($user->can('list-assigned-departures') || $user->tripAssignments()->exists())) {
             return redirect()->route('my-trips.index');
         }
+        AlertEngine::evaluateIfDue(); // no cron yet: alerts are re-checked at most every few minutes as staff open the dashboard
         $dashboard = Studio::active($user, $request->integer('dashboard') ?: null);
         if ($request->filled('dashboard')) {
             Studio::rememberChoice($user, $dashboard);
@@ -69,8 +74,18 @@ class DashboardStudioController extends Controller
                 'home' => route('home'),
                 'prefs' => route('dashboard-studio.prefs'),
                 'rates' => route('dashboard-studio.rates'),
+                'alerts' => route('dashboard-studio.alerts'),
+                'alertRules' => url('admin/dashboards/alert-rules'),
+                'alertEvents' => url('admin/dashboards/alerts'),
             ],
-            'tab' => in_array($tab, ['general', 'widgets', 'layout', 'saved'], true) ? $tab : null,
+            'alerts' => AlertEngine::visibleFor($user),
+            'alertRules' => $this->rules($user),
+            'alertMeta' => [
+                'subjects' => collect(AlertEngine::SUBJECTS)->map(fn ($s, $k) => ['key' => $k, 'label' => $s[0], 'fields' => collect($s[2])->map(fn ($f, $fk) => ['key' => $fk, 'label' => $f[0], 'type' => $f[1], 'unit' => $f[2]])->values()])->values(),
+                'operators' => AlertEngine::OPERATORS, 'priorities' => AlertEngine::PRIORITIES, 'repeat' => AlertEngine::REPEAT, 'sources' => \App\Models\Lead::SOURCES,
+                'checkMinutes' => AlertEngine::CHECK_MINUTES,
+            ],
+            'tab' => in_array($tab, ['general', 'widgets', 'layout', 'alerts', 'saved'], true) ? $tab : null,
             'user' => ['id' => $user->id, 'name' => $user->name, 'first' => str($user->name)->before(' ')->value()],
             'today' => now(\App\Support\TripTime::tz())->format('l, F j, Y'),
         ];
@@ -216,5 +231,96 @@ class DashboardStudioController extends Controller
         Studio::saveRates((array) $request->input('rates'), $request->user());
 
         return response()->json(['rates' => Studio::rates()]);
+    }
+
+    // ── Alerts & Reminders ───────────────────────────────────────────────────────────────────
+
+    /** Rules for the Alerts tab: everyone sees the rules whose figures they may see; managers edit them. */
+    private function rules(User $user): array
+    {
+        AlertEngine::ensureRules();
+        $counts = DashboardAlertEvent::where('status', 'active')->groupBy('rule_id')->selectRaw('rule_id, count(*) n')->pluck('n', 'rule_id');
+
+        return DashboardAlertRule::orderByRaw('`key` is null')->orderBy('id')->get()
+            ->filter(fn ($r) => Access::canManage($user) || Access::can($user, AlertEngine::domain($r)))
+            ->map(fn (DashboardAlertRule $r) => $this->ruleArray($r, (int) ($counts[$r->id] ?? 0)))->values()->all();
+    }
+
+    private function ruleArray(DashboardAlertRule $r, ?int $active = null): array
+    {
+        return [
+            'id' => $r->id, 'key' => $r->key, 'name' => $r->name, 'module' => $r->module, 'category_id' => $r->category_id, 'priority' => $r->priority, 'colour' => $r->colour,
+            'enabled' => $r->enabled, 'show_on_dashboard' => $r->show_on_dashboard, 'show_sidebar_badge' => $r->show_sidebar_badge, 'email_notification' => $r->email_notification,
+            'recipients' => ['roles' => array_values((array) ($r->recipients['roles'] ?? [])), 'users' => array_values((array) ($r->recipients['users'] ?? []))],
+            'repeat_frequency' => $r->repeat_frequency, 'conditions' => $r->conditions ?: ['subject' => null, 'logic' => 'AND', 'clauses' => []],
+            'unavailable' => AlertEngine::unavailable($r), 'hint' => AlertEngine::hint($r),
+            'active' => $active ?? $r->events()->where('status', 'active')->count(),
+        ];
+    }
+
+    /** Active alerts for the attention strip; ?check=1 (managers) runs the rules now. */
+    public function alerts(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if ($request->boolean('check') && Access::canManage($user)) {
+            AlertEngine::evaluate();
+        } else {
+            AlertEngine::evaluateIfDue();
+        }
+
+        return response()->json(['alerts' => AlertEngine::visibleFor($user), 'rules' => $this->rules($user), 'badge' => AlertEngine::badgeCount($user)]);
+    }
+
+    public function dismissAlert(Request $request, DashboardAlertEvent $event): JsonResponse
+    {
+        $user = $request->user();
+        $visible = collect(AlertEngine::visibleFor($user, false))->flatMap(fn ($g) => collect($g['items'])->pluck('id'));
+        abort_unless($event->status === 'active' && $visible->contains($event->id), 404);
+        AlertEngine::dismiss($event, $user);
+        Activity::record('dismissed_alert', null, ['alert' => $event->rule?->name, 'item' => $event->label]);
+
+        return response()->json(['ok' => true, 'alerts' => AlertEngine::visibleFor($user)]);
+    }
+
+    public function storeRule(Request $request): JsonResponse
+    {
+        abort_unless(Access::canManage($request->user()), 403);
+        $rule = DashboardAlertRule::create(AlertEngine::cleanRule($request->all()) + ['updated_by' => $request->user()->id]);
+        Activity::record('created', null, ['alert_rule' => $rule->name]);
+
+        return $this->afterRuleChange($request, $rule, 201);
+    }
+
+    public function updateRule(Request $request, DashboardAlertRule $rule): JsonResponse
+    {
+        abort_unless(Access::canManage($request->user()), 403);
+        $data = AlertEngine::cleanRule($request->all(), $rule);
+        if (AlertEngine::unavailable($rule)) {
+            $data['enabled'] = false; // needs data the CRM does not record yet
+        }
+        $before = $rule->only(['enabled', 'priority', 'email_notification']);
+        $rule->update($data + ['updated_by' => $request->user()->id]);
+        Activity::record('updated', null, ['alert_rule' => $rule->name, 'before' => $before, 'after' => $rule->only(['enabled', 'priority', 'email_notification'])]);
+
+        return $this->afterRuleChange($request, $rule);
+    }
+
+    public function destroyRule(Request $request, DashboardAlertRule $rule): JsonResponse
+    {
+        abort_unless(Access::canManage($request->user()), 403);
+        abort_if((bool) $rule->key, 422, 'The 17 standard rules cannot be deleted; switch them off instead.');
+        Activity::record('deleted', null, ['alert_rule' => $rule->name]);
+        $rule->delete(); // its alert history goes with it; CRM records are untouched
+
+        return response()->json(['ok' => true, 'alerts' => AlertEngine::visibleFor($request->user()), 'rules' => $this->rules($request->user())]);
+    }
+
+    /** A changed rule is checked straight away (without emails) so the dashboard shows its effect. */
+    private function afterRuleChange(Request $request, DashboardAlertRule $rule, int $status = 200): JsonResponse
+    {
+        AlertEngine::evaluate(false);
+        Cache::put('dashboard.alerts.check', 1, now()->addMinutes(AlertEngine::CHECK_MINUTES));
+
+        return response()->json(['rule' => $this->ruleArray($rule->fresh()), 'alerts' => AlertEngine::visibleFor($request->user()), 'rules' => $this->rules($request->user())], $status);
     }
 }

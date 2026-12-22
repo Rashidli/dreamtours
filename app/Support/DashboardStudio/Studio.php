@@ -34,6 +34,7 @@ class Studio
         'hide_money' => false,
         'remember_filters' => true,
         'layout_locked' => false,
+        'show_alerts' => true,
     ];
 
     public const REFRESH = [null => 'Off', 1 => 'Every minute', 5 => 'Every 5 minutes', 10 => 'Every 10 minutes', 30 => 'Every 30 minutes'];
@@ -380,7 +381,7 @@ class Studio
         $out['compare'] = array_key_exists((string) ($s['compare'] ?? ''), Context::COMPARE) ? $s['compare'] : self::SETTINGS['compare'];
         $refresh = (int) ($s['refresh_minutes'] ?? 0);
         $out['refresh_minutes'] = $refresh >= 1 && $refresh <= 240 ? $refresh : null;
-        foreach (['show_zero', 'hide_empty_sections', 'compact', 'hide_money', 'remember_filters', 'layout_locked'] as $flag) {
+        foreach (['show_zero', 'hide_empty_sections', 'compact', 'hide_money', 'remember_filters', 'layout_locked', 'show_alerts'] as $flag) {
             $out[$flag] = filter_var($s[$flag] ?? self::SETTINGS[$flag], FILTER_VALIDATE_BOOLEAN);
         }
         $out['appearance'] = in_array($s['appearance'] ?? '', ['light', 'dark', 'system'], true) ? $s['appearance'] : 'light';

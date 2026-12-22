@@ -5,7 +5,8 @@
     @if(auth()->user()->can('view-partner-portal') && !auth()->user()->can('list-bookings'))
       <li><a href="{{ route('partner-portal.index') }}"><i class="ri-hand-heart-line"></i><span>My partner page</span></a></li>
     @else
-    <li><a href="{{route('home')}}"><i class="ri-home-5-line"></i><span>Dashboard</span></a></li>
+    @php($dashAlerts = auth()->check() ? rescue(fn () => \App\Support\DashboardStudio\AlertEngine::badgeCount(auth()->user()), 0, false) : 0)
+    <li><a href="{{route('home')}}"><i class="ri-home-5-line"></i>@if($dashAlerts)<span class="badge rounded-pill bg-danger float-end" title="Dashboard alerts that need attention">{{ $dashAlerts }}</span>@endif<span>Dashboard</span></a></li>
     @endif
     @php($upcomingTrips = auth()->user()->tripAssignments()->whereHas('departure', fn ($q) => $q->where('departs_at', '>=', \App\Support\TripTime::today().' 00:00:00'))->distinct()->count('tour_departure_id'))
     @if($upcomingTrips || auth()->user()->can('list-assigned-departures'))

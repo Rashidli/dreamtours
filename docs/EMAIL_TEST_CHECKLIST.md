@@ -122,3 +122,9 @@ Son yenilənmə: 4 dekabr 2026.
 | 12.2 | Səfər günü planında **vaxt dəyişikliyi / dayanacaq ləğvi / yeni dayanacaq / dayanacaq məlumatı** dəyişəndə | Tarixin **tour leader**-i və bütün **superadmin**-lər (dəyişikliyi edən xaric) | `TripDay::tellTeam()` → `Messages::queueTo` (source `trip_plan_team`) | Test tarixinə özünü leader təyin et, başqa hesabla vaxtı dəyiş | Mövzu "Day plan changed — …"; dəyişiklik, kim etdi, plan linki. Bitmiş tarixlər üçün göndərilmir |
 | 12.3 | Natamam qeydiyyat (30 dəq sonra) | — | `BookingAttempts::followUp()` | Formanı 3-cü addımda yarımçıq burax | Məktub **getmir** — lead + staff alert yaranır |
 | 12.4 | Yer saxlaması → ödəniş ekran görüntüsü | — | `SeatHolds::submitProof()` | 12.1 linkindən şəkil yüklə | Məktub getmir — "Payment to verify" alert-i yaranır |
+
+## 13. Dashboard xəbərdarlıqları (fərdiləşdirilən dashboard, Faza 2 — 22 dekabr 2026)
+
+İşçilərə gedir, müştəriyə yox. Default olaraq **hamısı söndürülüb**: Dashboard Settings › Alerts › qaydanı aç › "Email notification" yandırılmalıdır.
+
+- [ ] 13.1 **Xəbərdarlıq xülasəsi** (`App\Mail\DashboardAlertsDigest`, view `emails/dashboard-alerts`). Kimə: qaydada seçilmiş rolların istifadəçiləri (default: superadmin), yalnız bu növ rəqəmi görməyə icazəsi olanlar. Nə vaxt: `php artisan dashboard:alerts` (scheduler hər 5 dəqiqə — **cron lazımdır**) və ya cron olmadan dashboard açılanda (ən çoxu 5 dəqiqədə bir). Bir yoxlamada bir nəfərə bir məktub; "Daily/Weekly" seçiləndə açıq xəbərdarlıq gündə/həftədə bir təkrarlanır, "Once" — yalnız ilk dəfə. Yoxlama: "No tour leader" qaydasında email-i yandır → rəhbəri olmayan 5 gün içində gedən tur → məktubda tur adı, link işləyir, "Open the dashboard" düyməsi. Test: `DashboardAlertsTest::test_email_digest_goes_to_recipients_with_access_once_per_repeat`.

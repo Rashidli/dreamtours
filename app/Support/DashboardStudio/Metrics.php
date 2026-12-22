@@ -353,7 +353,7 @@ class Metrics
      * With an instalment plan: deposit, then each instalment; payments so far cover them in order. Without one:
      * the whole balance on balance_due_date.
      *
-     * @return array{overdue: float, due: list<array{0: string, 1: float}>}
+     * @return array{overdue: float, due: list<array{0: string, 1: float}>, since: ?string}
      */
     public static function schedule(Booking $b, string $today): array
     {
@@ -363,10 +363,10 @@ class Metrics
         if (!$plan || empty($plan['items'])) {
             $date = $b->balance_due_date?->toDateString();
             if (!$date) {
-                return ['overdue' => 0.0, 'due' => []];
+                return ['overdue' => 0.0, 'due' => [], 'since' => null];
             }
 
-            return $date < $today ? ['overdue' => $outstanding, 'due' => []] : ['overdue' => 0.0, 'due' => [[$date, $outstanding]]];
+            return $date < $today ? ['overdue' => $outstanding, 'due' => [], 'since' => $date] : ['overdue' => 0.0, 'due' => [[$date, $outstanding]], 'since' => null];
         }
         $steps = [[(string) ($plan['registered_on'] ?? $today), (float) ($plan['deposit'] ?? 0)]];
         foreach ($plan['items'] as $item) {
@@ -375,21 +375,29 @@ class Metrics
         $covered = $paid;
         $overdue = 0.0;
         $due = [];
+        $since = null;
         foreach ($steps as [$date, $amount]) {
             $left = max(0.0, $amount - $covered);
             $covered = max(0.0, $covered - $amount);
             if ($left <= 0) {
                 continue;
             }
-            $date < $today ? $overdue += $left : $due[] = [$date, $left];
+            if ($date < $today) {
+                $overdue += $left;
+                $since ??= $date;
+            } else {
+                $due[] = [$date, $left];
+            }
         }
         // Past the final payment date everything still owed is overdue.
         if (!empty($plan['final_due_date']) && $plan['final_due_date'] < $today) {
             $overdue = $outstanding;
             $due = [];
+            $since ??= $plan['final_due_date'];
         }
+        $overdue = min($overdue, $outstanding);
 
-        return ['overdue' => min($overdue, $outstanding), 'due' => $due];
+        return ['overdue' => $overdue, 'due' => $due, 'since' => $overdue > 0 ? $since : null];
     }
 
     /** @return Collection<int, array{booking: Booking, overdue: float, due: array}> */

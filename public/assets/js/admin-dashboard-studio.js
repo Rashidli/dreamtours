@@ -43,6 +43,11 @@
       filters: { date_range: 'this_month', from: '', to: '', category: '', location: '', currency: 'CAD' },
       ui: { panel: false, wide: false, tab: 'general', edit: false, modal: null, search: '', module: '', addTo: '', confirm: null, toast: null, saving: false, newName: '', newPreset: 'custom', newCompany: false, mobileOrder: false },
       modalCopy: null,
+      alerts: boot.alerts || [],
+      alertRules: boot.alertRules || [],
+      alertsOpen: {},
+      ruleCopy: null,
+      checking: false,
       dragRef: null, dropRef: null, dropSection: null,
       seq: 0, timer: null, refreshTimer: null, controller: null, systemDark: false,
 
@@ -52,6 +57,8 @@
         this.narrow = window.matchMedia('(max-width: 767px)').matches;
         window.matchMedia('(max-width: 767px)').addEventListener?.('change', (e) => { this.narrow = e.matches; });
         this.dash.widgets.forEach((w) => { w.ref = w.ref || 'w' + w.id; });
+        const folded = localStorage.getItem('dt-dash-alerts-folded');
+        this.alertsFolded = folded === null ? this.narrow : folded === '1';
         this.applyFilterDefaults(true);
         if (boot.tab) { this.ui.panel = true; this.ui.tab = boot.tab; }
         this.ui.addTo = this.dash.sections[0]?.id ?? '';
@@ -150,6 +157,7 @@
         ['category', 'location'].forEach((k) => { if (!global[k]) delete global[k]; });
         return api(this.boot.urls.query, 'POST', { widgets, global, fresh: !!fresh }, controller.signal).then((data) => {
           if (!only && seq !== this.seq) return;
+          if (fresh && !only) this.loadAlerts();
           this.results = Object.assign({}, this.results, data.results);
           this.lastUpdated = new Date();
           this.loading = false;
@@ -576,6 +584,111 @@
         if (!c.date) return '';
         const days = Math.floor((Date.now() - new Date(c.date + 'T12:00:00').getTime()) / 86400000);
         return days >= 1 ? 'set ' + c.date + (days > 1 ? ' — ' + days + ' days old' : '') : 'set today';
+      },
+
+      // ── Alerts & Reminders ───────────────────────────────────────────────────────────────
+      alertsFolded: false,
+      foldAlerts() { this.alertsFolded = !this.alertsFolded; try { localStorage.setItem('dt-dash-alerts-folded', this.alertsFolded ? '1' : '0'); } catch (e) { /* private mode */ } },
+      get alertTotal() { return this.alerts.reduce((a, g) => a + g.count, 0); },
+      prioIcon(p) { return { critical: 'ri-error-warning-fill', high: 'ri-alarm-warning-line', medium: 'ri-information-line', low: 'ri-notification-3-line' }[p] || 'ri-information-line'; },
+      loadAlerts(check) {
+        return api(this.boot.urls.alerts + (check ? '?check=1' : ''), 'GET').then((data) => {
+          this.alerts = data.alerts; this.alertRules = data.rules; this.setBadge(data.badge);
+        }).catch((e) => this.toast(e.message, true));
+      },
+      checkNow() {
+        this.checking = true;
+        this.loadAlerts(true).then(() => { this.checking = false; this.toast('Alert rules checked: ' + this.alertTotal + ' open'); });
+      },
+      setBadge(n) {
+        // Keeps the "Dashboard" menu badge in step without a reload.
+        const link = document.querySelector('#side-menu a[href="' + this.boot.urls.home + '"]') || document.querySelector('.vertical-menu a[href="' + this.boot.urls.home + '"]');
+        if (!link) return;
+        let b = link.querySelector('.badge');
+        if (!n) { if (b) b.remove(); return; }
+        if (!b) { b = document.createElement('span'); b.className = 'badge rounded-pill bg-danger float-end'; b.title = 'Dashboard alerts that need attention'; link.insertBefore(b, link.querySelector('span')); }
+        b.textContent = n;
+      },
+      dismissAlert(item) {
+        api(this.boot.urls.alertEvents + '/' + item.id + '/dismiss', 'POST', {}).then((data) => {
+          this.alerts = data.alerts; this.setBadge(this.alerts.filter((g) => g.sidebar).reduce((a, g) => a + g.count, 0));
+          this.toast('Hidden until the situation changes');
+        }).catch((e) => this.toast(e.message, true));
+      },
+      subjectMeta(key) { return this.boot.alertMeta.subjects.find((x) => x.key === key) || null; },
+      fieldMeta(subject, key) { return (this.subjectMeta(subject)?.fields || []).find((f) => f.key === key) || null; },
+      choiceOptions(field) {
+        if (!field) return [];
+        if (field.key === 'trip_category') return this.boot.categories.map((c) => ({ value: String(c.id), label: c.name }));
+        if (field.key === 'source') return Object.entries(this.boot.alertMeta.sources).map(([value, label]) => ({ value, label }));
+        return [];
+      },
+      operatorsFor(field) {
+        const all = this.boot.alertMeta.operators;
+        const keys = !field || field.type === 'number' ? Object.keys(all) : ['eq', 'neq'];
+        return keys.map((k) => ({ value: k, label: all[k] }));
+      },
+      valueText(field, v) {
+        if (!field) return String(v);
+        if (field.type === 'bool') return v === true || v === 'true' || v === 1 || v === '1' ? 'Yes' : 'No';
+        if (field.type === 'choice') return this.choiceOptions(field).find((o) => String(o.value) === String(v))?.label || String(v);
+        if (field.unit === 'CAD') return this.money(Number(v), 'CAD');
+        const unit = field.unit && Number(v) === 1 ? field.unit.replace(/s$/, '') : field.unit;
+        return v + (unit ? (unit === '%' ? '%' : ' ' + unit) : '');
+      },
+      ruleSummary(rule) {
+        if (rule.unavailable) return rule.unavailable;
+        const c = rule.conditions || {};
+        const parts = (c.clauses || []).map((cl) => {
+          const f = this.fieldMeta(c.subject, cl.field);
+          return (f ? f.label : cl.field) + ' ' + (this.boot.alertMeta.operators[cl.operator] || cl.operator) + ' ' + this.valueText(f, cl.value);
+        });
+        const cat = rule.category_id ? ' · only ' + (this.boot.categories.find((x) => x.id === rule.category_id)?.name || 'one category') : '';
+        return (this.subjectMeta(c.subject)?.label || '') + ': ' + parts.join(c.logic === 'OR' ? ' OR ' : ' AND ') + cat;
+      },
+      newRule() {
+        const subject = 'departure';
+        this.ruleCopy = { id: null, key: null, name: '', priority: 'medium', colour: null, category_id: null, enabled: true, show_on_dashboard: true, show_sidebar_badge: true, email_notification: false,
+          recipients: { roles: ['superadmin'], users: [] }, repeat_frequency: 'daily', conditions: { subject, logic: 'AND', clauses: [{ field: 'days_until_departure', operator: 'lte', value: 7 }] } };
+      },
+      editRule(rule) {
+        this.ruleCopy = clone(rule);
+        if (!this.ruleCopy.conditions.clauses) this.ruleCopy.conditions.clauses = [];
+        this.ruleCopy.conditions.clauses.forEach((c) => { if (typeof c.value === 'boolean') c.value = c.value ? 'true' : 'false'; });
+      },
+      subjectChanged() {
+        const f = this.subjectMeta(this.ruleCopy.conditions.subject).fields[0];
+        this.ruleCopy.conditions.clauses = [{ field: f.key, operator: f.type === 'number' ? 'gte' : 'eq', value: f.type === 'bool' ? 'false' : '' }];
+      },
+      addClause() {
+        const f = this.subjectMeta(this.ruleCopy.conditions.subject).fields[0];
+        this.ruleCopy.conditions.clauses.push({ field: f.key, operator: f.type === 'number' ? 'gte' : 'eq', value: f.type === 'bool' ? 'false' : '' });
+      },
+      clauseFieldChanged(cl) {
+        const f = this.fieldMeta(this.ruleCopy.conditions.subject, cl.field);
+        if (f.type !== 'number') cl.operator = 'eq';
+        cl.value = f.type === 'bool' ? 'false' : (f.type === 'choice' ? (this.choiceOptions(f)[0]?.value ?? '') : '');
+      },
+      quickToggle(rule) {
+        if (!this.boot.can.manage || rule.unavailable) return;
+        const copy = clone(rule); copy.enabled = !rule.enabled;
+        this.saveRule(copy, true);
+      },
+      saveRule(rule, quiet) {
+        rule = rule || this.ruleCopy;
+        const url = rule.id ? this.boot.urls.alertRules + '/' + rule.id : this.boot.urls.alertRules;
+        return api(url, rule.id ? 'PUT' : 'POST', rule).then((data) => {
+          this.alertRules = data.rules; this.alerts = data.alerts; this.ruleCopy = null;
+          this.setBadge(this.alerts.filter((g) => g.sidebar).reduce((a, g) => a + g.count, 0));
+          this.toast(quiet ? '"' + data.rule.name + '" ' + (data.rule.enabled ? 'switched on' : 'switched off') : 'Alert rule saved and checked: ' + data.rule.active + ' open');
+        }).catch((e) => this.toast(e.message, true));
+      },
+      deleteRule() {
+        const rule = this.ruleCopy;
+        this.ui.confirm = {
+          title: 'Delete the rule "' + rule.name + '"?', text: 'Its open alerts disappear. CRM records are not affected.', danger: true,
+          action: () => api(this.boot.urls.alertRules + '/' + rule.id, 'DELETE').then((data) => { this.alertRules = data.rules; this.alerts = data.alerts; this.ruleCopy = null; this.toast('Rule deleted'); }).catch((e) => this.toast(e.message, true)),
+        };
       },
 
       toast(text, error) {

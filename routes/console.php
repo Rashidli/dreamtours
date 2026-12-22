@@ -36,3 +36,6 @@ Illuminate\Support\Facades\Schedule::command('tours:auto-draft')->dailyAt('00:15
 Illuminate\Support\Facades\Schedule::call(fn () => App\Support\SeatHolds::expireDue())->name('seat-holds:expire')->everyMinute()->withoutOverlapping();
 // Spam-protection log (Admin › Spam protection) keeps 180 days.
 Illuminate\Support\Facades\Schedule::call(fn () => Illuminate\Support\Facades\DB::table('abuse_events')->where('created_at', '<', now()->subDays(180))->delete())->name('abuse-events:prune')->daily();
+// Dashboard alert rules (Dashboard Settings › Alerts): open / resolve alerts and email their recipients. Without the cron
+// they are checked at most every 5 minutes when staff open the dashboard.
+Illuminate\Support\Facades\Schedule::command('dashboard:alerts')->everyFiveMinutes()->withoutOverlapping();

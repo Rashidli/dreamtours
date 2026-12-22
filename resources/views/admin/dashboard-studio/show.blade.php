@@ -3,7 +3,7 @@
 <script>window.__dashBoot = @json($boot);</script>
 <script src="{{ asset('assets/js/admin-dashboard-studio.js') }}?v={{ @filemtime(public_path('assets/js/admin-dashboard-studio.js')) }}"></script>
 <div class="main-content"><div class="page-content ds-page">
-<div class="ds-root" x-data="dashStudio(window.__dashBoot)" x-bind:class="rootClass" x-on:keydown.escape.window="ui.modal ? closeModal(false) : (ui.confirm ? ui.confirm = null : null)">
+<div class="ds-root" x-data="dashStudio(window.__dashBoot)" x-bind:class="rootClass" x-on:keydown.escape.window="ui.confirm ? ui.confirm = null : (ruleCopy ? ruleCopy = null : (ui.modal ? closeModal(false) : null))">
 <div class="ds-split">
   {{-- ── Live dashboard ─────────────────────────────────────────────────────────────── --}}
   <main class="ds-main" aria-live="polite" x-on:mousemove="tip($event)" x-on:mouseleave="hideTip()">
@@ -58,6 +58,46 @@
         <label class="ds-switch-row" style="border:0;padding:0;gap:8px"><span class="txt"><strong>Lock layout</strong></span><span class="ds-switch"><input type="checkbox" x-model="s.layout_locked"><span></span></span></label>
         <button type="button" class="ds-btn ds-btn-primary" x-on:click="save()" x-bind:disabled="!dirty || ui.saving"><i class="ri-save-line"></i> Save layout</button>
       </div>
+    </template>
+
+    {{-- Needs attention (alert rules) --}}
+    <template x-if="s.show_alerts && alerts.length">
+      <section class="ds-attention" aria-label="Needs attention">
+        <div class="ds-attention-head">
+          <button type="button" class="ds-section-toggle" x-on:click="foldAlerts()" x-bind:aria-expanded="!alertsFolded" style="text-transform:none;letter-spacing:0">
+            <i class="ri-arrow-down-s-line" x-bind:style="alertsFolded ? 'transform:rotate(-90deg)' : ''"></i>
+            <h2><i class="ri-alarm-warning-fill" aria-hidden="true"></i> Needs attention</h2>
+          </button>
+          <span class="ds-count" x-text="alertTotal + (alertTotal === 1 ? ' item' : ' items')"></span>
+          <span class="ds-spacer"></span>
+          <button type="button" class="ds-mini-btn" x-on:click="ui.panel = true; ui.tab = 'alerts'"><i class="ri-settings-3-line"></i> Alert rules</button>
+        </div>
+        <div class="ds-alert-groups" x-show="!alertsFolded">
+          <template x-for="g in alerts" :key="g.rule_id">
+            <div class="ds-alert-group" x-bind:data-p="g.priority" x-bind:style="g.colour ? '--ds-pc:' + g.colour : ''">
+              <div class="ds-alert-top">
+                <strong x-text="g.name"></strong>
+                <span class="ds-prio" x-bind:data-p="g.priority" x-bind:style="g.colour ? '--ds-pc:' + g.colour : ''"><i x-bind:class="prioIcon(g.priority)" aria-hidden="true"></i><span x-text="g.priorityLabel"></span></span>
+                <span class="ds-alert-num" x-text="g.count"></span>
+              </div>
+              <ul class="ds-alert-items">
+                <template x-for="item in (alertsOpen[g.rule_id] ? g.items : g.items.slice(0, 2))" :key="item.id">
+                  <li>
+                    <div class="txt">
+                      <a x-bind:href="item.url || '#'" x-text="item.label" x-bind:title="item.label"></a>
+                      <small x-text="item.message"></small>
+                    </div>
+                    <button type="button" x-on:click="dismissAlert(item)" title="Hide until the situation changes" aria-label="Hide this alert"><i class="ri-close-line"></i></button>
+                  </li>
+                </template>
+              </ul>
+              <template x-if="g.items.length > 2">
+                <button type="button" class="ds-alert-more" x-on:click="alertsOpen[g.rule_id] = !alertsOpen[g.rule_id]" x-text="alertsOpen[g.rule_id] ? 'Show less' : 'Show all ' + g.count"></button>
+              </template>
+            </div>
+          </template>
+        </div>
+      </section>
     </template>
 
     <div class="ds-canvas">
@@ -166,6 +206,7 @@
         <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'general' }" x-on:click="ui.tab = 'general'"><i class="ri-equalizer-line"></i> General</button>
         <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'widgets' }" x-on:click="ui.tab = 'widgets'"><i class="ri-apps-2-line"></i> Widgets <span class="ds-chip" x-text="boot.catalog.length"></span></button>
         <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'layout' }" x-on:click="ui.tab = 'layout'"><i class="ri-layout-grid-line"></i> Layout</button>
+        <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'alerts' }" x-on:click="ui.tab = 'alerts'"><i class="ri-alarm-warning-line"></i> Alerts <span class="ds-chip" x-show="alertTotal" x-text="alertTotal"></span></button>
         <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'saved' }" x-on:click="ui.tab = 'saved'"><i class="ri-bookmark-line"></i> Saved</button>
       </nav>
     </div>
@@ -235,6 +276,7 @@
           <label class="ds-switch-row" x-show="boot.can.money"><span class="txt"><strong>Hide financial amounts</strong><span>Shows •••• instead of money (for screen sharing)</span></span><span class="ds-switch"><input type="checkbox" x-model="s.hide_money"><span></span></span></label>
           <label class="ds-switch-row"><span class="txt"><strong>Show zero values</strong><span>Off: cards with 0 are hidden</span></span><span class="ds-switch"><input type="checkbox" x-model="s.show_zero"><span></span></span></label>
           <label class="ds-switch-row"><span class="txt"><strong>Hide empty sections</strong><span>Sections with nothing to show collapse away</span></span><span class="ds-switch"><input type="checkbox" x-model="s.hide_empty_sections"><span></span></span></label>
+          <label class="ds-switch-row"><span class="txt"><strong>Show "Needs attention"</strong><span>Open alerts at the top of this dashboard</span></span><span class="ds-switch"><input type="checkbox" x-model="s.show_alerts"><span></span></span></label>
           <label class="ds-switch-row"><span class="txt"><strong>Remember last filters</strong><span>Keep my date range and filters next time</span></span><span class="ds-switch"><input type="checkbox" x-model="s.remember_filters"><span></span></span></label>
         </div>
         <template x-if="boot.can.manage && !dash.personal">
@@ -332,6 +374,40 @@
           <label class="ds-switch-row"><span class="txt"><strong>Lock layout</strong><span>Hides drag handles so nothing moves by accident</span></span><span class="ds-switch"><input type="checkbox" x-model="s.layout_locked"><span></span></span></label>
           <label class="ds-switch-row"><span class="txt"><strong>Edit layout on the dashboard</strong><span>Drag cards, change widths, move between sections</span></span><span class="ds-switch"><input type="checkbox" x-model="ui.edit"><span></span></span></label>
         </div>
+      </div>
+
+      {{-- Alerts & Reminders --}}
+      <div x-show="ui.tab === 'alerts'">
+        <div class="ds-box">
+          <h3 class="ds-box-title"><i class="ri-alarm-warning-line"></i> Alerts &amp; reminders</h3>
+          <p class="ds-help" style="margin:-4px 0 10px">Rules watch bookings, payments, trips, leads, seat holds and emails. When a rule matches, the item shows under "Needs attention" and on the Dashboard menu badge; it disappears by itself once it is fixed in the CRM. Rules are company-wide<span x-show="!boot.can.manage"> and changed by managers</span>.</p>
+          <p class="ds-help" style="margin:0 0 10px"><i class="ri-time-line"></i> <span x-text="'Checked every ' + boot.alertMeta.checkMinutes + ' minutes while the dashboard is open. Email notifications need the server scheduler (cron), which is not switched on yet.'"></span></p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap" x-show="boot.can.manage">
+            <button type="button" class="ds-mini-btn primary" x-on:click="newRule()"><i class="ri-add-line"></i> New rule</button>
+            <button type="button" class="ds-mini-btn" x-on:click="checkNow()" x-bind:disabled="checking"><i class="ri-refresh-line" x-bind:class="{ 'ri-spin': checking }"></i> Check now</button>
+          </div>
+        </div>
+        <ul class="ds-rule-list">
+          <template x-for="rule in alertRules" :key="rule.id">
+            <li x-bind:class="{ 'is-off': !rule.enabled }">
+              <label class="ds-switch" style="margin-top:2px" x-bind:title="rule.unavailable ? 'Not available yet' : (rule.enabled ? 'Switch off' : 'Switch on')">
+                <input type="checkbox" x-bind:checked="rule.enabled" x-bind:disabled="!boot.can.manage || !!rule.unavailable" x-on:change="quickToggle(rule)" x-bind:aria-label="'Rule ' + rule.name"><span></span>
+              </label>
+              <div class="txt">
+                <strong><span x-text="rule.name"></span>
+                  <span class="ds-prio" x-bind:data-p="rule.priority"><i x-bind:class="prioIcon(rule.priority)" aria-hidden="true"></i><span x-text="boot.alertMeta.priorities[rule.priority]"></span></span>
+                  <template x-if="rule.active && rule.enabled"><span class="ds-chip" x-text="rule.active + ' open'"></span></template>
+                  <template x-if="rule.email_notification"><i class="ri-mail-line" title="Email notification on" style="color:var(--ds-muted)"></i></template>
+                  <template x-if="rule.unavailable"><span class="ds-chip muted">Not available yet</span></template>
+                  <template x-if="!rule.key"><span class="ds-chip muted">Custom</span></template>
+                </strong>
+                <span class="sum" x-text="ruleSummary(rule)"></span>
+                <template x-if="rule.hint && !rule.enabled"><span class="sum" style="color:var(--ds-warn)" x-text="rule.hint"></span></template>
+              </div>
+              <button type="button" class="ds-mini-btn" x-show="boot.can.manage && !rule.unavailable" x-on:click="editRule(rule)" x-bind:aria-label="'Edit ' + rule.name"><i class="ri-pencil-line"></i></button>
+            </li>
+          </template>
+        </ul>
       </div>
 
       {{-- Saved dashboards --}}
@@ -443,6 +519,86 @@
         <span class="ds-spacer"></span>
         <button type="button" class="ds-btn" x-on:click="closeModal(false)">Cancel</button>
         <button type="button" class="ds-btn ds-btn-primary" x-on:click="liveModal(); closeModal(true)">Apply</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+{{-- ── Alert rule editor ───────────────────────────────────────────────────────────── --}}
+<template x-if="ruleCopy">
+  <div class="ds-modal-back" x-on:click.self="ruleCopy = null">
+    <div class="ds-modal" role="dialog" aria-modal="true" aria-labelledby="ds-rule-title">
+      <div class="ds-modal-head">
+        <div style="flex:1"><h2 id="ds-rule-title" x-text="ruleCopy.id ? 'Alert rule — ' + ruleCopy.name : 'New alert rule'"></h2><p>Alert when a record meets the conditions below. It clears by itself once it no longer does.</p></div>
+        <button type="button" class="ds-icon-btn" style="width:30px;height:30px" x-on:click="ruleCopy = null" aria-label="Close"><i class="ri-close-line"></i></button>
+      </div>
+      <div class="ds-modal-body">
+        <label class="ds-switch-row"><span class="txt"><strong>Enabled</strong></span><span class="ds-switch"><input type="checkbox" x-model="ruleCopy.enabled"><span></span></span></label>
+        <div class="ds-fields" style="margin-top:8px">
+          <div class="ds-field full"><label for="ds-r-name">Rule name</label><input id="ds-r-name" class="ds-input" maxlength="120" x-model="ruleCopy.name" placeholder="e.g. International trip filling slowly"></div>
+          <div class="ds-field"><label>Looks at</label>
+            <select class="ds-select" x-model="ruleCopy.conditions.subject" x-on:change="subjectChanged()" x-bind:disabled="!!ruleCopy.key">
+              <template x-for="sub in boot.alertMeta.subjects" :key="sub.key"><option x-bind:value="sub.key" x-text="sub.label" x-bind:selected="sub.key === ruleCopy.conditions.subject"></option></template>
+            </select></div>
+          <div class="ds-field"><label>Priority</label>
+            <select class="ds-select" x-model="ruleCopy.priority"><template x-for="(label, key) in boot.alertMeta.priorities" :key="key"><option x-bind:value="key" x-text="label" x-bind:selected="key === ruleCopy.priority"></option></template></select></div>
+          <div class="ds-field full">
+            <label>Conditions</label>
+            <div class="ds-seg" style="margin-bottom:8px" x-show="ruleCopy.conditions.clauses.length > 1">
+              <button type="button" x-bind:class="{ 'is-on': ruleCopy.conditions.logic !== 'OR' }" x-on:click="ruleCopy.conditions.logic = 'AND'">All must match</button>
+              <button type="button" x-bind:class="{ 'is-on': ruleCopy.conditions.logic === 'OR' }" x-on:click="ruleCopy.conditions.logic = 'OR'">Any can match</button>
+            </div>
+            <template x-for="(cl, i) in ruleCopy.conditions.clauses" :key="i">
+              <div class="ds-cond">
+                <select class="ds-select" x-model="cl.field" x-on:change="clauseFieldChanged(cl)" aria-label="Field">
+                  <template x-for="f in subjectMeta(ruleCopy.conditions.subject)?.fields || []" :key="f.key"><option x-bind:value="f.key" x-text="f.label" x-bind:selected="f.key === cl.field"></option></template>
+                </select>
+                <select class="ds-select" x-model="cl.operator" aria-label="Comparison">
+                  <template x-for="o in operatorsFor(fieldMeta(ruleCopy.conditions.subject, cl.field))" :key="o.value"><option x-bind:value="o.value" x-text="o.label" x-bind:selected="o.value === cl.operator"></option></template>
+                </select>
+                <template x-if="fieldMeta(ruleCopy.conditions.subject, cl.field)?.type === 'number'">
+                  <input type="number" step="any" class="ds-input" x-model="cl.value" aria-label="Value" x-bind:placeholder="fieldMeta(ruleCopy.conditions.subject, cl.field)?.unit">
+                </template>
+                <template x-if="fieldMeta(ruleCopy.conditions.subject, cl.field)?.type === 'bool'">
+                  <select class="ds-select" x-model="cl.value" aria-label="Value"><option value="true" x-bind:selected="cl.value === 'true'">Yes</option><option value="false" x-bind:selected="cl.value === 'false'">No</option></select>
+                </template>
+                <template x-if="fieldMeta(ruleCopy.conditions.subject, cl.field)?.type === 'choice'">
+                  <select class="ds-select" x-model="cl.value" aria-label="Value"><template x-for="o in choiceOptions(fieldMeta(ruleCopy.conditions.subject, cl.field))" :key="o.value"><option x-bind:value="o.value" x-text="o.label" x-bind:selected="String(o.value) === String(cl.value)"></option></template></select>
+                </template>
+                <button type="button" class="ds-mini-btn danger" x-on:click="ruleCopy.conditions.clauses.splice(i, 1)" x-bind:disabled="ruleCopy.conditions.clauses.length <= 1" aria-label="Remove condition"><i class="ri-close-line"></i></button>
+              </div>
+            </template>
+            <button type="button" class="ds-mini-btn" x-on:click="addClause()" x-show="ruleCopy.conditions.clauses.length < 8"><i class="ri-add-line"></i> Add condition</button>
+          </div>
+          <div class="ds-field"><label>Only for trip category</label>
+            <select class="ds-select" x-on:change="ruleCopy.category_id = $event.target.value ? parseInt($event.target.value, 10) : null">
+              <option value="">All categories</option>
+              <template x-for="c in boot.categories" :key="c.id"><option x-bind:value="c.id" x-text="c.name" x-bind:selected="c.id === ruleCopy.category_id"></option></template>
+            </select></div>
+          <div class="ds-field"><label>Colour</label>
+            <div style="display:flex;gap:6px;align-items:center"><input type="color" x-bind:value="ruleCopy.colour || '#c2410c'" x-on:input="ruleCopy.colour = $event.target.value" style="width:44px;height:34px;border:1px solid var(--ds-border);border-radius:8px;padding:2px;background:var(--ds-card)" aria-label="Colour"><button type="button" class="ds-mini-btn" x-on:click="ruleCopy.colour = null">By priority</button></div></div>
+          <label class="ds-switch-row full"><span class="txt"><strong>Show on dashboards</strong><span>Under "Needs attention"</span></span><span class="ds-switch"><input type="checkbox" x-model="ruleCopy.show_on_dashboard"><span></span></span></label>
+          <label class="ds-switch-row full"><span class="txt"><strong>Count in the menu badge</strong><span>Red number next to "Dashboard"</span></span><span class="ds-switch"><input type="checkbox" x-model="ruleCopy.show_sidebar_badge"><span></span></span></label>
+          <label class="ds-switch-row full"><span class="txt"><strong>Email notification</strong><span>A summary email to the people below (needs the scheduler / cron)</span></span><span class="ds-switch"><input type="checkbox" x-model="ruleCopy.email_notification"><span></span></span></label>
+          <template x-if="ruleCopy.email_notification">
+            <div class="ds-field full">
+              <label>Send to roles</label>
+              <div class="ds-roles">
+                <label><input type="checkbox" x-bind:checked="ruleCopy.recipients.roles.includes('superadmin')" x-on:change="toggleRole(ruleCopy.recipients.roles, 'superadmin')"> <span>Owner (superadmin)</span></label>
+                <template x-for="r in boot.roles" :key="r"><label><input type="checkbox" x-bind:checked="ruleCopy.recipients.roles.includes(r)" x-on:change="toggleRole(ruleCopy.recipients.roles, r)"> <span x-text="r"></span></label></template>
+              </div>
+              <div class="ds-help">Only people whose role may see this kind of figure receive it.</div>
+              <label style="margin-top:10px">Repeat</label>
+              <select class="ds-select" x-model="ruleCopy.repeat_frequency"><template x-for="(label, key) in boot.alertMeta.repeat" :key="key"><option x-bind:value="key" x-text="label" x-bind:selected="key === ruleCopy.repeat_frequency"></option></template></select>
+            </div>
+          </template>
+        </div>
+      </div>
+      <div class="ds-modal-foot">
+        <template x-if="ruleCopy.id && !ruleCopy.key"><button type="button" class="ds-mini-btn danger" x-on:click="deleteRule()"><i class="ri-delete-bin-line"></i> Delete rule</button></template>
+        <span class="ds-spacer"></span>
+        <button type="button" class="ds-btn" x-on:click="ruleCopy = null">Cancel</button>
+        <button type="button" class="ds-btn ds-btn-primary" x-on:click="saveRule()"><i class="ri-check-line"></i> Save rule</button>
       </div>
     </div>
   </div>

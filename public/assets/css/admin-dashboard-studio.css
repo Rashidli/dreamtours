@@ -250,3 +250,46 @@
 .ds-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #111318; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: .86rem; font-weight: 600; z-index: 2100; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
 .ds-toast.is-error { background: #b42318; }
 [x-cloak] { display: none !important; }
+
+/* ── Phase 2: Needs attention strip + Alerts tab ───────────────────────────────────────────── */
+.ds-root { --ds-p-critical: #b42318; --ds-p-high: #c2410c; --ds-p-medium: #9a6700; --ds-p-low: #2563eb; }
+.ds-root.ds-dark { --ds-p-critical: #ff7a6b; --ds-p-high: #ff9a4d; --ds-p-medium: #e2b23a; --ds-p-low: #6ea8ff; }
+.ds-attention { margin: 0 0 18px; border: 1px solid var(--ds-border); border-radius: 14px; background: var(--ds-card); overflow: hidden; }
+.ds-attention-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--ds-border); }
+.ds-attention-head h2 { margin: 0; font-size: .95rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.ds-attention-head h2 i { color: var(--ds-p-critical); font-size: 1.1rem; }
+.ds-attention-head .ds-count { margin-left: 0; }
+.ds-alert-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 2px; background: var(--ds-border); }
+.ds-alert-group { background: var(--ds-card); padding: 12px 16px; min-width: 0; border-left: 3px solid var(--ds-pc, var(--ds-p-medium)); }
+.ds-alert-group[data-p="critical"] { --ds-pc: var(--ds-p-critical); } .ds-alert-group[data-p="high"] { --ds-pc: var(--ds-p-high); }
+.ds-alert-group[data-p="medium"] { --ds-pc: var(--ds-p-medium); } .ds-alert-group[data-p="low"] { --ds-pc: var(--ds-p-low); }
+.ds-alert-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.ds-alert-top strong { font-size: .9rem; flex: 1; min-width: 0; }
+.ds-prio { display: inline-flex; align-items: center; gap: 4px; font-size: .68rem; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--ds-pc, var(--ds-p-medium)); white-space: nowrap; }
+.ds-prio[data-p="critical"] { --ds-pc: var(--ds-p-critical); } .ds-prio[data-p="high"] { --ds-pc: var(--ds-p-high); }
+.ds-prio[data-p="medium"] { --ds-pc: var(--ds-p-medium); } .ds-prio[data-p="low"] { --ds-pc: var(--ds-p-low); }
+.ds-alert-num { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ds-alert-items { list-style: none; margin: 0; padding: 0; }
+.ds-alert-items li { display: flex; gap: 6px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--ds-border); font-size: .8rem; }
+.ds-alert-items li:first-child { border-top: 0; }
+.ds-alert-items .txt { flex: 1; min-width: 0; }
+.ds-alert-items a { color: var(--ds-text); font-weight: 600; text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-alert-items a:hover { color: var(--ds-brand); text-decoration: underline; }
+.ds-alert-items small { display: block; color: var(--ds-muted); line-height: 1.35; }
+.ds-alert-items button { border: 0; background: none; color: var(--ds-muted); padding: 2px 4px; border-radius: 6px; line-height: 1; }
+.ds-alert-items button:hover { color: var(--ds-text); background: var(--ds-track); }
+.ds-alert-more { border: 0; background: none; color: var(--ds-brand); font-size: .78rem; font-weight: 600; padding: 4px 0 0; }
+.ds-attention-ok { display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: .85rem; color: var(--ds-muted); }
+.ds-attention-ok i { color: var(--ds-good); font-size: 1.1rem; }
+
+.ds-rule-list { list-style: none; margin: 0; padding: 0; }
+.ds-rule-list li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--ds-border); }
+.ds-rule-list li:first-child { border-top: 0; }
+.ds-rule-list .txt { flex: 1; min-width: 0; }
+.ds-rule-list .txt strong { font-size: .86rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ds-rule-list .txt span.sum { display: block; font-size: .76rem; color: var(--ds-muted); margin-top: 2px; line-height: 1.4; }
+.ds-rule-list li.is-off .txt strong { color: var(--ds-muted); }
+.ds-cond { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .8fr) auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+@media (max-width: 560px) { .ds-cond { grid-template-columns: 1fr 1fr; } }
+.ds-attention-head h2 { white-space: nowrap; }
+@media (max-width: 560px) { .ds-attention-head { gap: 6px; padding: 10px 12px; } .ds-attention-head .ds-mini-btn { padding: 4px 8px; } }

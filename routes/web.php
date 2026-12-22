@@ -114,6 +114,11 @@ Route::prefix('admin')->group(function () {
             Route::post('query', 'query')->middleware('throttle:120,1')->name('query');
             Route::post('prefs', 'prefs')->name('prefs');
             Route::post('rates', 'rates')->name('rates');
+            Route::get('alerts', 'alerts')->middleware('throttle:60,1')->name('alerts');
+            Route::post('alerts/{event}/dismiss', 'dismissAlert')->whereNumber('event')->name('alerts.dismiss');
+            Route::post('alert-rules', 'storeRule')->name('alert-rules.store');
+            Route::put('alert-rules/{rule}', 'updateRule')->whereNumber('rule')->name('alert-rules.update');
+            Route::delete('alert-rules/{rule}', 'destroyRule')->whereNumber('rule')->name('alert-rules.destroy');
             Route::post('/', 'store')->name('store');
             Route::get('{dashboard}', 'data')->whereNumber('dashboard')->name('data');
             Route::put('{dashboard}', 'update')->whereNumber('dashboard')->name('update');
