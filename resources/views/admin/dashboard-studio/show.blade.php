@@ -21,6 +21,15 @@
       </div>
     </div>
 
+    <template x-if="s.show_quick_actions && shownActions().length">
+      <nav class="ds-actions-bar" aria-label="Quick actions">
+        <template x-for="a in shownActions()" :key="a.key">
+          <a class="ds-qa" x-bind:href="a.url" x-bind:title="a.hint || a.label" x-bind:style="a.colour ? '--ds-qa:' + a.colour : ''"><i x-bind:class="a.icon" aria-hidden="true"></i><span x-text="a.label"></span></a>
+        </template>
+        <button type="button" class="ds-qa ds-qa-edit" x-show="canEdit" x-on:click="ui.panel = true; ui.tab = 'actions'" title="Choose quick actions" aria-label="Choose quick actions"><i class="ri-settings-3-line"></i></button>
+      </nav>
+    </template>
+
     <div class="ds-toolbar" role="group" aria-label="Dashboard filters">
       <select class="ds-select" aria-label="Saved dashboard" x-bind:value="dash.id" x-on:change="switchTo($event.target.value); $event.target.value = dash.id">
         <template x-for="d in dashboards" :key="d.id"><option x-bind:value="d.id" x-text="d.name + (d.is_default ? ' ★' : '') + (d.personal ? ' (personal)' : '')" x-bind:selected="d.id === dash.id"></option></template>
@@ -121,7 +130,7 @@
                     <small x-show="results[w.ref]?.period" x-text="results[w.ref]?.period"></small>
                   </div>
                   <div class="ds-card-tools">
-                    <template x-if="ui.edit && !locked"><button type="button" class="ds-handle" title="Drag to move" aria-hidden="true" tabindex="-1"><i class="ri-draggable"></i></button></template>
+                    <template x-if="ui.edit && !locked"><button type="button" class="ds-handle" title="Drag to move" aria-hidden="true" tabindex="-1"><i class="ri-drag-move-2-line"></i></button></template>
                     <button type="button" x-on:click.stop="canEdit ? startModal(w) : readOnly()" x-bind:title="'Settings for ' + title(w)"><i class="ri-settings-3-line"></i><span class="visually-hidden">Widget settings</span></button>
                   </div>
                 </div>
@@ -131,7 +140,7 @@
                 <template x-if="results[w.ref]?.unavailable"><div class="ds-unavailable"><i class="ri-plug-line"></i><span x-text="results[w.ref].unavailable"></span></div></template>
                 <template x-if="results[w.ref] && !results[w.ref].unavailable">
                   <div>
-                    <template x-if="['number_card','percentage_card','progress_bar'].includes(w.display) || (!['list','table','bar_chart','donut_chart','pie_chart'].includes(w.display))">
+                    <template x-if="w.type_key !== 'custom_chart' && (['number_card','percentage_card','progress_bar'].includes(w.display) || (!['list','table','bar_chart','donut_chart','pie_chart','chart'].includes(w.display)))">
                       <div>
                         <div class="ds-value-row">
                           <span class="ds-value" x-bind:class="{ 'ds-masked': mainValue(w) === '••••' }" x-text="mainValue(w)"></span>
@@ -145,6 +154,9 @@
                         </div>
                       </div>
                     </template>
+                    <template x-if="w.type_key === 'custom_chart' && w.display !== 'table'"><div x-html="chartHtml(w)"></div></template>
+                    <template x-if="w.type_key === 'custom_chart' && w.display === 'table'"><div x-html="chartTableHtml(w)"></div></template>
+                    <template x-if="w.type_key === 'custom_chart' && results[w.ref].note"><div class="ds-note" x-text="results[w.ref].note"></div></template>
                     <template x-if="w.display === 'list'"><div x-html="listHtml(w)"></div></template>
                     <template x-if="w.display === 'table'"><div x-html="tableHtml(w)"></div></template>
                     <template x-if="w.display === 'bar_chart'"><div x-html="barsHtml(w)"></div></template>
@@ -157,8 +169,8 @@
                   <div class="ds-edit-bar">
                     <button type="button" x-on:click.stop="move(w, -1)" title="Move earlier" aria-label="Move earlier"><i class="ri-arrow-left-line"></i></button>
                     <button type="button" x-on:click.stop="move(w, 1)" title="Move later" aria-label="Move later"><i class="ri-arrow-right-line"></i></button>
-                    <button type="button" x-on:click.stop="resize(w, -1)" title="Narrower" aria-label="Narrower"><i class="ri-contract-left-right-line"></i></button>
-                    <button type="button" x-on:click.stop="resize(w, 1)" title="Wider" aria-label="Wider"><i class="ri-expand-left-right-line"></i></button>
+                    <button type="button" x-on:click.stop="resize(w, -1)" title="Narrower" aria-label="Narrower"><i class="ri-subtract-line"></i></button>
+                    <button type="button" x-on:click.stop="resize(w, 1)" title="Wider" aria-label="Wider"><i class="ri-add-line"></i></button>
                     <select x-on:click.stop x-on:change="moveToSection(w, $event.target.value)" aria-label="Move to section">
                       <template x-for="sec in dash.sections" :key="sec.id"><option x-bind:value="sec.id" x-text="sec.title" x-bind:selected="String(sec.id) === String(w.section_id)"></option></template>
                     </select>
@@ -205,8 +217,10 @@
       <nav class="ds-tabs" role="tablist">
         <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'general' }" x-on:click="ui.tab = 'general'"><i class="ri-equalizer-line"></i> General</button>
         <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'widgets' }" x-on:click="ui.tab = 'widgets'"><i class="ri-apps-2-line"></i> Widgets <span class="ds-chip" x-text="boot.catalog.length"></span></button>
+        <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'charts' }" x-on:click="ui.tab = 'charts'"><i class="ri-bar-chart-2-line"></i> Charts</button>
         <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'layout' }" x-on:click="ui.tab = 'layout'"><i class="ri-layout-grid-line"></i> Layout</button>
         <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'alerts' }" x-on:click="ui.tab = 'alerts'"><i class="ri-alarm-warning-line"></i> Alerts <span class="ds-chip" x-show="alertTotal" x-text="alertTotal"></span></button>
+        <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'actions' }" x-on:click="ui.tab = 'actions'"><i class="ri-flashlight-line"></i> Actions</button>
         <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'saved' }" x-on:click="ui.tab = 'saved'"><i class="ri-bookmark-line"></i> Saved</button>
       </nav>
     </div>
@@ -276,6 +290,7 @@
           <label class="ds-switch-row" x-show="boot.can.money"><span class="txt"><strong>Hide financial amounts</strong><span>Shows •••• instead of money (for screen sharing)</span></span><span class="ds-switch"><input type="checkbox" x-model="s.hide_money"><span></span></span></label>
           <label class="ds-switch-row"><span class="txt"><strong>Show zero values</strong><span>Off: cards with 0 are hidden</span></span><span class="ds-switch"><input type="checkbox" x-model="s.show_zero"><span></span></span></label>
           <label class="ds-switch-row"><span class="txt"><strong>Hide empty sections</strong><span>Sections with nothing to show collapse away</span></span><span class="ds-switch"><input type="checkbox" x-model="s.hide_empty_sections"><span></span></span></label>
+          <label class="ds-switch-row"><span class="txt"><strong>Show quick actions</strong><span>Shortcut buttons above the filters</span></span><span class="ds-switch"><input type="checkbox" x-model="s.show_quick_actions"><span></span></span></label>
           <label class="ds-switch-row"><span class="txt"><strong>Show "Needs attention"</strong><span>Open alerts at the top of this dashboard</span></span><span class="ds-switch"><input type="checkbox" x-model="s.show_alerts"><span></span></span></label>
           <label class="ds-switch-row"><span class="txt"><strong>Remember last filters</strong><span>Keep my date range and filters next time</span></span><span class="ds-switch"><input type="checkbox" x-model="s.remember_filters"><span></span></span></label>
         </div>
@@ -312,6 +327,52 @@
                 <div class="meta"><span class="ds-chip muted" x-text="c.moduleLabel"></span><template x-if="instances(c.key)"><span class="ds-chip" x-text="instances(c.key) + ' on dashboard'"></span></template></div>
               </div>
               <button type="button" class="ds-mini-btn primary" x-on:click="addWidget(c.key)" x-bind:aria-label="'Add ' + c.label"><i class="ri-add-line"></i> Add</button>
+            </li>
+          </template>
+        </ul>
+      </div>
+
+      {{-- Statistics & Charts --}}
+      <div x-show="ui.tab === 'charts'">
+        <div class="ds-box">
+          <h3 class="ds-box-title"><i class="ri-bar-chart-2-line"></i> Statistics &amp; charts</h3>
+          <p class="ds-help" style="margin:-4px 0 10px">Charts sit on the dashboard like widgets: drag them, resize them, give each its own date range and categories. Click a chart's gear to change what it shows.</p>
+          <div class="ds-field" style="margin-bottom:10px"><label>Add to section</label>
+            <select class="ds-select" x-model="ui.addTo"><template x-for="sec in dash.sections" :key="sec.id"><option x-bind:value="sec.id" x-text="sec.title"></option></template></select>
+          </div>
+          <button type="button" class="ds-mini-btn primary" x-on:click="addChart(null)"><i class="ri-add-line"></i> Build a chart</button>
+          <span class="ds-help" style="margin-left:8px" x-text="chartCount() + ' on this dashboard'"></span>
+        </div>
+        <h3 class="ds-box-title" style="margin:6px 0 4px">Recommended charts</h3>
+        <ul class="ds-catalog">
+          <template x-for="t in boot.chartMeta.templates.filter(t => t.allowed)" :key="t.key">
+            <li>
+              <div class="txt"><strong x-text="t.name"></strong>
+                <span x-text="chartSource(t.chart.source).label + ' · ' + t.chart.metrics.map(m => chartSource(t.chart.source).metrics.find(x => x.key === m)?.label).join(' & ') + ' by ' + (boot.chartMeta.groups[t.chart.group] || '').toLowerCase()"></span>
+                <div class="meta"><span class="ds-chip muted" x-text="t.type"></span><template x-if="dash.widgets.some(w => w.type_key === 'custom_chart' && w.title === t.name)"><span class="ds-chip">On dashboard</span></template></div>
+              </div>
+              <button type="button" class="ds-mini-btn primary" x-on:click="addChart(t)" x-bind:aria-label="'Add ' + t.name"><i class="ri-add-line"></i> Add</button>
+            </li>
+          </template>
+        </ul>
+      </div>
+
+      {{-- Quick actions --}}
+      <div x-show="ui.tab === 'actions'">
+        <div class="ds-box">
+          <h3 class="ds-box-title"><i class="ri-flashlight-line"></i> Quick actions</h3>
+          <p class="ds-help" style="margin:-4px 0 10px">Shortcut buttons above the filters. Pick which show, their order, names and colours. Each person only sees the actions they are allowed to do.</p>
+          <label class="ds-switch-row"><span class="txt"><strong>Show quick actions</strong></span><span class="ds-switch"><input type="checkbox" x-model="s.show_quick_actions"><span></span></span></label>
+        </div>
+        <ul class="ds-order-list">
+          <template x-for="a in dash.quick_actions" :key="a.key">
+            <li x-bind:style="a.allowed ? '' : 'opacity:.55'">
+              <label class="ds-switch" x-bind:title="a.allowed ? '' : 'Your role cannot do this action'"><input type="checkbox" x-model="a.enabled" x-bind:aria-label="'Show ' + a.default_label"><span></span></label>
+              <i x-bind:class="a.icon" style="font-size:1.05rem;color:var(--ds-muted)" aria-hidden="true"></i>
+              <input class="ds-input" style="flex:1;min-height:30px;padding:3px 8px" maxlength="60" x-model="a.label" x-bind:placeholder="a.default_label" x-bind:aria-label="'Label for ' + a.default_label">
+              <input type="color" x-bind:value="a.colour || '#F1267B'" x-on:input="a.colour = $event.target.value" style="width:30px;height:30px;border:1px solid var(--ds-border);border-radius:6px;padding:1px;background:var(--ds-card)" aria-label="Colour">
+              <button type="button" class="ds-mini-btn" x-on:click="moveAction(a, -1)" aria-label="Move up"><i class="ri-arrow-up-line"></i></button>
+              <button type="button" class="ds-mini-btn" x-on:click="moveAction(a, 1)" aria-label="Move down"><i class="ri-arrow-down-line"></i></button>
             </li>
           </template>
         </ul>
@@ -471,6 +532,38 @@
             <select class="ds-select" x-model="modalCopy.display"><template x-for="d in modalDef()?.displays || []" :key="d"><option x-bind:value="d" x-text="boot.displays[d]" x-bind:selected="d === modalCopy.display"></option></template></select></div>
           <div class="ds-field"><label>Width</label>
             <select class="ds-select" x-model="modalCopy.width"><template x-for="o in boot.widths" :key="o.key"><option x-bind:value="o.key" x-text="o.label + ' (' + Math.round(o.span / 12 * 100) + '%)'" x-bind:selected="o.key === modalCopy.width"></option></template></select></div>
+          <template x-if="modalCopy.type_key === 'custom_chart' && modalCopy.filters.chart">
+            <div class="ds-field full ds-box" style="margin:4px 0">
+              <h3 class="ds-box-title"><i class="ri-bar-chart-2-line"></i> Chart</h3>
+              <div class="ds-fields">
+                <div class="ds-field"><label>Data source</label>
+                  <select class="ds-select" x-model="modalCopy.filters.chart.source" x-on:change="chartSourceChanged(modalCopy.filters.chart)">
+                    <template x-for="src in boot.chartMeta.sources.filter(x => x.metrics.some(m => m.allowed))" :key="src.key"><option x-bind:value="src.key" x-text="src.label" x-bind:selected="src.key === modalCopy.filters.chart.source"></option></template>
+                  </select><div class="ds-help" x-text="chartSource(modalCopy.filters.chart.source).note"></div></div>
+                <div class="ds-field"><label>Chart type</label>
+                  <select class="ds-select" x-model="modalCopy.filters.chart.type"><template x-for="(label, key) in boot.chartMeta.types" :key="key"><option x-bind:value="key" x-text="label" x-bind:selected="key === modalCopy.filters.chart.type"></option></template></select></div>
+                <div class="ds-field full"><label>Measure (up to 3, same unit)</label>
+                  <div class="ds-roles">
+                    <template x-for="m in chartMetrics(modalCopy.filters.chart)" :key="m.key">
+                      <label x-bind:style="m.allowed && m.sameUnit ? '' : 'opacity:.45'"><input type="checkbox" x-bind:checked="modalCopy.filters.chart.metrics.includes(m.key)" x-bind:disabled="!m.allowed || !m.sameUnit" x-on:change="toggleMetric(modalCopy.filters.chart, m.key)"> <span x-text="m.label"></span></label>
+                    </template>
+                  </div></div>
+                <div class="ds-field"><label>Group by</label>
+                  <select class="ds-select" x-model="modalCopy.filters.chart.group"><template x-for="g in chartSource(modalCopy.filters.chart.source).groups" :key="g"><option x-bind:value="g" x-text="boot.chartMeta.groups[g]" x-bind:selected="g === modalCopy.filters.chart.group"></option></template></select></div>
+                <div class="ds-field" x-show="['category','destination','tour','staff','partner','status','method','source','departure','expense_category'].includes(modalCopy.filters.chart.group)"><label>Show at most</label>
+                  <input type="number" min="3" max="30" class="ds-input" x-model.number="modalCopy.filters.chart.limit" placeholder="15"></div>
+                <div class="ds-field" x-show="modalCopy.filters.chart.source === 'forecast'"><label>Days ahead</label>
+                  <input type="number" min="1" max="365" class="ds-input" x-model.number="modalCopy.filters.chart.days" placeholder="30"></div>
+                <div class="ds-field" x-show="['bar','line','area','stacked_bar'].includes(modalCopy.filters.chart.type)"><label>Target line</label>
+                  <input type="number" step="any" class="ds-input" x-model="modalCopy.filters.chart.threshold" placeholder="None"></div>
+                <div class="ds-field" x-show="modalCopy.filters.chart.source === 'bookings'"><label>Bookings</label>
+                  <select class="ds-select" x-model="modalCopy.filters.chart.status"><option value="all">All</option><option value="active">Not cancelled</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option></select></div>
+                <label class="ds-switch-row full"><span class="txt"><strong>Show values</strong><span>Numbers on bars and points</span></span><span class="ds-switch"><input type="checkbox" x-model="modalCopy.filters.chart.show_values"><span></span></span></label>
+                <label class="ds-switch-row full"><span class="txt"><strong>Show percentage share</strong><span>In tooltips</span></span><span class="ds-switch"><input type="checkbox" x-model="modalCopy.filters.chart.show_percent"><span></span></span></label>
+                <label class="ds-switch-row full"><span class="txt"><strong>Show legend</strong><span>For charts with two or three measures</span></span><span class="ds-switch"><input type="checkbox" x-model="modalCopy.filters.chart.show_legend"><span></span></span></label>
+              </div>
+            </div>
+          </template>
           <template x-if="modalDef()?.kind === 'range'">
             <div class="ds-field"><label>Date range</label>
               <select class="ds-select" x-model="modalCopy.date_range">
@@ -493,7 +586,7 @@
           <template x-if="modalDef()?.key === 'ops_upcoming_trips'">
             <div class="ds-field"><label>Sort</label><select class="ds-select" x-model="modalCopy.filters.sort"><option value="date">Departure date</option><option value="occupancy">Occupancy %</option><option value="free">Fewest seats left</option></select></div>
           </template>
-          <template x-if="['count','money','percent'].includes(modalDef()?.unit) && modalDef()?.kind === 'range'">
+          <template x-if="['count','money','percent'].includes(modalDef()?.unit) && modalDef()?.kind === 'range' && modalCopy.type_key !== 'custom_chart'">
             <div class="ds-field full">
               <label class="ds-switch-row"><span class="txt"><strong>Show comparison</strong><span>Change against the comparison period</span></span><span class="ds-switch"><input type="checkbox" x-model="modalCopy.show_comparison"><span></span></span></label>
               <select class="ds-select" x-model="modalCopy.comparison_period" x-show="modalCopy.show_comparison" style="margin-top:6px"><option value="previous_period">Dashboard comparison setting</option><option value="previous_year">Same period last year</option></select>

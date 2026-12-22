@@ -80,12 +80,21 @@ class DashboardStudioController extends Controller
             ],
             'alerts' => AlertEngine::visibleFor($user),
             'alertRules' => $this->rules($user),
+            'chartDef' => Catalog::CHART,
+            'chartMeta' => [
+                'types' => \App\Support\DashboardStudio\ChartStudio::TYPES,
+                'groups' => \App\Support\DashboardStudio\ChartStudio::GROUPS,
+                'sources' => collect(\App\Support\DashboardStudio\ChartStudio::SOURCES)->map(fn ($src, $k) => ['key' => $k, 'label' => $src[0], 'note' => $src[1], 'groups' => $src[3],
+                    'metrics' => collect($src[2])->map(fn ($m, $mk) => ['key' => $mk, 'label' => $m[0], 'unit' => $m[1], 'allowed' => Access::can($user, $m[2])])->values()])->values(),
+                'templates' => collect(\App\Support\DashboardStudio\ChartStudio::TEMPLATES)->map(fn ($t, $k) => ['key' => $k, 'name' => $t[0], 'chart' => \App\Support\DashboardStudio\ChartStudio::clean($t[1]), 'width' => $t[2], 'date_range' => $t[3],
+                    'type' => \App\Support\DashboardStudio\ChartStudio::TYPES[$t[1]['type']], 'allowed' => \App\Support\DashboardStudio\ChartStudio::allowed($user, $t[1])])->values(),
+            ],
             'alertMeta' => [
                 'subjects' => collect(AlertEngine::SUBJECTS)->map(fn ($s, $k) => ['key' => $k, 'label' => $s[0], 'fields' => collect($s[2])->map(fn ($f, $fk) => ['key' => $fk, 'label' => $f[0], 'type' => $f[1], 'unit' => $f[2]])->values()])->values(),
                 'operators' => AlertEngine::OPERATORS, 'priorities' => AlertEngine::PRIORITIES, 'repeat' => AlertEngine::REPEAT, 'sources' => \App\Models\Lead::SOURCES,
                 'checkMinutes' => AlertEngine::CHECK_MINUTES,
             ],
-            'tab' => in_array($tab, ['general', 'widgets', 'layout', 'alerts', 'saved'], true) ? $tab : null,
+            'tab' => in_array($tab, ['general', 'widgets', 'charts', 'layout', 'alerts', 'actions', 'saved'], true) ? $tab : null,
             'user' => ['id' => $user->id, 'name' => $user->name, 'first' => str($user->name)->before(' ')->value()],
             'today' => now(\App\Support\TripTime::tz())->format('l, F j, Y'),
         ];
@@ -153,6 +162,9 @@ class DashboardStudioController extends Controller
                 $map = [];
                 foreach ($source->sections as $s) {
                     $map[$s->id] = $copy->sections()->create($s->only(['key', 'title', 'sort_order', 'is_collapsed', 'is_visible']))->id;
+                }
+                foreach ($source->quickActions as $qa) {
+                    $copy->quickActions()->create($qa->only(['action_key', 'label', 'enabled', 'colour', 'sort_order']));
                 }
                 // Only the widgets this person can see are copied (a copy never reveals more).
                 $visible = collect(Studio::serialize($source, $user)['widgets'])->pluck('id')->all();

@@ -35,6 +35,7 @@ class Studio
         'remember_filters' => true,
         'layout_locked' => false,
         'show_alerts' => true,
+        'show_quick_actions' => true,
     ];
 
     public const REFRESH = [null => 'Off', 1 => 'Every minute', 5 => 'Every 5 minutes', 10 => 'Every 10 minutes', 30 => 'Every 30 minutes'];
@@ -154,6 +155,7 @@ class Studio
         DB::transaction(function () use ($dashboard, $key) {
             $dashboard->widgets()->delete();
             $dashboard->sections()->delete();
+            $dashboard->quickActions()->delete();
             $dashboard->forceFill(['settings' => self::SETTINGS])->save();
             self::fillFromPreset($dashboard, self::presets()[$key][2]);
         });
@@ -242,10 +244,11 @@ class Studio
             'shared_users' => array_values(array_map('intval', (array) $d->shared_users)),
             'editable' => self::canEdit($user, $d),
             'settings' => self::settings($d),
+            'quick_actions' => QuickActions::forDashboard($d, $user),
             'sections' => $d->sections->map(fn (DashboardSection $s) => ['id' => $s->id, 'key' => $s->key, 'title' => $s->title, 'collapsed' => $s->is_collapsed, 'visible' => $s->is_visible])->values()->all(),
             'widgets' => $d->widgets->filter(function (DashboardWidget $w) use ($user, $roles, $owner) {
                 $def = Catalog::get($w->type_key);
-                if (!$def || !Access::can($user, $def['domain'])) {
+                if (!$def || !self::widgetAllowed($user, $def, (array) $w->filters)) {
                     return false;
                 }
                 $visibleTo = (array) $w->visible_roles;
@@ -253,6 +256,12 @@ class Studio
                 return $owner || !$visibleTo || array_intersect($roles, $visibleTo);
             })->map(fn (DashboardWidget $w) => self::widgetArray($w))->values()->all(),
         ];
+    }
+
+    /** A widget's figures are for this person (a chart needs every domain its metrics come from). */
+    public static function widgetAllowed(User $user, array $def, array $filters): bool
+    {
+        return $def['key'] === 'custom_chart' ? ChartStudio::allowed($user, (array) ($filters['chart'] ?? [])) : Access::can($user, $def['domain']);
     }
 
     public static function widgetArray(DashboardWidget $w): array
@@ -330,6 +339,9 @@ class Studio
                 $update['shared_users'] = array_values(array_map('intval', (array) ($data['shared_users'] ?? $d->shared_users)));
             }
             $d->forceFill($update)->save();
+            if (isset($data['quick_actions']) && is_array($data['quick_actions'])) {
+                QuickActions::save($d, $data['quick_actions']);
+            }
 
             // Sections: keep / update by id, create new (client ids like "new-3" map to real ids).
             $sectionIds = [];
@@ -353,7 +365,7 @@ class Studio
             $keptWidgets = [];
             foreach ($widgets as $i => $w) {
                 $def = Catalog::get((string) ($w['type_key'] ?? ''));
-                if (!$def || !Access::can($by, $def['domain'])) {
+                if (!$def || !self::widgetAllowed($by, $def, (array) ($w['filters'] ?? []))) {
                     continue;
                 }
                 $attrs = self::cleanWidget($w, $def) + ['position' => $i, 'section_id' => $sectionIds[(string) ($w['section_id'] ?? '')] ?? null];
@@ -381,7 +393,7 @@ class Studio
         $out['compare'] = array_key_exists((string) ($s['compare'] ?? ''), Context::COMPARE) ? $s['compare'] : self::SETTINGS['compare'];
         $refresh = (int) ($s['refresh_minutes'] ?? 0);
         $out['refresh_minutes'] = $refresh >= 1 && $refresh <= 240 ? $refresh : null;
-        foreach (['show_zero', 'hide_empty_sections', 'compact', 'hide_money', 'remember_filters', 'layout_locked', 'show_alerts'] as $flag) {
+        foreach (['show_zero', 'hide_empty_sections', 'compact', 'hide_money', 'remember_filters', 'layout_locked', 'show_alerts', 'show_quick_actions'] as $flag) {
             $out[$flag] = filter_var($s[$flag] ?? self::SETTINGS[$flag], FILTER_VALIDATE_BOOLEAN);
         }
         $out['appearance'] = in_array($s['appearance'] ?? '', ['light', 'dark', 'system'], true) ? $s['appearance'] : 'light';
@@ -399,6 +411,8 @@ class Studio
                 $filters[$k] = max(0, min(1000, (int) $v));
             } elseif (in_array($k, ['sort', 'basis'], true) && is_string($v)) {
                 $filters[$k] = mb_substr($v, 0, 30);
+            } elseif ($k === 'chart' && $def['key'] === 'custom_chart') {
+                $filters[$k] = ChartStudio::clean($v);
             }
         }
         $url = trim((string) ($w['click_url'] ?? ''));
@@ -453,7 +467,7 @@ class Studio
                 continue;
             }
             // Server-side RBAC: a hidden domain is never computed.
-            if (!Access::can($user, $def['domain'])) {
+            if (!self::widgetAllowed($user, $def, (array) ($spec['filters'] ?? []))) {
                 $out[$ref] = ['restricted' => true];
                 continue;
             }
@@ -467,7 +481,9 @@ class Studio
             $compute = function () use ($user, $def, $range, $global, $filters, $cmp) {
                 $c = (new Context($user, $range, $global['from'] ?? null, $global['to'] ?? null, $filters))->withComparison($cmp);
                 try {
-                    return Metrics::compute($def['key'], $c) + ['period' => $def['kind'] === 'range' ? Metrics::periodLabel($c) : null];
+                    $r = Metrics::compute($def['key'], $c);
+
+                    return ['period' => $r['period'] ?? ($def['kind'] === 'range' ? Metrics::periodLabel($c) : null)] + $r;
                 } catch (\Throwable $e) {
                     report($e);
 
@@ -505,6 +521,17 @@ class Studio
             }
             if ($mask) {
                 $r['masked'] = true;
+            }
+        }
+        if (isset($r['chart']['series'])) {
+            foreach ($r['chart']['series'] as $i => $series) {
+                if ($series['unit'] === 'money') {
+                    $r['chart']['series'][$i]['data'] = array_map(fn ($v) => $mask || $v === null ? null : round((float) $v * $rate, 2), $series['data']);
+                }
+            }
+            if ($mask && ($r['chart']['unit'] ?? null) === 'money') {
+                $r['masked'] = true;
+                $r['chart']['masked'] = true;
             }
         }
         // Notes quote amounts in CAD; drop them when the figures are shown masked or in another currency.

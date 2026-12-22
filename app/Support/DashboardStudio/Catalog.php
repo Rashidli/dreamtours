@@ -23,7 +23,7 @@ class Catalog
     public const DISPLAYS = [
         'number_card' => 'Number card', 'percentage_card' => 'Percentage card', 'progress_bar' => 'Progress bar',
         'table' => 'Table', 'list' => 'List', 'bar_chart' => 'Bar chart', 'line_chart' => 'Line chart',
-        'pie_chart' => 'Pie chart', 'donut_chart' => 'Donut chart', 'calendar' => 'Calendar',
+        'pie_chart' => 'Pie chart', 'donut_chart' => 'Donut chart', 'calendar' => 'Calendar', 'chart' => 'Chart',
     ];
 
     public const WIDTHS = [
@@ -44,9 +44,12 @@ class Catalog
         return $all ??= self::build();
     }
 
+    /** Custom charts (Statistics & Charts) are widgets too, outside the 96: their definition is in filters.chart. */
+    public const CHART = ['key' => 'custom_chart', 'label' => 'Chart', 'about' => 'A chart built in Statistics & Charts', 'module' => 'charts', 'domain' => 'bookings', 'unit' => 'chart', 'displays' => ['chart', 'table'], 'kind' => 'range', 'width' => 'w-lg'];
+
     public static function get(string $key): ?array
     {
-        return self::all()[$key] ?? null;
+        return self::all()[$key] ?? ($key === 'custom_chart' ? self::CHART : null);
     }
 
     private static function build(): array

@@ -43,6 +43,7 @@
       filters: { date_range: 'this_month', from: '', to: '', category: '', location: '', currency: 'CAD' },
       ui: { panel: false, wide: false, tab: 'general', edit: false, modal: null, search: '', module: '', addTo: '', confirm: null, toast: null, saving: false, newName: '', newPreset: 'custom', newCompany: false, mobileOrder: false },
       modalCopy: null,
+      vw: 0,
       alerts: boot.alerts || [],
       alertRules: boot.alertRules || [],
       alertsOpen: {},
@@ -70,6 +71,9 @@
         this.$watch('ui.panel', () => setTimeout(() => window.dispatchEvent(new Event('resize')), 360));
         this.$watch('ui.wide', () => setTimeout(() => window.dispatchEvent(new Event('resize')), 360));
         this.$watch('dash.settings.refresh_minutes', () => this.setupRefresh());
+        // Charts are drawn at their card's real width: redraw when the window or the panel changes size.
+        let rt;
+        window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { this.vw++; }, 120); });
         this.$watch('dash.settings.hide_money', (v) => { if (!v) this.query(true); });
       },
 
@@ -80,7 +84,7 @@
       get rootClass() { return { 'ds-dark': this.dark, 'ds-compact': this.s.compact, 'settings-open': this.ui.panel }; },
       get locked() { return !!this.s.layout_locked; },
       get canEdit() { return !!this.dash.editable; },
-      def(key) { return this.boot.catalog.find((c) => c.key === key) || null; },
+      def(key) { return key === 'custom_chart' ? this.boot.chartDef : (this.boot.catalog.find((c) => c.key === key) || null); },
       title(w) { return (w.title && w.title.trim()) || this.def(w.type_key)?.label || w.type_key; },
       sectionWidgets(section) {
         let list = this.dash.widgets.filter((w) => String(w.section_id) === String(section.id));
@@ -161,6 +165,7 @@
           this.results = Object.assign({}, this.results, data.results);
           this.lastUpdated = new Date();
           this.loading = false;
+          this.$nextTick(() => { this.vw++; });
         }).catch((e) => {
           if (e.name === 'AbortError') return;
           this.loading = false;
@@ -259,8 +264,9 @@
             '<span class="val">' + esc(val) + '</span></div>';
         }).join('') + '</div>';
       },
-      donutHtml(w, pie) {
-        let rows = this.rows(w).filter((x) => Number(x.value) > 0 || x.masked);
+      donutHtml(w, pie) { return this.donutFrom(this.rows(w), pie, this.title(w)); },
+      donutFrom(rows, pie, title) {
+        rows = rows.filter((x) => Number(x.value) > 0 || x.masked);
         if (!rows.length) return '<div class="ds-zero-note">Nothing in this period.</div>';
         // At most 7 named slices; the rest fold into "Other".
         if (rows.length > 7) {
@@ -286,7 +292,7 @@
           return '<path d="' + d + '" fill="' + fill + '" fill-rule="evenodd" data-tip="' + esc('<b>' + esc(x.label) + '</b><br>' + esc(this.fmt(x.value, x.unit, x)) + share) + '"></path>';
         }).join('');
         const legend = rows.map((x, i) => '<li><span class="sw" style="background:' + (x.other ? 'var(--series-other)' : SLOTS[i % SLOTS.length]) + '"></span><span class="lbl" title="' + esc(x.label) + '">' + esc(x.label) + '</span><span class="val">' + esc(this.fmt(x.value, x.unit, x)) + (masked ? '' : ' <small style="color:var(--ds-muted);font-weight:500">' + Math.round(Number(x.value) / total * 100) + '%</small>') + '</span></li>').join('');
-        return '<div class="ds-donut"><svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="' + esc(this.title(w)) + '">' + paths + '</svg><ul class="ds-legend">' + legend + '</ul></div>';
+        return '<div class="ds-donut"><svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="' + esc(title) + '">' + paths + '</svg><ul class="ds-legend">' + legend + '</ul></div>';
       },
       tableHtml(w) {
         const r = this.results[w.ref];
@@ -426,7 +432,9 @@
       },
       closeModal(save) {
         const w = this.modalWidget();
-        if (w && !save && this.modalBackup) Object.assign(w, this.modalBackup);
+        if (w && !save && this.modalIsNew) { this.dash.widgets = this.dash.widgets.filter((x) => x !== w); } // a chart just built and cancelled goes away
+        else if (w && !save && this.modalBackup) Object.assign(w, this.modalBackup);
+        this.modalIsNew = false;
         this.ui.modal = null; this.modalCopy = null; this.modalBackup = null;
       },
       startModal(w) { this.modalBackup = clone(w); this.openWidget(w); },
@@ -584,6 +592,197 @@
         if (!c.date) return '';
         const days = Math.floor((Date.now() - new Date(c.date + 'T12:00:00').getTime()) / 86400000);
         return days >= 1 ? 'set ' + c.date + (days > 1 ? ' — ' + days + ' days old' : '') : 'set today';
+      },
+
+      // ── Statistics & Charts ──────────────────────────────────────────────────────────────
+      chartWidth(w) {
+        void this.vw; // redraw on resize
+        const el = document.querySelector('[data-ref="' + w.ref + '"] .ds-chart');
+        const width = el ? el.clientWidth : 0;
+        return width > 120 ? width : 560;
+      },
+      niceTicks(min, max, count) {
+        if (max === min) { max = min + 1; }
+        const raw = (max - min) / count;
+        const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+        const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((x) => x >= raw) || raw;
+        const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
+        const ticks = [];
+        for (let v = lo; v <= hi + step / 2; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
+        return ticks;
+      },
+      shortNum(v, unit, masked) {
+        if (masked) return '';
+        const a = Math.abs(v);
+        const n = a >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : a >= 1e4 ? Math.round(v / 1e3) + 'k' : a >= 1e3 ? (v / 1e3).toFixed(1).replace(/\.0$/, '') + 'k' : String(Math.round(v * 10) / 10);
+        return unit === 'money' ? '$' + n : unit === 'percent' ? n + '%' : n;
+      },
+      chartHtml(w) {
+        const r = this.results[w.ref];
+        const c = r && r.chart;
+        if (!c) return '';
+        if (r.empty) return '<div class="ds-zero-note">Nothing to chart for this period.</div>';
+        const masked = !!c.masked || (this.s.hide_money && c.unit === 'money');
+        const fmt = (v) => (masked ? '••••' : (v == null ? '—' : this.fmt(v, c.unit, { currency: r.currency })));
+        const single = c.series.length === 1;
+        const col = (i) => (single ? (w.colour || 'var(--ds-brand)') : SLOTS[i % SLOTS.length]);
+        const legend = !single && c.show_legend ? '<ul class="ds-chart-legend">' + c.series.map((s, i) => '<li><span class="sw" style="background:' + col(i) + '"></span>' + esc(s.label) + '</li>').join('') + '</ul>' : '';
+        if (c.type === 'pie' || c.type === 'donut') {
+          const rows = c.labels.length === 1 && !single
+            ? c.series.map((s) => ({ label: s.label, value: s.data[0], unit: s.unit, masked }))
+            : c.labels.map((l, i) => ({ label: l, value: c.series[0].data[i], unit: c.unit, masked }));
+          return this.donutFrom(rows, c.type === 'pie', this.title(w));
+        }
+        const n = c.labels.length;
+        const totals = c.labels.map((_, i) => c.series.reduce((a, s) => a + (Number(s.data[i]) || 0), 0));
+        const share = (v, i) => (c.show_percent && !masked && totals[i] ? ' (' + Math.round((Number(v) || 0) / totals[i] * 100) + '%)' : '');
+        if (c.type === 'hbar') {
+          const max = Math.max(1e-9, ...c.series.flatMap((s) => s.data.map((v) => Math.abs(Number(v) || 0))));
+          const rows = c.labels.map((l, i) => '<div class="ds-hbar-row" data-tip="' + esc('<b>' + esc(l) + '</b>' + c.series.map((s) => '<br>' + esc(s.label) + ': ' + esc(fmt(s.data[i])) + share(s.data[i], i)).join('')) + '">' +
+            '<span class="lbl" title="' + esc(l) + '">' + esc(l) + '</span><span class="bars">' +
+            c.series.map((s, k) => '<span class="ds-bar-track"><span class="ds-bar-fill" style="display:block;width:' + Math.max(0.5, Math.abs(Number(s.data[i]) || 0) / max * 100).toFixed(1) + '%;background:' + col(k) + '"></span></span>').join('') +
+            '</span><span class="val">' + (single ? esc(fmt(c.series[0].data[i])) : '') + '</span></div>').join('');
+          return '<div class="ds-chart"><div class="ds-hbars">' + rows + '</div>' + legend + '</div>';
+        }
+        // Vertical: bar, stacked bar, line, area — one value axis.
+        const W = this.chartWidth(w), H = this.s.compact ? 190 : 230;
+        const pl = masked ? 10 : 46, pr = 10, pt = 12, pb = 30;
+        const pw = W - pl - pr, ph = H - pt - pb;
+        const stacked = c.type === 'stacked_bar';
+        const vals = stacked ? totals.concat(0) : c.series.flatMap((s) => s.data.map((v) => Number(v) || 0)).concat(0);
+        if (c.threshold != null) vals.push(Number(c.threshold));
+        const ticks = this.niceTicks(Math.min(...vals), Math.max(...vals), 4);
+        const lo = ticks[0], hi = ticks[ticks.length - 1];
+        const y = (v) => pt + ph - ((v - lo) / (hi - lo || 1)) * ph;
+        const band = pw / Math.max(1, n);
+        let svg = '';
+        ticks.forEach((t) => {
+          svg += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(t).toFixed(1) + '" y2="' + y(t).toFixed(1) + '" stroke="var(--ds-grid)" stroke-width="1"' + (t === 0 ? '' : ' stroke-dasharray="2 3"') + '/>';
+          if (!masked) svg += '<text x="' + (pl - 6) + '" y="' + (y(t) + 4).toFixed(1) + '" text-anchor="end" class="ax">' + esc(this.shortNum(t, c.unit, masked)) + '</text>';
+        });
+        const every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(pw / 64))));
+        c.labels.forEach((l, i) => {
+          if (i % every) return;
+          const max = Math.max(4, Math.floor(band * every / 6.5));
+          svg += '<text x="' + (pl + band * (i + 0.5)).toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle" class="ax"><title>' + esc(l) + '</title>' + esc(l.length > max ? l.slice(0, max - 1) + '…' : l) + '</text>';
+        });
+        const zero = y(Math.max(lo, Math.min(0, hi)));
+        const bar = (x, top, bw, h, fill, round) => {
+          if (h <= 0.5) return '';
+          const rr = round ? Math.min(3, bw / 2, h) : 0;
+          return '<path d="M' + x.toFixed(1) + ' ' + (top + h).toFixed(1) + 'V' + (top + rr).toFixed(1) + 'Q' + x.toFixed(1) + ' ' + top.toFixed(1) + ' ' + (x + rr).toFixed(1) + ' ' + top.toFixed(1) + 'H' + (x + bw - rr).toFixed(1) +
+            'Q' + (x + bw).toFixed(1) + ' ' + top.toFixed(1) + ' ' + (x + bw).toFixed(1) + ' ' + (top + rr).toFixed(1) + 'V' + (top + h).toFixed(1) + 'Z" fill="' + fill + '"/>';
+        };
+        const showVals = c.show_values && !masked && n * (stacked ? 1 : c.series.length) <= 24;
+        if (c.type === 'bar' || stacked) {
+          const gw = Math.min(band * 0.72, 64 * (stacked ? 1 : c.series.length));
+          c.labels.forEach((_, i) => {
+            const x0 = pl + band * i + (band - gw) / 2;
+            if (stacked) {
+              let acc = 0;
+              c.series.forEach((s, k) => {
+                const v = Math.max(0, Number(s.data[i]) || 0);
+                if (!v) return;
+                const top = y(acc + v), bottom = y(acc);
+                const last = !c.series.slice(k + 1).some((x) => Number(x.data[i]) > 0);
+                svg += bar(x0, top, gw, Math.max(0, bottom - top - (acc > 0 ? 2 : 0)), col(k), last); // 2px surface gap between segments
+                acc += v;
+              });
+              if (showVals && totals[i]) svg += '<text x="' + (x0 + gw / 2).toFixed(1) + '" y="' + (y(totals[i]) - 5).toFixed(1) + '" text-anchor="middle" class="vl">' + esc(this.shortNum(totals[i], c.unit)) + '</text>';
+            } else {
+              const bw = (gw - 2 * (c.series.length - 1)) / c.series.length;
+              c.series.forEach((s, k) => {
+                const v = Number(s.data[i]) || 0;
+                const x = x0 + k * (bw + 2);
+                if (v >= 0) svg += bar(x, y(v), bw, zero - y(v), col(k), true);
+                else svg += '<rect x="' + x.toFixed(1) + '" y="' + zero.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (y(v) - zero).toFixed(1) + '" rx="2" fill="' + col(k) + '"/>';
+                if (showVals && v) svg += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + ((v >= 0 ? y(v) - 5 : y(v) + 12)).toFixed(1) + '" text-anchor="middle" class="vl">' + esc(this.shortNum(v, c.unit)) + '</text>';
+              });
+            }
+          });
+        } else {
+          c.series.forEach((s, k) => {
+            const pts = s.data.map((v, i) => (v == null ? null : [pl + band * (i + 0.5), y(Number(v))]));
+            let d = '', area = '', started = false, firstX = 0, lastX = 0;
+            pts.forEach((p) => {
+              if (!p) { started = false; return; }
+              d += (started ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+              if (!started && !area) firstX = p[0];
+              lastX = p[0];
+              started = true;
+            });
+            if (c.type === 'area' && d) {
+              area = d.replace(/^M/, 'M') + 'L' + lastX.toFixed(1) + ' ' + zero.toFixed(1) + 'L' + firstX.toFixed(1) + ' ' + zero.toFixed(1) + 'Z';
+              svg += '<path d="' + area + '" fill="' + col(k) + '" fill-opacity="0.14"/>';
+            }
+            svg += '<path d="' + d + '" fill="none" stroke="' + col(k) + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+            if (n <= 31) pts.forEach((p) => { if (p) svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="4" fill="' + col(k) + '" stroke="var(--ds-card)" stroke-width="2"/>'; });
+            if (showVals) pts.forEach((p, i) => { if (p && s.data[i]) svg += '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] - 9).toFixed(1) + '" text-anchor="middle" class="vl">' + esc(this.shortNum(Number(s.data[i]), c.unit)) + '</text>'; });
+          });
+        }
+        if (c.threshold != null) {
+          const ty = y(Number(c.threshold)).toFixed(1);
+          svg += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + ty + '" y2="' + ty + '" stroke="var(--ds-text)" stroke-width="1.5" stroke-dasharray="5 4"/>' +
+            '<text x="' + (W - pr) + '" y="' + (Number(ty) - 5) + '" text-anchor="end" class="vl">' + esc('Target ' + this.shortNum(Number(c.threshold), c.unit)) + '</text>';
+        }
+        // Hover targets: one full-height band per point, wider than the marks.
+        c.labels.forEach((l, i) => {
+          const tip = '<b>' + esc(l) + '</b>' + c.series.map((s, k) => '<br><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:' + col(k) + ';margin-right:5px"></span>' + esc(s.label) + ': ' + esc(fmt(s.data[i])) + share(s.data[i], i)).join('') + (stacked && !single ? '<br>Total: ' + esc(fmt(totals[i])) : '');
+          svg += '<rect class="hit" x="' + (pl + band * i).toFixed(1) + '" y="' + pt + '" width="' + band.toFixed(1) + '" height="' + ph + '" fill="transparent" data-tip="' + esc(tip) + '"/>';
+        });
+        return '<div class="ds-chart"><svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(this.title(w)) + '">' + svg + '</svg>' + legend + '</div>';
+      },
+      chartTableHtml(w) {
+        const r = this.results[w.ref];
+        const c = r && r.chart;
+        if (!c || !c.labels.length) return '<div class="ds-zero-note">Nothing to show.</div>';
+        const masked = !!c.masked || (this.s.hide_money && c.unit === 'money');
+        const fmt = (v) => (masked ? '••••' : (v == null ? '—' : this.fmt(v, c.unit, { currency: r.currency })));
+        return '<div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>' + esc(this.boot.chartMeta.groups[c.group] || '') + '</th>' + c.series.map((s) => '<th class="r">' + esc(s.label) + '</th>').join('') + '</tr></thead><tbody>' +
+          c.labels.map((l, i) => '<tr><td>' + esc(l) + '</td>' + c.series.map((s) => '<td class="r">' + esc(fmt(s.data[i])) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+      },
+      chartSource(key) { return this.boot.chartMeta.sources.find((x) => x.key === key) || this.boot.chartMeta.sources[0]; },
+      chartMetrics(cfg) {
+        const src = this.chartSource(cfg.source);
+        const first = src.metrics.find((m) => m.key === (cfg.metrics || [])[0]);
+        return src.metrics.map((m) => Object.assign({}, m, { sameUnit: !first || m.unit === first.unit }));
+      },
+      toggleMetric(cfg, key) {
+        const i = cfg.metrics.indexOf(key);
+        if (i >= 0) { if (cfg.metrics.length > 1) cfg.metrics.splice(i, 1); }
+        else if (cfg.metrics.length < 3) cfg.metrics.push(key);
+        this.liveModal();
+      },
+      chartSourceChanged(cfg) {
+        const src = this.chartSource(cfg.source);
+        const m = src.metrics.find((x) => x.allowed) || src.metrics[0];
+        cfg.metrics = [m.key];
+        if (!src.groups.includes(cfg.group)) cfg.group = src.groups[0];
+        this.liveModal();
+      },
+      addChart(tpl) {
+        if (!this.canEdit) return this.readOnly();
+        let section = this.dash.sections.find((s) => String(s.id) === String(this.ui.addTo)) || this.dash.sections[0];
+        if (!section) section = this.addSection('Charts');
+        const chart = tpl ? clone(tpl.chart) : { source: 'bookings', metrics: ['count'], group: 'month', type: 'bar', show_legend: true };
+        const w = { id: null, ref: this.newRef(), section_id: section.id, type_key: 'custom_chart', enabled: true, title: tpl ? tpl.name : 'New chart', display: 'chart', date_basis: null,
+          date_range: tpl ? tpl.date_range : 'this_year', filters: { chart }, show_customer_count: false, show_comparison: false, comparison_period: 'previous_period', colour: null,
+          width: tpl ? tpl.width : 'w-lg', click_url: null, visible_roles: [], mobile_position: null, mobile_hidden: false, is_locked: false };
+        const lastIdx = this.dash.widgets.map((x) => String(x.section_id)).lastIndexOf(String(section.id));
+        this.dash.widgets.splice(lastIdx + 1, 0, w);
+        section.collapsed = false;
+        this.query(false, [w.ref]);
+        this.$nextTick(() => document.querySelector('[data-ref="' + w.ref + '"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+        if (!tpl) { this.startModal(w); this.modalIsNew = true; } else this.toast('Added "' + tpl.name + '" to ' + section.title);
+      },
+      chartCount() { return this.dash.widgets.filter((w) => w.type_key === 'custom_chart').length; },
+
+      // ── Quick actions ────────────────────────────────────────────────────────────────────
+      shownActions() { return (this.dash.quick_actions || []).filter((a) => a.enabled && a.allowed && a.url); },
+      moveAction(a, step) {
+        const list = this.dash.quick_actions, i = list.indexOf(a), j = i + step;
+        if (j < 0 || j >= list.length) return;
+        list.splice(i, 1); list.splice(j, 0, a);
       },
 
       // ── Alerts & Reminders ───────────────────────────────────────────────────────────────

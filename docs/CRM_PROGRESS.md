@@ -431,7 +431,7 @@ Brief: "Tour settings and website registration" (7 kateqoriya, otellər, otaq tu
 - Tur səhifəsi: "Your cruise" və "Hotels & flights" bölmələri (`front.partials.tour-stay-and-travel`).
 - Testlər: `tests/Feature/TourSettingsBriefTest.php` (brief-in qəbul yoxlamaları), tam dəst 12 baseline uğursuzluq (yeni yox).
 
-## 10. Fərdiləşdirilən dashboard (sənədlər 2026-12-22) — Faza 1–2 STAGING-də (production-a getməyib)
+## 10. Fərdiləşdirilən dashboard (sənədlər 2026-12-22) — Faza 1–3 STAGING-də (production-a getməyib)
 
 Sahibkarın iki dizayn sənədi: `docs/Customizable-Dashboard-Implementation-Guide.md` (əsas mənbə: 8 tablı Settings Studio, 96 widget, layout, 17 alert qaydası, 18 quick action, 12 qrafik şablonu, 9 hazır dashboard, 5 rol × 10 sahə icazə matrisi) və `docs/Customizable-Dashboard-Starter-Code.md` (yalnız nümunə kod; Node/React/PostgreSQL üçündür, bizim Laravel/MySQL/Blade-ə köçürülmür, yenidən yazılır). Hər iki faylın əvvəlində developer qeydləri var: starter kodda xətalar, iki sənəd arasındakı ziddiyyətlər (guide üstündür), sahibkara suallar. Google Sites-dakı interaktiv nümunə `docs/dashboard-prototype/` qovluğunda (HTML + skrinşotlar). İstifadəçi 2026-12-22-də stagingdə başlamağı dedi.
 
@@ -450,13 +450,20 @@ Sahibkarın iki dizayn sənədi: `docs/Customizable-Dashboard-Implementation-Gui
 ### Faza 2 — xəbərdarlıqlar, staging-də hazırdır (2026-12-22)
 - `app/Support/DashboardStudio/AlertEngine.php`: 17 standart qayda (guide), hər biri bir "subyekt"ə baxır (Upcoming departures / Bookings with a balance / Leads not yet contacted / Active seat holds / Emails not delivered) və şərtlər (sahə + müqayisə + dəyər, AND/OR) ilə uyğun qeydləri tapır. Qayda uyğun gələndə bir qeyd üçün bir event açılır (`dashboard_alert_events.open_key` unikal), uyğunluq bitəndə növbəti yoxlamada özü `resolved` olur. Qiymətləndirmə şirkət üzrədir (global scope-lar söndürülür); kim nə görür — oxuyanda yoxlanır (rolun sahə icazəsi + partner/region scope).
 - Hələ işləməyən 3 qayda söndürülüb və yandırıla bilmir: unread message (inbox yoxdur), travel docs (pasport/viza qeydi yoxdur), high expenses (turda büdcə sahəsi yoxdur). "Below minimum passengers" söndürülüb: turlarda minimum yoxdur, sahibkar "Seats taken is less than X" dəyərini qoyub yandırmalıdır.
-- Yoxlama: `php artisan dashboard:alerts` (scheduler-də hər 5 dəq., `routes/console.php`); cron olmadığı üçün dashboard açılanda ən çoxu 5 dəqiqədə bir də işləyir. Qayda dəyişəndə dərhal yoxlanır (email-siz).
+- Yoxlama: `php artisan dashboard:alerts` (scheduler-də hər 5 dəq., `routes/console.php`); staging-də ayrıca cron yalnız bu əmri işlədir (`/etc/cron.d/dreamtour-staging-dashboard-alerts`, `schedule:run` DEYİL); dashboard açılanda da ən çoxu 5 dəqiqədə bir işləyir. Qayda dəyişəndə dərhal yoxlanır (email-siz).
 - UI: dashboard-un üstündə "Needs attention" zolağı (qayda üzrə qruplar, prioritet ikon + yazı, hər element linkli, "×" — vəziyyət dəyişənə qədər gizlət; telefonda default yığılmış), menyuda "Dashboard" yanında qırmızı say, Studio-da "Alerts" tabı (yandır/söndür, prioritet, şərt qurucusu, kateqoriya, rəng, zolaq/nişan/email, alıcı rollar, təkrar; yeni qayda, "Check now"). Qaydaları yalnız `manage-dashboards` icazəsi olanlar dəyişir; 17 standart qayda silinmir.
 - Email: `DashboardAlertsDigest` (default söndürülüb) — `docs/EMAIL_TEST_CHECKLIST.md` §13.
 - Testlər: `tests/Feature/DashboardAlertsTest.php` (7 test, guide QA addımı 5 daxil). Tam dəst: 12 köhnə xəta, yeni yoxdur.
 
+### Faza 3 — qrafiklər və sürətli düymələr, staging-də hazırdır (2026-12-22)
+- `app/Support/DashboardStudio/ChartStudio.php`: qrafik = `custom_chart` widget-i, ayarı `filters.chart`-da (source, 1–3 ölçü — hamısı eyni vahiddə, bir ox; group; type; limit; target line; forecast günləri; status; values/percent/legend). 8 mənbə (bookings, payments, leads, occupancy, expenses, trip finance, forecast, marketing), 14 qruplaşma (gün/həftə/ay, kateqoriya, istiqamət, tur, işçi, partner, status, ödəniş üsulu, lead mənbəyi, reys, xərc kateqoriyası, cəmi), 7 tip (bar, stacked, horizontal, line, area, pie, donut). 12 hazır şablon (guide-dakı tövsiyələr). İki ox (dual-axis) qəsdən yoxdur — fərqli vahidlər bir qrafikdə qarışmır.
+- Qrafiklər öz SVG renderimizlə çəkilir (Chart.js yoxdur: CDN asılılığı olmur, admin-in mövcud qrafikləri ilə eyni üslub, hover tooltip, telefonda kartın enində yenidən çəkilir, privacy mode-da oxun rəqəmləri də gizlənir). "Table" görünüşü də var.
+- Pul ölçüləri `Access` ilə yoxlanır: maliyyə icazəsi olmayan rol pul qrafikini nə şablonlarda görür, nə də sorğuda alır (`restricted`); kopyalanan dashboard-a da düşmür.
+- `QuickActions.php`: 18 düymə (8-i default açıq), dashboard üzrə saxlanır (`dashboard_quick_actions`): aç/bağla, ad, rəng, sıra. Hər kəs yalnız öz rolunun edə bildiyi düymələri görür. Studio-da "Charts" və "Actions" tabları; General-da "Show quick actions".
+- Testlər: `tests/Feature/DashboardChartsActionsTest.php` (7 test).
+- Qalan: guide-dakı "calendar view" ayrıca qrafik tipi kimi edilmədi (Upcoming departures cədvəli və "Departure schedule" widget-i var) — sahibkar istəsə Faza 4-də.
+
 ### Növbəti fazalar
-- Faza 3: quick actions (18) və qrafik studiyası (12 şablon, xətt qrafiki, təqvim).
 - Faza 4: Roles & Visibility matris ekranı (cədvəl hazırdır), cilalama.
 - Faza 5: QA, sahibkarla yoxlama, production deploy (yalnız "deploy" icazəsi ilə).
 

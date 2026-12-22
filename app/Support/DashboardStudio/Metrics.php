@@ -31,7 +31,7 @@ use Illuminate\Support\Facades\Schema;
 class Metrics
 {
     /** Leads counted as coming from paid / social campaigns, for ROAS. */
-    private const PAID_SOURCES = ['facebook', 'instagram', 'google'];
+    protected const PAID_SOURCES = ['facebook', 'instagram', 'google'];
 
     public static function compute(string $key, Context $c): array
     {
@@ -54,6 +54,11 @@ class Metrics
         return $out;
     }
 
+    protected static function m_custom_chart(Context $c): array
+    {
+        return ChartStudio::build($c);
+    }
+
     public static function periodLabel(Context $c): string
     {
         if ($c->from->isSameDay($c->to)) {
@@ -69,7 +74,7 @@ class Metrics
     // ── Shared filters ──────────────────────────────────────────────────────────────────────────
 
     /** Tour ids the filters allow (category on the dashboard / widget, chosen tours), or null for no limit. */
-    private static function tourIds(Context $c): ?array
+    protected static function tourIds(Context $c): ?array
     {
         $cats = array_filter(array_map('intval', array_merge((array) $c->option('categories', []), [$c->option('category')])));
         $tours = array_filter(array_map('intval', (array) $c->option('tours', [])));
@@ -85,7 +90,7 @@ class Metrics
     }
 
     /** Departures a "assigned only" person may see (their own trips), or null. */
-    private static function assignedDepartures(Context $c, string $domain): ?array
+    protected static function assignedDepartures(Context $c, string $domain): ?array
     {
         if (Access::level($c->user, $domain) !== 'assigned') {
             return null;
@@ -94,7 +99,7 @@ class Metrics
         return DB::table('departure_staff')->where('user_id', $c->user->id)->pluck('tour_departure_id')->map(fn ($v) => (int) $v)->all() ?: [0];
     }
 
-    private static function bookings(Context $c, string $domain = 'bookings'): Builder
+    protected static function bookings(Context $c, string $domain = 'bookings'): Builder
     {
         $tours = self::tourIds($c);
         $assigned = self::assignedDepartures($c, $domain);
@@ -106,7 +111,7 @@ class Metrics
             ->when($location, fn ($q) => $q->where('bookings.pickup_point_id', $location));
     }
 
-    private static function departures(Context $c, string $domain = 'bookings'): Builder
+    protected static function departures(Context $c, string $domain = 'bookings'): Builder
     {
         $tours = self::tourIds($c);
         $assigned = self::assignedDepartures($c, $domain);
@@ -119,7 +124,7 @@ class Metrics
     }
 
     /** Departures leaving in the next N days (the widget's "days", default 30), not cancelled or hidden. */
-    private static function upcoming(Context $c, string $domain = 'bookings'): Builder
+    protected static function upcoming(Context $c, string $domain = 'bookings'): Builder
     {
         $days = max(1, min(365, (int) $c->option('days', 30)));
 
@@ -128,14 +133,14 @@ class Metrics
             ->where('tour_departures.departs_at', '<=', now(TripTime::tz())->addDays($days)->endOfDay()->format('Y-m-d H:i:s'));
     }
 
-    private static function leads(Context $c): Builder
+    protected static function leads(Context $c): Builder
     {
         $tours = self::tourIds($c);
 
         return Lead::query()->when($tours !== null, fn ($q) => $q->whereIn('leads.tour_id', $tours));
     }
 
-    private static function payments(Context $c, string $kind = 'payment'): Builder
+    protected static function payments(Context $c, string $kind = 'payment'): Builder
     {
         $tours = self::tourIds($c);
         $location = (int) $c->option('location');
@@ -145,19 +150,19 @@ class Metrics
             ->whereHas('booking', fn ($b) => $b->when($tours !== null, fn ($q) => $q->whereIn('tour_id', $tours))->when($location, fn ($q) => $q->where('pickup_point_id', $location)));
     }
 
-    private static function inRange(Builder $q, Context $c, string $column = 'created_at'): Builder
+    protected static function inRange(Builder $q, Context $c, string $column = 'created_at'): Builder
     {
         return $q->whereBetween($q->getModel()->qualifyColumn($column), [$c->fromUtc(), $c->toUtc()]);
     }
 
-    private static function departsIn(Builder $q, Context $c): Builder
+    protected static function departsIn(Builder $q, Context $c): Builder
     {
         return $q->whereBetween('tour_departures.departs_at', [$c->fromWall(), $c->toWall()]);
     }
 
-    private static function money($v): float { return round((float) $v, 2); }
+    protected static function money($v): float { return round((float) $v, 2); }
 
-    private static function url(string $route, array $params = []): ?string
+    protected static function url(string $route, array $params = []): ?string
     {
         return \Route::has($route) ? route($route, array_filter($params, fn ($v) => $v !== null && $v !== '')) : null;
     }
@@ -170,7 +175,7 @@ class Metrics
     }
 
     /** Tour names are often typed in capitals; show them in a readable case. */
-    private static function niceName(?string $name): string
+    protected static function niceName(?string $name): string
     {
         $name = trim((string) $name);
 
@@ -486,7 +491,7 @@ class Metrics
         return ['value' => self::money((clone $q)->sum('amount')), 'note' => (clone $q)->count().' refunds', 'url' => self::url('payments.index', ['tab' => 'ledger', 'kind' => 'refund', 'status' => 'pending'])];
     }
 
-    private static function expenses(Context $c)
+    protected static function expenses(Context $c)
     {
         $tours = self::tourIds($c);
         $q = DB::table('expenses')->where('status', 'approved')->whereBetween('spent_on', [$c->fromDate(), $c->toDate()]);
@@ -842,7 +847,7 @@ class Metrics
         return ['value' => $campaigns->count(), 'columns' => ['label' => 'Campaign', 'sent' => 'Sent', 'delivered' => 'Delivered', 'failed' => 'Failed'], 'rows' => $rows->all(), 'url' => self::url('campaigns.index')];
     }
 
-    private static function adSpend(Context $c): float
+    protected static function adSpend(Context $c): float
     {
         $id = DB::table('expense_categories')->where('key', 'marketing')->value('id');
 
