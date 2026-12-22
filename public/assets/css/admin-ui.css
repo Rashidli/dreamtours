@@ -806,3 +806,8 @@ body.has-dt-sync .page-content { padding-bottom: 96px; }
 #side-menu mark.menu-hit { color: #FA579E !important; background: transparent; }
 .vertical-menu .simplebar-scrollbar::before { background: rgba(255, 255, 255, .18); }
 #page-topbar { background: #fff !important; border-bottom: 1px solid #E6E8F0 !important; }
+/* Selected item: the icon stays visible (older light-theme rules painted it #1a1a1a). */
+#sidebar-menu ul li.mm-active > a i, #sidebar-menu ul li a.active i, #sidebar-menu .mm-active .active i,
+#sidebar-menu ul li.mm-active > a:not(.has-arrow) i, #sidebar-menu ul li ul.sub-menu li a.active i { color: #F1267B !important; }
+#sidebar-menu ul li.mm-active > a.has-arrow i { color: #fff !important; }
+#sidebar-menu .mm-active .active, #sidebar-menu .mm-active .active span { color: #fff !important; }
