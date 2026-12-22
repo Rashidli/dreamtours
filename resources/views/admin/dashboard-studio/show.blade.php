@@ -1,0 +1,469 @@
+@include('admin.includes.header')
+<link rel="stylesheet" href="{{ asset('assets/css/admin-dashboard-studio.css') }}?v={{ @filemtime(public_path('assets/css/admin-dashboard-studio.css')) }}">
+<script>window.__dashBoot = @json($boot);</script>
+<script src="{{ asset('assets/js/admin-dashboard-studio.js') }}?v={{ @filemtime(public_path('assets/js/admin-dashboard-studio.js')) }}"></script>
+<div class="main-content"><div class="page-content ds-page">
+<div class="ds-root" x-data="dashStudio(window.__dashBoot)" x-bind:class="rootClass" x-on:keydown.escape.window="ui.modal ? closeModal(false) : (ui.confirm ? ui.confirm = null : null)">
+<div class="ds-split">
+  {{-- ── Live dashboard ─────────────────────────────────────────────────────────────── --}}
+  <main class="ds-main" aria-live="polite" x-on:mousemove="tip($event)" x-on:mouseleave="hideTip()">
+    <div class="ds-head">
+      <div>
+        <h1 class="ds-title"><span x-text="dash.name"></span><span class="ds-chip" x-text="roleLabel()"></span></h1>
+        <p class="ds-sub"><span x-text="'Hello ' + boot.user.first + ' · ' + boot.today"></span> · <span x-text="periodText()"></span><template x-if="dash.purpose"><span x-text="' · ' + dash.purpose"></span></template></p>
+      </div>
+      <div class="ds-actions">
+        <button type="button" class="ds-icon-btn" x-bind:class="{ 'is-on': s.hide_money }" x-show="boot.can.money" x-on:click="s.hide_money = !s.hide_money" x-bind:aria-pressed="s.hide_money" x-bind:title="s.hide_money ? 'Show amounts' : 'Hide financial amounts (privacy mode)'"><i x-bind:class="s.hide_money ? 'ri-eye-off-line' : 'ri-eye-line'"></i><span class="visually-hidden">Hide financial amounts</span></button>
+        <button type="button" class="ds-icon-btn" x-on:click="s.appearance = dark ? 'light' : 'dark'" x-bind:title="dark ? 'Light mode' : 'Dark mode'"><i x-bind:class="dark ? 'ri-sun-line' : 'ri-moon-line'"></i><span class="visually-hidden">Toggle dark mode</span></button>
+        <button type="button" class="ds-icon-btn" x-on:click="query(true)" title="Refresh figures"><i class="ri-refresh-line" x-bind:class="{ 'ri-spin': loading }"></i><span class="visually-hidden">Refresh</span></button>
+        <a class="ds-btn" href="{{ route('home.classic') }}" title="The earlier fixed dashboard"><i class="ri-history-line"></i> Classic view</a>
+        <button type="button" class="ds-btn ds-btn-primary" x-on:click="ui.panel ? done() : (ui.panel = true)"><i class="ri-equalizer-line"></i> <span x-text="ui.panel ? 'Close settings' : 'Customize dashboard'"></span></button>
+      </div>
+    </div>
+
+    <div class="ds-toolbar" role="group" aria-label="Dashboard filters">
+      <select class="ds-select" aria-label="Saved dashboard" x-bind:value="dash.id" x-on:change="switchTo($event.target.value); $event.target.value = dash.id">
+        <template x-for="d in dashboards" :key="d.id"><option x-bind:value="d.id" x-text="d.name + (d.is_default ? ' ★' : '') + (d.personal ? ' (personal)' : '')" x-bind:selected="d.id === dash.id"></option></template>
+      </select>
+      <select class="ds-select" aria-label="Date range" x-model="filters.date_range" x-on:change="filtersChanged()">
+        <template x-for="(label, key) in boot.ranges" :key="key"><option x-bind:value="key" x-text="label" x-bind:selected="key === filters.date_range"></option></template>
+      </select>
+      <template x-if="filters.date_range === 'custom'">
+        <span style="display:inline-flex;gap:6px;align-items:center">
+          <input type="date" class="ds-input" aria-label="From" x-model="filters.from" x-on:change="filtersChanged()">
+          <span class="ds-stamp">to</span>
+          <input type="date" class="ds-input" aria-label="To" x-model="filters.to" x-on:change="filtersChanged()">
+        </span>
+      </template>
+      <select class="ds-select" aria-label="Trip category" x-model="filters.category" x-on:change="filtersChanged()">
+        <option value="">All trip categories</option>
+        <template x-for="c in boot.categories" :key="c.id"><option x-bind:value="c.id" x-text="c.name" x-bind:selected="String(c.id) === String(filters.category)"></option></template>
+      </select>
+      <select class="ds-select" aria-label="Departure location" x-model="filters.location" x-on:change="filtersChanged()" x-show="boot.locations.length">
+        <option value="">All departure points</option>
+        <template x-for="l in boot.locations" :key="l.id"><option x-bind:value="l.id" x-text="l.name" x-bind:selected="String(l.id) === String(filters.location)"></option></template>
+      </select>
+      <select class="ds-select" aria-label="Currency" x-model="filters.currency" x-on:change="filtersChanged()" x-show="boot.can.money && boot.currencies.filter(c => c.rate).length > 1" style="min-width:90px">
+        <template x-for="c in boot.currencies.filter(c => c.rate)" :key="c.code"><option x-bind:value="c.code" x-text="c.code" x-bind:selected="c.code === filters.currency"></option></template>
+      </select>
+      <span class="ds-spacer"></span>
+      <span class="ds-stamp" x-text="loading ? 'Loading…' : updatedText()"></span>
+      <button type="button" class="ds-btn" x-bind:class="{ 'is-on': ui.edit }" x-on:click="canEdit ? (ui.edit = !ui.edit) : readOnly()" x-bind:aria-pressed="ui.edit"><i class="ri-layout-grid-line"></i> <span x-text="ui.edit ? 'Done editing' : 'Edit layout'"></span></button>
+    </div>
+
+    <template x-if="ui.edit">
+      <div class="ds-box" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px">
+        <i class="ri-drag-move-2-line" style="color:var(--ds-brand);font-size:1.2rem"></i>
+        <span style="flex:1;min-width:220px;font-size:.86rem">Drag cards to reorder or move them between sections, or use the arrow buttons. Width buttons change the card size. Disabled widgets show dashed.</span>
+        <label class="ds-switch-row" style="border:0;padding:0;gap:8px"><span class="txt"><strong>Lock layout</strong></span><span class="ds-switch"><input type="checkbox" x-model="s.layout_locked"><span></span></span></label>
+        <button type="button" class="ds-btn ds-btn-primary" x-on:click="save()" x-bind:disabled="!dirty || ui.saving"><i class="ri-save-line"></i> Save layout</button>
+      </div>
+    </template>
+
+    <div class="ds-canvas">
+      <template x-for="section in dash.sections" :key="section.id">
+        <section class="ds-section" x-show="sectionShown(section)" x-bind:class="{ 'is-collapsed': section.collapsed }" x-bind:aria-label="section.title">
+          <div class="ds-section-head">
+            <button type="button" class="ds-section-toggle" x-on:click="section.collapsed = !section.collapsed" x-bind:aria-expanded="!section.collapsed"><i class="ri-arrow-down-s-line"></i><span x-text="section.title"></span></button>
+            <span class="ds-count" x-text="visibleWidgets(section).length + (visibleWidgets(section).length === 1 ? ' widget' : ' widgets')"></span>
+            <template x-if="ui.edit && !section.visible"><span class="ds-chip muted">Hidden section</span></template>
+          </div>
+          <div class="ds-grid" x-show="!section.collapsed">
+            <template x-for="w in visibleWidgets(section)" :key="w.ref">
+              <article class="ds-card" x-bind:data-ref="w.ref"
+                x-bind:class="[w.width, { 'is-link': !!cardLink(w), 'is-disabled': !w.enabled, 'is-dragging': dragRef === w.ref, 'is-drop-before': dropRef === w.ref }]"
+                x-bind:style="w.colour ? '--ds-dot:' + w.colour : ''"
+                x-bind:draggable="ui.edit && !locked" x-on:dragstart="dragStart(w, $event)" x-on:dragover="dragOver(w, $event)" x-on:drop="dropOn(w, $event)" x-on:dragend="dragEnd()"
+                x-on:click="open(w, $event)" x-bind:tabindex="cardLink(w) ? 0 : -1" x-on:keydown.enter="open(w, $event)">
+                <div class="ds-card-top">
+                  <span class="ds-dot" aria-hidden="true"></span>
+                  <div class="ds-card-title"><span x-text="title(w)"></span>
+                    <small x-show="results[w.ref]?.period" x-text="results[w.ref]?.period"></small>
+                  </div>
+                  <div class="ds-card-tools">
+                    <template x-if="ui.edit && !locked"><button type="button" class="ds-handle" title="Drag to move" aria-hidden="true" tabindex="-1"><i class="ri-draggable"></i></button></template>
+                    <button type="button" x-on:click.stop="canEdit ? startModal(w) : readOnly()" x-bind:title="'Settings for ' + title(w)"><i class="ri-settings-3-line"></i><span class="visually-hidden">Widget settings</span></button>
+                  </div>
+                </div>
+
+                {{-- Value area by display type --}}
+                <template x-if="!results[w.ref] && loading"><div class="ds-skeleton"></div></template>
+                <template x-if="results[w.ref]?.unavailable"><div class="ds-unavailable"><i class="ri-plug-line"></i><span x-text="results[w.ref].unavailable"></span></div></template>
+                <template x-if="results[w.ref] && !results[w.ref].unavailable">
+                  <div>
+                    <template x-if="['number_card','percentage_card','progress_bar'].includes(w.display) || (!['list','table','bar_chart','donut_chart','pie_chart'].includes(w.display))">
+                      <div>
+                        <div class="ds-value-row">
+                          <span class="ds-value" x-bind:class="{ 'ds-masked': mainValue(w) === '••••' }" x-text="mainValue(w)"></span>
+                          <template x-if="delta(w)"><span class="ds-delta" x-bind:class="delta(w).cls" x-bind:title="delta(w).label + ': ' + delta(w).prev"><i x-bind:class="delta(w).icon" aria-hidden="true"></i><span x-text="delta(w).text"></span></span></template>
+                        </div>
+                        <template x-if="w.display === 'progress_bar' || w.display === 'percentage_card'"><div class="ds-progress" role="progressbar" x-bind:aria-valuenow="Math.round(progress(w))" aria-valuemin="0" aria-valuemax="100"><span x-bind:style="'width:' + progress(w) + '%'"></span></div></template>
+                        <div class="ds-note">
+                          <template x-if="w.show_customer_count && results[w.ref].customers != null"><span x-text="results[w.ref].customers + ' customers · '"></span></template>
+                          <span x-text="results[w.ref].note || ''"></span>
+                          <template x-if="delta(w)"><span x-text="(results[w.ref].note || (w.show_customer_count && results[w.ref].customers != null) ? ' · ' : '') + delta(w).label + ' (' + delta(w).prev + ')'"></span></template>
+                        </div>
+                      </div>
+                    </template>
+                    <template x-if="w.display === 'list'"><div x-html="listHtml(w)"></div></template>
+                    <template x-if="w.display === 'table'"><div x-html="tableHtml(w)"></div></template>
+                    <template x-if="w.display === 'bar_chart'"><div x-html="barsHtml(w)"></div></template>
+                    <template x-if="w.display === 'donut_chart' || w.display === 'pie_chart'"><div x-html="donutHtml(w, w.display === 'pie_chart')"></div></template>
+                    <template x-if="['list','table','bar_chart','donut_chart','pie_chart'].includes(w.display) && results[w.ref].note"><div class="ds-note" x-text="results[w.ref].note"></div></template>
+                  </div>
+                </template>
+
+                <template x-if="ui.edit">
+                  <div class="ds-edit-bar">
+                    <button type="button" x-on:click.stop="move(w, -1)" title="Move earlier" aria-label="Move earlier"><i class="ri-arrow-left-line"></i></button>
+                    <button type="button" x-on:click.stop="move(w, 1)" title="Move later" aria-label="Move later"><i class="ri-arrow-right-line"></i></button>
+                    <button type="button" x-on:click.stop="resize(w, -1)" title="Narrower" aria-label="Narrower"><i class="ri-contract-left-right-line"></i></button>
+                    <button type="button" x-on:click.stop="resize(w, 1)" title="Wider" aria-label="Wider"><i class="ri-expand-left-right-line"></i></button>
+                    <select x-on:click.stop x-on:change="moveToSection(w, $event.target.value)" aria-label="Move to section">
+                      <template x-for="sec in dash.sections" :key="sec.id"><option x-bind:value="sec.id" x-text="sec.title" x-bind:selected="String(sec.id) === String(w.section_id)"></option></template>
+                    </select>
+                    <button type="button" x-on:click.stop="w.enabled = !w.enabled" x-bind:title="w.enabled ? 'Disable' : 'Enable'"><i x-bind:class="w.enabled ? 'ri-eye-line' : 'ri-eye-off-line'"></i></button>
+                    <button type="button" x-on:click.stop="duplicate(w)" title="Duplicate" aria-label="Duplicate"><i class="ri-file-copy-line"></i></button>
+                    <button type="button" x-on:click.stop="remove(w)" title="Remove from layout" aria-label="Remove from layout"><i class="ri-delete-bin-line"></i></button>
+                  </div>
+                </template>
+              </article>
+            </template>
+            <template x-if="visibleWidgets(section).length === 0">
+              <div class="ds-empty-section" x-bind:class="{ 'is-over': dropSection === section.id }" x-on:dragover.prevent="dropSection = section.id" x-on:dragleave="dropSection = null" x-on:drop="dropOnSection(section, $event)">
+                <span x-text="ui.edit ? 'Drop a widget here, or add one from Customize dashboard → Widgets.' : 'No widgets to show here for this period.'"></span>
+              </div>
+            </template>
+          </div>
+        </section>
+      </template>
+      <template x-if="!dash.sections.length || !dash.widgets.length">
+        <div class="ds-box" style="text-align:center;padding:36px">
+          <h2 style="font-size:1.1rem;font-weight:700">This dashboard is empty</h2>
+          <p class="ds-sub" style="margin-bottom:14px">Add widgets from the catalog: sales, money, trips, marketing and website figures.</p>
+          <button type="button" class="ds-btn ds-btn-primary" x-on:click="ui.panel = true; ui.tab = 'widgets'"><i class="ri-add-line"></i> Add widgets</button>
+        </div>
+      </template>
+    </div>
+  </main>
+
+  {{-- ── Settings Studio (beside the live dashboard) ─────────────────────────────────── --}}
+  <template x-if="ui.panel"><div class="ds-backdrop" x-on:click="done()"></div></template>
+  <aside class="ds-panel" x-show="ui.panel" x-cloak x-bind:class="{ 'is-wide': ui.wide }" aria-label="Dashboard Settings Studio">
+    <div class="ds-panel-head">
+      <div class="ds-panel-top">
+        <div>
+          <span class="ds-live"><span class="ds-live-dot"></span> Live preview</span>
+          <h2 class="ds-panel-title">Dashboard Settings Studio</h2>
+          <p class="ds-panel-sub" x-text="canEdit ? 'Changes show on the dashboard at once. Save to keep them.' : 'View only — clone this dashboard (Saved tab) to customise your own copy.'"></p>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="ds-mini-btn d-none d-lg-inline-flex" x-on:click="ui.wide = !ui.wide" x-text="ui.wide ? 'Compact' : 'Wide'"></button>
+          <button type="button" class="ds-icon-btn" style="width:30px;height:30px" x-on:click="done()" aria-label="Close settings"><i class="ri-close-line"></i></button>
+        </div>
+      </div>
+      <nav class="ds-tabs" role="tablist">
+        <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'general' }" x-on:click="ui.tab = 'general'"><i class="ri-equalizer-line"></i> General</button>
+        <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'widgets' }" x-on:click="ui.tab = 'widgets'"><i class="ri-apps-2-line"></i> Widgets <span class="ds-chip" x-text="boot.catalog.length"></span></button>
+        <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'layout' }" x-on:click="ui.tab = 'layout'"><i class="ri-layout-grid-line"></i> Layout</button>
+        <button type="button" role="tab" class="ds-tab" x-bind:class="{ 'is-active': ui.tab === 'saved' }" x-on:click="ui.tab = 'saved'"><i class="ri-bookmark-line"></i> Saved</button>
+      </nav>
+    </div>
+
+    <div class="ds-panel-body">
+      {{-- General --}}
+      <div x-show="ui.tab === 'general'">
+        <div class="ds-box">
+          <h3 class="ds-box-title"><i class="ri-dashboard-line"></i> Dashboard</h3>
+          <div class="ds-fields">
+            <div class="ds-field full"><label for="ds-name">Dashboard name</label><input id="ds-name" class="ds-input" maxlength="120" x-model="dash.name" x-bind:disabled="!canEdit"></div>
+            <div class="ds-field full"><label for="ds-purpose">Purpose</label><input id="ds-purpose" class="ds-input" maxlength="255" x-model="dash.purpose" x-bind:disabled="!canEdit" placeholder="What this dashboard is for"></div>
+          </div>
+        </div>
+        <div class="ds-box">
+          <h3 class="ds-box-title"><i class="ri-filter-3-line"></i> Default filters</h3>
+          <div class="ds-fields">
+            <div class="ds-field"><label>Default date range</label>
+              <select class="ds-select" x-model="s.date_range" x-on:change="filters.date_range = s.date_range; filtersChanged()">
+                <template x-for="(label, key) in boot.ranges" :key="key"><option x-show="key !== 'custom'" x-bind:value="key" x-text="label" x-bind:selected="key === s.date_range"></option></template>
+              </select></div>
+            <div class="ds-field" x-show="boot.can.money"><label>Default currency</label>
+              <select class="ds-select" x-model="s.currency" x-on:change="filters.currency = s.currency; filtersChanged()">
+                <template x-for="c in boot.currencies" :key="c.code"><option x-bind:value="c.code" x-text="c.label + (c.rate ? '' : ' — no rate')" x-bind:disabled="!c.rate" x-bind:selected="c.code === s.currency"></option></template>
+              </select></div>
+            <div class="ds-field"><label>Default trip category</label>
+              <select class="ds-select" x-model="s.category" x-on:change="filters.category = s.category; filtersChanged()">
+                <option value="">All categories</option>
+                <template x-for="c in boot.categories" :key="c.id"><option x-bind:value="c.id" x-text="c.name" x-bind:selected="String(c.id) === String(s.category)"></option></template>
+              </select></div>
+            <div class="ds-field"><label>Default departure location</label>
+              <select class="ds-select" x-model="s.location" x-on:change="filters.location = s.location; filtersChanged()">
+                <option value="">All</option>
+                <template x-for="l in boot.locations" :key="l.id"><option x-bind:value="l.id" x-text="l.name" x-bind:selected="String(l.id) === String(s.location)"></option></template>
+              </select></div>
+            <div class="ds-field"><label>Compare statistics</label>
+              <select class="ds-select" x-model="s.compare" x-on:change="query()">
+                <template x-for="(label, key) in boot.compare" :key="key"><option x-bind:value="key" x-text="label" x-bind:selected="key === s.compare"></option></template>
+              </select></div>
+            <div class="ds-field"><label>Automatic refresh</label>
+              <select class="ds-select" x-on:change="s.refresh_minutes = $event.target.value ? parseInt($event.target.value, 10) : null">
+                <template x-for="o in boot.refresh" :key="String(o.value)"><option x-bind:value="o.value ?? ''" x-text="o.label" x-bind:selected="(o.value ?? null) === (s.refresh_minutes ?? null)"></option></template>
+              </select><div class="ds-help">Pauses while the browser tab is hidden.</div></div>
+          </div>
+        </div>
+        <template x-if="boot.can.manage">
+          <div class="ds-box">
+            <h3 class="ds-box-title"><i class="ri-exchange-dollar-line"></i> Exchange rates</h3>
+            <p class="ds-help" style="margin:-4px 0 10px">Amounts are stored in CAD. Enter how much 1 CAD is worth to show figures in another currency. Rates are dated; nothing is converted with an old rate without showing its date.</p>
+            <div class="ds-fields">
+              <template x-for="c in boot.currencies.filter(c => c.code !== 'CAD')" :key="c.code">
+                <div class="ds-field"><label x-text="'1 CAD = ? ' + c.code"></label><input type="number" min="0" step="0.0001" class="ds-input" x-model.number="c.rate" placeholder="Not set"><div class="ds-help" x-text="rateAge(c)"></div></div>
+              </template>
+            </div>
+            <button type="button" class="ds-mini-btn" style="margin-top:10px" x-on:click="saveRates()"><i class="ri-save-line"></i> Save rates</button>
+          </div>
+        </template>
+        <div class="ds-box">
+          <h3 class="ds-box-title"><i class="ri-palette-line"></i> Appearance &amp; display</h3>
+          <label class="ds-label">Dashboard appearance</label>
+          <div class="ds-seg" style="margin-bottom:12px">
+            <button type="button" x-bind:class="{ 'is-on': s.appearance === 'light' }" x-on:click="s.appearance = 'light'">Light</button>
+            <button type="button" x-bind:class="{ 'is-on': s.appearance === 'dark' }" x-on:click="s.appearance = 'dark'">Dark</button>
+            <button type="button" x-bind:class="{ 'is-on': s.appearance === 'system' }" x-on:click="s.appearance = 'system'">System</button>
+          </div>
+          <label class="ds-switch-row"><span class="txt"><strong>Compact mode</strong><span>Tighter cards, more on screen</span></span><span class="ds-switch"><input type="checkbox" x-model="s.compact"><span></span></span></label>
+          <label class="ds-switch-row" x-show="boot.can.money"><span class="txt"><strong>Hide financial amounts</strong><span>Shows •••• instead of money (for screen sharing)</span></span><span class="ds-switch"><input type="checkbox" x-model="s.hide_money"><span></span></span></label>
+          <label class="ds-switch-row"><span class="txt"><strong>Show zero values</strong><span>Off: cards with 0 are hidden</span></span><span class="ds-switch"><input type="checkbox" x-model="s.show_zero"><span></span></span></label>
+          <label class="ds-switch-row"><span class="txt"><strong>Hide empty sections</strong><span>Sections with nothing to show collapse away</span></span><span class="ds-switch"><input type="checkbox" x-model="s.hide_empty_sections"><span></span></span></label>
+          <label class="ds-switch-row"><span class="txt"><strong>Remember last filters</strong><span>Keep my date range and filters next time</span></span><span class="ds-switch"><input type="checkbox" x-model="s.remember_filters"><span></span></span></label>
+        </div>
+        <template x-if="boot.can.manage && !dash.personal">
+          <div class="ds-box">
+            <h3 class="ds-box-title"><i class="ri-share-line"></i> Who sees this company dashboard</h3>
+            <p class="ds-help" style="margin:-4px 0 10px">No role ticked = everyone with the dashboard. Each person still sees only the figures their role allows.</p>
+            <div class="ds-roles">
+              <template x-for="r in boot.roles" :key="r"><label><input type="checkbox" x-bind:checked="dash.shared_roles.includes(r)" x-on:change="toggleRole(dash.shared_roles, r)"> <span x-text="r"></span></label></template>
+            </div>
+            <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <template x-if="dash.is_default"><span class="ds-chip">★ Company default</span></template>
+              <template x-if="!dash.is_default"><button type="button" class="ds-mini-btn" x-on:click="makeDefault()"><i class="ri-star-line"></i> Make company default</button></template>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      {{-- Widgets --}}
+      <div x-show="ui.tab === 'widgets'">
+        <div class="ds-field" style="margin-bottom:8px"><label for="ds-search">Search the catalog</label><input id="ds-search" type="search" class="ds-input" x-model="ui.search" placeholder="e.g. overdue, occupancy, leads"></div>
+        <div class="ds-filter-chips">
+          <button type="button" x-bind:class="{ 'is-on': !ui.module }" x-on:click="ui.module = ''">All</button>
+          <template x-for="(label, key) in boot.modules" :key="key"><button type="button" x-bind:class="{ 'is-on': ui.module === key }" x-on:click="ui.module = key" x-text="label"></button></template>
+        </div>
+        <div class="ds-field" style="margin-bottom:10px"><label>Add to section</label>
+          <select class="ds-select" x-model="ui.addTo"><template x-for="sec in dash.sections" :key="sec.id"><option x-bind:value="sec.id" x-text="sec.title"></option></template></select>
+        </div>
+        <p class="ds-help" x-text="catalogList().length + ' of ' + boot.catalog.length + ' widgets you can use. The same widget can be added several times with different filters.'"></p>
+        <ul class="ds-catalog">
+          <template x-for="c in catalogList()" :key="c.key">
+            <li>
+              <div class="txt"><strong x-text="c.label"></strong><span x-text="c.about"></span>
+                <div class="meta"><span class="ds-chip muted" x-text="c.moduleLabel"></span><template x-if="instances(c.key)"><span class="ds-chip" x-text="instances(c.key) + ' on dashboard'"></span></template></div>
+              </div>
+              <button type="button" class="ds-mini-btn primary" x-on:click="addWidget(c.key)" x-bind:aria-label="'Add ' + c.label"><i class="ri-add-line"></i> Add</button>
+            </li>
+          </template>
+        </ul>
+      </div>
+
+      {{-- Layout --}}
+      <div x-show="ui.tab === 'layout'">
+        <div class="ds-box">
+          <h3 class="ds-box-title"><i class="ri-layout-row-line"></i> Sections and order</h3>
+          <div class="ds-seg" style="margin-bottom:12px">
+            <button type="button" x-bind:class="{ 'is-on': !ui.mobileOrder }" x-on:click="ui.mobileOrder = false"><i class="ri-computer-line"></i> Desktop</button>
+            <button type="button" x-bind:class="{ 'is-on': ui.mobileOrder }" x-on:click="ui.mobileOrder = true"><i class="ri-smartphone-line"></i> Mobile</button>
+          </div>
+          <template x-if="!ui.mobileOrder">
+            <ul class="ds-order-list">
+              <template x-for="sec in dash.sections" :key="sec.id">
+                <li style="display:block;border:0;padding:0">
+                  <div class="ds-order-list" style="display:flex;gap:6px;align-items:center" >
+                    <input class="ds-input" style="flex:1" x-model="sec.title" aria-label="Section title">
+                    <button type="button" class="ds-mini-btn" x-on:click="moveSection(sec, -1)" aria-label="Move section up"><i class="ri-arrow-up-line"></i></button>
+                    <button type="button" class="ds-mini-btn" x-on:click="moveSection(sec, 1)" aria-label="Move section down"><i class="ri-arrow-down-line"></i></button>
+                    <button type="button" class="ds-mini-btn" x-on:click="sec.visible = !sec.visible" x-bind:title="sec.visible ? 'Hide section' : 'Show section'"><i x-bind:class="sec.visible ? 'ri-eye-line' : 'ri-eye-off-line'"></i></button>
+                    <button type="button" class="ds-mini-btn danger" x-on:click="removeSection(sec)" aria-label="Remove section"><i class="ri-delete-bin-line"></i></button>
+                  </div>
+                  <ul class="ds-order-list" style="margin:4px 0 12px 10px">
+                    <template x-for="w in dash.widgets.filter(x => String(x.section_id) === String(sec.id))" :key="w.ref">
+                      <li>
+                        <span class="lbl" x-text="title(w)" x-bind:style="w.enabled ? '' : 'opacity:.5;text-decoration:line-through'"></span>
+                        <select class="ds-select" style="min-height:28px;padding:2px 26px 2px 8px;font-size:.78rem" x-model="w.width" aria-label="Width">
+                          <template x-for="o in boot.widths" :key="o.key"><option x-bind:value="o.key" x-text="o.label" x-bind:selected="o.key === w.width"></option></template>
+                        </select>
+                        <button type="button" class="ds-mini-btn" x-on:click="move(w, -1)" aria-label="Move up"><i class="ri-arrow-up-line"></i></button>
+                        <button type="button" class="ds-mini-btn" x-on:click="move(w, 1)" aria-label="Move down"><i class="ri-arrow-down-line"></i></button>
+                        <button type="button" class="ds-mini-btn" x-on:click="startModal(w)" aria-label="Widget settings"><i class="ri-settings-3-line"></i></button>
+                      </li>
+                    </template>
+                  </ul>
+                </li>
+              </template>
+            </ul>
+          </template>
+          <template x-if="ui.mobileOrder">
+            <div>
+              <p class="ds-help" style="margin:-4px 0 8px">On phones the dashboard is one column in this order. Hidden widgets still show on larger screens.</p>
+              <ul class="ds-order-list">
+                <template x-for="w in mobileList()" :key="w.ref">
+                  <li>
+                    <span class="lbl"><span x-text="title(w)"></span> <small style="color:var(--ds-muted)" x-text="'· ' + sectionTitle(w.section_id)"></small></span>
+                    <button type="button" class="ds-mini-btn" x-on:click="moveMobile(w, -1)" aria-label="Earlier on mobile"><i class="ri-arrow-up-line"></i></button>
+                    <button type="button" class="ds-mini-btn" x-on:click="moveMobile(w, 1)" aria-label="Later on mobile"><i class="ri-arrow-down-line"></i></button>
+                    <button type="button" class="ds-mini-btn" x-on:click="w.mobile_hidden = !w.mobile_hidden" x-bind:title="w.mobile_hidden ? 'Show on mobile' : 'Hide on mobile'"><i x-bind:class="w.mobile_hidden ? 'ri-eye-off-line' : 'ri-smartphone-line'"></i></button>
+                  </li>
+                </template>
+              </ul>
+            </div>
+          </template>
+          <button type="button" class="ds-mini-btn" style="margin-top:6px" x-on:click="addSection()"><i class="ri-add-line"></i> Add section</button>
+        </div>
+        <div class="ds-box">
+          <label class="ds-switch-row"><span class="txt"><strong>Lock layout</strong><span>Hides drag handles so nothing moves by accident</span></span><span class="ds-switch"><input type="checkbox" x-model="s.layout_locked"><span></span></span></label>
+          <label class="ds-switch-row"><span class="txt"><strong>Edit layout on the dashboard</strong><span>Drag cards, change widths, move between sections</span></span><span class="ds-switch"><input type="checkbox" x-model="ui.edit"><span></span></span></label>
+        </div>
+      </div>
+
+      {{-- Saved dashboards --}}
+      <div x-show="ui.tab === 'saved'">
+        <ul class="ds-dash-list">
+          <template x-for="d in dashboards" :key="d.id">
+            <li x-bind:class="{ 'is-active': d.id === dash.id }">
+              <div class="txt"><strong x-text="d.name + (d.is_default ? ' ★' : '')"></strong><span x-text="(d.personal ? 'Personal' : 'Company') + (d.purpose ? ' · ' + d.purpose : '')"></span></div>
+              <div class="acts">
+                <template x-if="d.id !== dash.id"><button type="button" class="ds-mini-btn" x-on:click="switchTo(d.id)">Open</button></template>
+                <button type="button" class="ds-mini-btn" x-on:click="createDashboard(d.id)" title="Make a copy you can change"><i class="ri-file-copy-line"></i> Clone</button>
+                <template x-if="d.editable && !d.is_default"><button type="button" class="ds-mini-btn danger" x-on:click="deleteDashboard(d)" aria-label="Delete dashboard"><i class="ri-delete-bin-line"></i></button></template>
+              </div>
+            </li>
+          </template>
+        </ul>
+        <div class="ds-box">
+          <h3 class="ds-box-title"><i class="ri-add-box-line"></i> New dashboard</h3>
+          <div class="ds-fields">
+            <div class="ds-field full"><label for="ds-new-name">Name</label><input id="ds-new-name" class="ds-input" maxlength="120" x-model="ui.newName" placeholder="e.g. Monday sales review"></div>
+            <div class="ds-field full"><label>Start from</label>
+              <select class="ds-select" x-model="ui.newPreset">
+                <option value="custom">Blank dashboard</option>
+                <option value="owner">Owner dashboard</option><option value="operations">Daily operations</option><option value="sales">Sales dashboard</option>
+                <option value="finance">Financial dashboard</option><option value="marketing">Marketing dashboard</option><option value="collection">Payment collection</option>
+                <option value="tours">Tour performance</option><option value="partners">Partner dashboard</option>
+              </select></div>
+            <template x-if="boot.can.manage"><label class="ds-switch-row full"><span class="txt"><strong>Company dashboard</strong><span>Off: personal, only you see it</span></span><span class="ds-switch"><input type="checkbox" x-model="ui.newCompany"><span></span></span></label></template>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <button type="button" class="ds-mini-btn primary" x-on:click="createDashboard(null)"><i class="ri-add-line"></i> Create</button>
+            <button type="button" class="ds-mini-btn" x-on:click="createDashboard(dash.id)"><i class="ri-file-copy-line"></i> Clone current dashboard</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ds-panel-foot">
+      <button type="button" class="ds-mini-btn" x-on:click="resetDefaults()" x-show="canEdit">Reset defaults</button>
+      <span class="ds-spacer"></span>
+      <span class="ds-dirty" x-show="dirty && canEdit">Unsaved changes</span>
+      <button type="button" class="ds-btn ds-btn-primary" x-on:click="save()" x-bind:disabled="!canEdit || !dirty || ui.saving"><i class="ri-check-line"></i> <span x-text="ui.saving ? 'Saving…' : 'Save changes'"></span></button>
+      <button type="button" class="ds-btn ds-btn-dark" x-on:click="done()">Done</button>
+    </div>
+  </aside>
+</div>
+
+{{-- ── Widget settings (slide-over) ────────────────────────────────────────────────── --}}
+<template x-if="ui.modal && modalCopy">
+  <div class="ds-modal-back" x-on:click.self="closeModal(false)">
+    <div class="ds-modal" role="dialog" aria-modal="true" aria-labelledby="ds-modal-title">
+      <div class="ds-modal-head">
+        <div style="flex:1"><h2 id="ds-modal-title" x-text="'Widget settings — ' + (modalDef()?.label || '')"></h2><p x-text="modalDef()?.about || ''"></p></div>
+        <button type="button" class="ds-icon-btn" style="width:30px;height:30px" x-on:click="closeModal(false)" aria-label="Close"><i class="ri-close-line"></i></button>
+      </div>
+      <div class="ds-modal-body" x-on:input="liveModal()" x-on:change="liveModal()">
+        <label class="ds-switch-row"><span class="txt"><strong>Enabled</strong><span>Disabled widgets stay in the layout but are not shown</span></span><span class="ds-switch"><input type="checkbox" x-model="modalCopy.enabled"><span></span></span></label>
+        <div class="ds-fields" style="margin-top:8px">
+          <div class="ds-field full"><label for="ds-w-title">Custom title</label><input id="ds-w-title" class="ds-input" maxlength="120" x-model="modalCopy.title" x-bind:placeholder="modalDef()?.label"></div>
+          <div class="ds-field"><label>Display type</label>
+            <select class="ds-select" x-model="modalCopy.display"><template x-for="d in modalDef()?.displays || []" :key="d"><option x-bind:value="d" x-text="boot.displays[d]" x-bind:selected="d === modalCopy.display"></option></template></select></div>
+          <div class="ds-field"><label>Width</label>
+            <select class="ds-select" x-model="modalCopy.width"><template x-for="o in boot.widths" :key="o.key"><option x-bind:value="o.key" x-text="o.label + ' (' + Math.round(o.span / 12 * 100) + '%)'" x-bind:selected="o.key === modalCopy.width"></option></template></select></div>
+          <template x-if="modalDef()?.kind === 'range'">
+            <div class="ds-field"><label>Date range</label>
+              <select class="ds-select" x-model="modalCopy.date_range">
+                <option value="default">Dashboard filter</option>
+                <template x-for="(label, key) in boot.ranges" :key="key"><option x-show="key !== 'custom'" x-bind:value="key" x-text="label" x-bind:selected="key === modalCopy.date_range"></option></template>
+              </select></div>
+          </template>
+          <template x-if="modalDef()?.key === 'fin_total_sales_value'">
+            <div class="ds-field"><label>Date basis</label>
+              <select class="ds-select" x-model="modalCopy.date_basis"><option value="">Booking date</option><option value="departure_date">Departure date</option></select></div>
+          </template>
+          <template x-if="modalDef()?.kind !== 'range'"><div class="ds-field full"><div class="ds-help"><i class="ri-information-line"></i> <span x-text="modalDef()?.kind === 'upcoming' ? 'Counts trips in the days ahead (set below); the dashboard date range does not apply.' : 'Shows the situation right now; the dashboard date range does not apply.'"></span></div></div></template>
+          <div class="ds-field full"><label>Trip categories</label>
+            <div class="ds-roles">
+              <template x-for="c in boot.categories" :key="c.id"><label><input type="checkbox" x-bind:checked="(modalCopy.filters.categories || []).includes(c.id)" x-on:change="modalCopy.filters.categories = modalCopy.filters.categories || []; toggleRole(modalCopy.filters.categories, c.id); liveModal()"> <span x-text="c.name"></span></label></template>
+            </div><div class="ds-help">None ticked = the dashboard's category filter.</div></div>
+          <template x-for="f in filterKeys(modalDef())" :key="f[0]">
+            <div class="ds-field"><label x-text="f[1]"></label><input type="number" min="0" class="ds-input" x-model.number="modalCopy.filters[f[0]]"></div>
+          </template>
+          <template x-if="modalDef()?.key === 'ops_upcoming_trips'">
+            <div class="ds-field"><label>Sort</label><select class="ds-select" x-model="modalCopy.filters.sort"><option value="date">Departure date</option><option value="occupancy">Occupancy %</option><option value="free">Fewest seats left</option></select></div>
+          </template>
+          <template x-if="['count','money','percent'].includes(modalDef()?.unit) && modalDef()?.kind === 'range'">
+            <div class="ds-field full">
+              <label class="ds-switch-row"><span class="txt"><strong>Show comparison</strong><span>Change against the comparison period</span></span><span class="ds-switch"><input type="checkbox" x-model="modalCopy.show_comparison"><span></span></span></label>
+              <select class="ds-select" x-model="modalCopy.comparison_period" x-show="modalCopy.show_comparison" style="margin-top:6px"><option value="previous_period">Dashboard comparison setting</option><option value="previous_year">Same period last year</option></select>
+            </div>
+          </template>
+          <template x-if="['fin_outstanding_balances','fin_overdue_payments','fin_pending_deposits'].includes(modalDef()?.key)">
+            <label class="ds-switch-row full"><span class="txt"><strong>Show customer count</strong></span><span class="ds-switch"><input type="checkbox" x-model="modalCopy.show_customer_count"><span></span></span></label>
+          </template>
+          <div class="ds-field"><label>Colour</label>
+            <div style="display:flex;gap:6px;align-items:center"><input type="color" x-bind:value="modalCopy.colour || '#F1267B'" x-on:input="modalCopy.colour = $event.target.value" style="width:44px;height:34px;border:1px solid var(--ds-border);border-radius:8px;padding:2px;background:var(--ds-card)" aria-label="Colour"><button type="button" class="ds-mini-btn" x-on:click="modalCopy.colour = null; liveModal()">Default</button></div></div>
+          <div class="ds-field"><label for="ds-w-link">Opens when clicked</label><input id="ds-w-link" class="ds-input" x-model="modalCopy.click_url" placeholder="Default: the matching records"><div class="ds-help">A page of this site, e.g. /admin/payments</div></div>
+          <template x-if="boot.can.manage && !dash.personal">
+            <div class="ds-field full"><label>Visible to roles</label>
+              <div class="ds-roles"><template x-for="r in boot.roles" :key="r"><label><input type="checkbox" x-bind:checked="modalCopy.visible_roles.includes(r)" x-on:change="toggleRole(modalCopy.visible_roles, r); liveModal()"> <span x-text="r"></span></label></template></div>
+              <div class="ds-help">None ticked = everyone who may see this kind of figure. Hidden figures are never sent to the browser.</div></div>
+          </template>
+          <label class="ds-switch-row full"><span class="txt"><strong>Hide on phones</strong></span><span class="ds-switch"><input type="checkbox" x-model="modalCopy.mobile_hidden"><span></span></span></label>
+        </div>
+      </div>
+      <div class="ds-modal-foot">
+        <button type="button" class="ds-mini-btn" x-on:click="modalDuplicate()"><i class="ri-file-copy-line"></i> Duplicate widget</button>
+        <button type="button" class="ds-mini-btn danger" x-on:click="modalRemove()"><i class="ri-delete-bin-line"></i> Remove widget</button>
+        <span class="ds-spacer"></span>
+        <button type="button" class="ds-btn" x-on:click="closeModal(false)">Cancel</button>
+        <button type="button" class="ds-btn ds-btn-primary" x-on:click="liveModal(); closeModal(true)">Apply</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+{{-- ── Confirm dialogs (unsaved changes, delete, reset) ─────────────────────────────── --}}
+<template x-if="ui.confirm">
+  <div class="ds-confirm-back" x-on:click.self="ui.confirm = null">
+    <div class="ds-confirm" role="alertdialog" aria-modal="true">
+      <template x-if="!ui.confirm.title">
+        <div><h3>You have unsaved changes</h3><p>Save them before leaving, discard them, or keep editing.</p>
+          <div class="btns"><button type="button" class="ds-btn" x-on:click="confirmChoice('discard')">Discard</button><button type="button" class="ds-btn" x-on:click="confirmChoice('keep')">Keep editing</button><button type="button" class="ds-btn ds-btn-primary" x-on:click="confirmChoice('save')" x-show="canEdit">Save</button></div></div>
+      </template>
+      <template x-if="ui.confirm.title">
+        <div><h3 x-text="ui.confirm.title"></h3><p x-text="ui.confirm.text"></p>
+          <div class="btns"><button type="button" class="ds-btn" x-on:click="ui.confirm = null">Cancel</button><button type="button" class="ds-btn ds-btn-primary" x-on:click="confirmDanger()">Continue</button></div></div>
+      </template>
+    </div>
+  </div>
+</template>
+<template x-if="ui.toast"><div class="ds-toast" role="status" x-bind:class="{ 'is-error': ui.toast.error }" x-text="ui.toast.text"></div></template>
+</div>
+</div></div>
+@include('admin.includes.footer')

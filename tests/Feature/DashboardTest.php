@@ -75,7 +75,7 @@ class DashboardTest extends TestCase
 
     public function test_each_figure_is_right_and_opens_exactly_those_records(): void
     {
-        $page = $this->actingAs($this->admin)->get(route('home'))->assertOk()->assertSee('Good morning, Jenn');
+        $page = $this->actingAs($this->admin)->get(route('home.classic'))->assertOk()->assertSee('Good morning, Jenn');
         $t = $this->tiles($page);
 
         // Bookings today counts every booking received today, cancelled ones too, like the list it opens.
@@ -101,7 +101,7 @@ class DashboardTest extends TestCase
     {
         $content = User::factory()->create(['name' => 'Cleo Content']);
         $content->assignRole('Content Manager');
-        $page = $this->actingAs($content)->get(route('home'))->assertOk();
+        $page = $this->actingAs($content)->get(route('home.classic'))->assertOk();
         $this->assertSame([], $page->viewData('dash')['tiles']);
         foreach (['Upcoming trips', 'Recent payments'] as $hidden) {
             $this->assertStringNotContainsString($hidden, $page->getContent(), "Content Manager must not see “{$hidden}”");
@@ -113,14 +113,14 @@ class DashboardTest extends TestCase
 
         $accountant = User::factory()->create(['name' => 'Ada Accountant']);
         $accountant->assignRole('Accountant');
-        $t = $this->tiles($this->actingAs($accountant)->get(route('home'))->assertOk()->assertSee('unpaid'));
+        $t = $this->tiles($this->actingAs($accountant)->get(route('home.classic'))->assertOk()->assertSee('unpaid'));
         $this->assertArrayHasKey('Overdue balances', $t);
         $this->assertArrayNotHasKey('New leads', $t);
         $this->assertArrayNotHasKey('Failed emails', $t);
 
         $sales = User::factory()->create(['name' => 'Sam Sales']);
         $sales->assignRole('Sales Manager');
-        $page = $this->actingAs($sales)->get(route('home'))->assertOk();
+        $page = $this->actingAs($sales)->get(route('home.classic'))->assertOk();
         $this->assertArrayHasKey('New leads', $this->tiles($page));
         $this->assertArrayHasKey('Waiting for verification', $this->tiles($page)); // Sales Manager has list-payments and finance by default
         $this->assertArrayNotHasKey('Failed emails', $this->tiles($page));

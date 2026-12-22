@@ -41,7 +41,7 @@ class SprintChartsTest extends TestCase
             ->assertOk()->assertSee('Booked revenue per month')->assertSee('CA$500', false)->assertSee('dtBarChart', false);
         $csv = $this->get(route('charts.index', ['metric' => 'passengers', 'group' => 'month', 'from' => '2026-11-01', 'to' => '2026-11-30', 'export' => 'csv']))->streamedContent();
         $this->assertStringContainsString("\"Nov 2026\",5", $csv);
-        $this->get(route('home'))->assertOk()->assertSee('Bookings per week')->assertSee('Where leads came from');
+        $this->get(route('home.classic'))->assertOk()->assertSee('Bookings per week')->assertSee('Where leads came from');
 
         $staff = User::factory()->create();
         $staff->givePermissionTo('list-leads');

@@ -107,7 +107,19 @@ Route::prefix('admin')->group(function () {
     });
 
     Route::middleware(['auth', 'two-factor', 'partner.scope', 'region.scope'])->group(function () {
-        Route::get('/home', [PageController::class, 'home'])->name('home');
+        Route::get('/home', [\App\Http\Controllers\Admin\DashboardStudioController::class, 'show'])->name('home');
+        // The earlier fixed dashboard, kept while the customizable one is reviewed on staging.
+        Route::get('/home/classic', [PageController::class, 'home'])->name('home.classic');
+        Route::prefix('dashboards')->name('dashboard-studio.')->controller(\App\Http\Controllers\Admin\DashboardStudioController::class)->group(function () {
+            Route::post('query', 'query')->middleware('throttle:120,1')->name('query');
+            Route::post('prefs', 'prefs')->name('prefs');
+            Route::post('rates', 'rates')->name('rates');
+            Route::post('/', 'store')->name('store');
+            Route::get('{dashboard}', 'data')->whereNumber('dashboard')->name('data');
+            Route::put('{dashboard}', 'update')->whereNumber('dashboard')->name('update');
+            Route::delete('{dashboard}', 'destroy')->whereNumber('dashboard')->name('destroy');
+            Route::post('{dashboard}/reset', 'reset')->whereNumber('dashboard')->name('reset');
+        });
         Route::get('security', [\App\Http\Controllers\Admin\TwoFactorController::class, 'manage'])->name('security.manage');
         Route::post('security/recovery-codes', [\App\Http\Controllers\Admin\TwoFactorController::class, 'newCodes'])->name('security.codes');
         Route::post('security/disable', [\App\Http\Controllers\Admin\TwoFactorController::class, 'disable'])->name('security.disable');

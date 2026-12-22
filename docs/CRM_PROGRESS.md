@@ -431,6 +431,25 @@ Brief: "Tour settings and website registration" (7 kateqoriya, otellər, otaq tu
 - Tur səhifəsi: "Your cruise" və "Hotels & flights" bölmələri (`front.partials.tour-stay-and-travel`).
 - Testlər: `tests/Feature/TourSettingsBriefTest.php` (brief-in qəbul yoxlamaları), tam dəst 12 baseline uğursuzluq (yeni yox).
 
-## 10. Fərdiləşdirilən dashboard (sənədlər 2026-12-22) — YALNIZ SAXLANILIB, iş başlamayıb
+## 10. Fərdiləşdirilən dashboard (sənədlər 2026-12-22) — Faza 1 STAGING-də (production-a getməyib)
 
-Sahibkarın iki dizayn sənədi: `docs/Customizable-Dashboard-Implementation-Guide.md` (əsas mənbə: 8 tablı Settings Studio, 96 widget, layout, 17 alert qaydası, 18 quick action, 12 qrafik şablonu, 9 hazır dashboard, 5 rol × 10 sahə icazə matrisi) və `docs/Customizable-Dashboard-Starter-Code.md` (yalnız nümunə kod; Node/React/PostgreSQL üçündür, bizim Laravel/MySQL/Blade-ə köçürülmür, yenidən yazılır). Hər iki faylın əvvəlində developer qeydləri var: starter kodda xətalar, iki sənəd arasındakı ziddiyyətlər (guide üstündür), sahibkara suallar. Google Sites-dakı interaktiv nümunə `docs/dashboard-prototype/` qovluğunda (HTML + skrinşotlar). İstifadəçi "başla" deməyincə işə başlanmır.
+Sahibkarın iki dizayn sənədi: `docs/Customizable-Dashboard-Implementation-Guide.md` (əsas mənbə: 8 tablı Settings Studio, 96 widget, layout, 17 alert qaydası, 18 quick action, 12 qrafik şablonu, 9 hazır dashboard, 5 rol × 10 sahə icazə matrisi) və `docs/Customizable-Dashboard-Starter-Code.md` (yalnız nümunə kod; Node/React/PostgreSQL üçündür, bizim Laravel/MySQL/Blade-ə köçürülmür, yenidən yazılır). Hər iki faylın əvvəlində developer qeydləri var: starter kodda xətalar, iki sənəd arasındakı ziddiyyətlər (guide üstündür), sahibkara suallar. Google Sites-dakı interaktiv nümunə `docs/dashboard-prototype/` qovluğunda (HTML + skrinşotlar). İstifadəçi 2026-12-22-də stagingdə başlamağı dedi.
+
+### Faza 1 — staging-də hazırdır (2026-12-22)
+- `/admin/home` artıq yeni dashboard-dur; köhnə sabit dashboard `/admin/home/classic` (route `home.classic`), "Classic view" düyməsi ilə açılır. Partnyor portalı və "My trips" yönləndirmələri qalır.
+- Cədvəllər (migration `2026_12_22_000001_create_dashboard_studio`): dashboards, dashboard_sections, dashboard_widgets, dashboard_quick_actions, dashboard_charts, dashboard_alert_rules, dashboard_alert_events, dashboard_role_access, dashboard_user_prefs + icazə `manage-dashboards` (admin roluna verildi). Son üç cədvəl Faza 2/4 üçündür.
+- Kod: `app/Support/DashboardStudio/` (Catalog — 96 widget; Metrics — hər widget üçün hesablama, Eloquent ilə, partner/region scope-ları işləyir; Access — rol × sahə matrisi + mövcud icazələr; Context — tarix aralığı/müqayisə, Toronto vaxtı; Studio — presetlər, saxlama, sorğu, valyuta), `DashboardStudioController`, view `admin/dashboard-studio/show`, `public/assets/js/admin-dashboard-studio.js` (Alpine), `public/assets/css/admin-dashboard-studio.css`.
+- İş prinsipi: bütün widget-lər bir POST `/admin/dashboards/query` sorğusu ilə hesablanır (45 san. keş, istifadəçiyə görə). İcazəsi olmayan sahənin rəqəmi serverdə heç hesablanmır (`restricted`). Panel dəyişiklikləri dərhal önizlənir, "Save changes" ilə bir PUT-da saxlanır. Widget/dashboard silmək yalnız dashboard sətirlərini silir, CRM məlumatına toxunmur.
+- 9 hazır dashboard ilk açılışda avtomatik yaranır (Owner — default, Daily operations, Sales, Financial, Marketing, Payment collection, Tour performance, Partner, Custom). Şəxsi dashboard, klon, default etmək, reset, rollara paylaşmaq var.
+- Studio tabları: General (ad, default filtrlər, müqayisə, avtomatik yeniləmə, valyuta məzənnələri, görünüş, kompakt, məbləğləri gizlət, sıfırları göstər, boş bölmələr, filtrləri yadda saxla, paylaşma), Widgets (axtarış + modul filtrləri, eyni widget bir neçə dəfə), Layout (bölmələr, sıra, en, mobil sıra/gizlətmə, layout kilidi), Saved. Widget ayarları pəncərəsi: başlıq, görünüş növü, en, tarix aralığı, kateqoriya, günlər/hədd filtrləri, müqayisə, rəng, klik linki (yalnız saytın daxili linki), rollar, mobil.
+- Valyuta: məbləğlər CAD-dır; USD/EUR/GBP yalnız admin məzənnəni daxil etdikdən sonra seçilir (setting `dashboard_fx_rates`, tarixi ilə). Sabit məzənnə yoxdur.
+- Hələ işləməyən widget-lər (aydın mesajla göstərilir): gələn mesajlar (WhatsApp/inbox yoxdur), sənədlər (pasport/viza qeydi yoxdur), planlı nəşr, sayt ziyarətçiləri (Analytics qoşulmayıb). "Below minimum passengers" widget-i minimum sayı filtrdə istəyir.
+- Testlər: `tests/Feature/DashboardStudioTest.php` (9 test). Köhnə dashboard testləri `home.classic`-ə yönləndi. Tam dəst: 12 köhnə məlum xəta, yeni xəta yoxdur.
+- Brauzer yoxlaması: `/opt/admin-shots/bin/dash-check.py` + `dash-bridge.php` (staging, superadmin; yalnız `/admin/dashboards*`).
+
+### Növbəti fazalar
+- Faza 2: alert qaydaları (17), "diqqət" zolağı, menyu nişanları — cron lazımdır (sahibkarın icazəsi ilə).
+- Faza 3: quick actions (18) və qrafik studiyası (12 şablon, xətt qrafiki, təqvim).
+- Faza 4: Roles & Visibility matris ekranı (cədvəl hazırdır), cilalama.
+- Faza 5: QA, sahibkarla yoxlama, production deploy (yalnız "deploy" icazəsi ilə).
+
