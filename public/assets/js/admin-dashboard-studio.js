@@ -15,7 +15,15 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
 
+  // Owner preview ("see as a role"): figures and alerts are fetched as that role; nothing can be saved.
+  let previewRole = null;
   function api(url, method, body, signal) {
+    if (previewRole) {
+      const readOnly = method === 'GET' || /\/query$/.test(url);
+      if (!readOnly) return Promise.reject(new Error('This is a preview. Leave the preview to make changes.'));
+      if (method === 'GET') url += (url.includes('?') ? '&' : '?') + 'as_role=' + encodeURIComponent(previewRole);
+      else body = Object.assign({}, body, { as_role: previewRole });
+    }
     return fetch(url, {
       method, signal, credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
@@ -41,8 +49,10 @@
       loading: true,
       lastUpdated: null,
       filters: { date_range: 'this_month', from: '', to: '', category: '', location: '', currency: 'CAD' },
-      ui: { panel: false, wide: false, tab: 'general', edit: false, modal: null, search: '', module: '', addTo: '', confirm: null, toast: null, saving: false, newName: '', newPreset: 'custom', newCompany: false, mobileOrder: false },
+      ui: { panel: false, wide: false, tab: 'general', edit: false, modal: null, search: '', module: '', addTo: '', confirm: null, toast: null, saving: false, newName: '', newPreset: 'custom', newCompany: false, mobileOrder: false, accessRole: '', staffSearch: '' },
       modalCopy: null,
+      accessDraft: boot.access ? JSON.parse(JSON.stringify(boot.access.matrix)) : {},
+      accessSaving: false,
       vw: 0,
       alerts: boot.alerts || [],
       alertRules: boot.alertRules || [],
@@ -53,6 +63,8 @@
       seq: 0, timer: null, refreshTimer: null, controller: null, systemDark: false,
 
       init() {
+        previewRole = this.boot.preview || null;
+        if (this.boot.previewRoles && this.boot.previewRoles.length) document.body.classList.add('ds-has-dock');
         this.systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', (e) => { this.systemDark = e.matches; });
         this.narrow = window.matchMedia('(max-width: 767px)').matches;
@@ -81,9 +93,9 @@
       get s() { return this.dash.settings; },
       get dirty() { return JSON.stringify(this.dash) !== this.savedJson; },
       get dark() { return this.s.appearance === 'dark' || (this.s.appearance === 'system' && this.systemDark); },
-      get rootClass() { return { 'ds-dark': this.dark, 'ds-compact': this.s.compact, 'settings-open': this.ui.panel }; },
+      get rootClass() { return { 'ds-dark': this.dark, 'ds-compact': this.s.compact, 'settings-open': this.ui.panel, 'is-editing': this.ui.edit }; },
       get locked() { return !!this.s.layout_locked; },
-      get canEdit() { return !!this.dash.editable; },
+      get canEdit() { return !!this.dash.editable && !this.boot.preview; },
       def(key) { return key === 'custom_chart' ? this.boot.chartDef : (this.boot.catalog.find((c) => c.key === key) || null); },
       title(w) { return (w.title && w.title.trim()) || this.def(w.type_key)?.label || w.type_key; },
       sectionWidgets(section) {
@@ -106,7 +118,8 @@
       sectionShown(section) {
         if (this.ui.edit) return true;
         if (!section.visible) return false;
-        if (this.s.hide_empty_sections && this.visibleWidgets(section).length === 0) return false;
+        // A section with nothing this person may see collapses away (guide §7), whatever the setting.
+        if (this.visibleWidgets(section).length === 0) return false;
         return true;
       },
       roleLabel() {
@@ -128,7 +141,7 @@
         if (this.s.remember_filters) {
           try { localStorage.setItem('dt-dash-filters-' + this.dash.id, JSON.stringify(this.filters)); } catch (e) { /* private mode */ }
           clearTimeout(this.prefTimer);
-          this.prefTimer = setTimeout(() => api(this.boot.urls.prefs, 'POST', { dashboard_id: this.dash.id, filters: this.filters }).catch(() => {}), 800);
+          if (!this.boot.preview) this.prefTimer = setTimeout(() => api(this.boot.urls.prefs, 'POST', { dashboard_id: this.dash.id, filters: this.filters }).catch(() => {}), 800);
         }
         this.query();
       },
@@ -305,15 +318,35 @@
           if (k === 'label') return '<td>' + (row.url ? '<a href="' + esc(row.url) + '" style="color:inherit;font-weight:600">' + esc(row.label) + '</a>' : '<strong style="font-weight:600">' + esc(row.label) + '</strong>') + (row.sub ? '<small>' + esc(row.sub) + '</small>' : '') + '</td>';
           if (k === 'occupancy') {
             const occ = Number(row.occupancy) || 0;
-            const col = occ >= 90 ? 'var(--series-3)' : (occ >= 60 ? 'var(--series-1)' : 'var(--series-4)');
+            const col = occ >= 85 ? '#10B981' : (occ >= 70 ? '#F1267B' : '#F59E0B');
             return '<td class="r"><span class="ds-occ"><span class="ds-progress"><span style="width:' + Math.min(100, occ) + '%;--ds-occ:' + col + ';background:' + col + '"></span></span><b>' + occ + '%</b></span></td>';
           }
           const v = row[k];
+          const cu = r && r.columnUnits && r.columnUnits[k];
+          if (cu === 'money') {
+            const masked = v == null && this.s.hide_money;
+            return '<td class="r"' + (k === 'profit' ? ' style="color:' + (Number(v) < 0 ? 'var(--ds-bad)' : '#059669') + ';font-weight:700"' : ' style="color:var(--ds-muted)"') + '>' + (masked || (v == null && r.masked) ? '••••' : esc(this.fmt(v, 'money', { currency: r.currency }))) + '</td>';
+          }
+          if (cu === 'percent') {
+            const tone = v == null ? '' : (Number(v) < 0 ? 'bad' : (Number(v) >= 35 ? 'good' : 'warn'));
+            return '<td class="r">' + (v == null ? '—' : '<span class="ds-margin ' + tone + '">' + esc(String(v)) + '%</span>') + '</td>';
+          }
           const shown = k === 'value' ? this.fmt(v, row.unit, row) : (typeof v === 'number' ? v.toLocaleString('en-CA') : esc(v ?? '—'));
-          const warn = k === 'free' && Number(v) <= 3 ? ' style="color:var(--ds-bad);font-weight:700"' : '';
+          const warn = k === 'free' && Number(v) <= 3 ? ' style="color:var(--ds-brand);font-weight:700"' : '';
           return '<td class="' + (i > 0 ? 'r' : '') + '"' + warn + '>' + shown + '</td>';
         }).join('') + '</tr>').join('');
         return '<div class="ds-table-wrap"><table class="ds-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+      },
+      collectionHtml(w) {
+        const r = this.results[w.ref];
+        if (!r || !r.buckets) return '';
+        const masked = !!r.masked || this.s.hide_money;
+        const cols = { overdue: '#F43F5E', today: '#F59E0B', week: '#F1267B', month: '#3B82F6', later: '#94A3B8' };
+        const total = r.buckets.reduce((a, b) => a + (Number(b.value) || 0), 0);
+        const bar = total > 0 && !masked ? r.buckets.filter((b) => Number(b.value) > 0).map((b) => '<span style="flex:' + Number(b.value) + ';background:' + cols[b.key] + '" data-tip="' + esc('<b>' + esc(b.label) + '</b><br>' + esc(this.fmt(b.value, 'money', { currency: r.currency })) + ' · ' + Math.round(b.value / total * 100) + '%') + '"></span>').join('') : '<span style="flex:1;background:var(--ds-track)"></span>';
+        const boxes = r.buckets.map((b) => '<a class="ds-bucket" href="' + esc(b.url || '#') + '"><span class="lbl"><i style="background:' + cols[b.key] + '"></i>' + esc(b.label) + '</span><strong style="color:' + (b.key === 'later' ? 'var(--ds-text)' : cols[b.key]) + '">' + (masked ? '••••' : esc(this.fmt(b.value, 'money', { currency: r.currency }))) + '</strong></a>').join('');
+        return '<div class="ds-collection"><div class="ds-collection-top"><span>Follows each booking\'s own payment schedule</span><strong>Total outstanding: <em>' + (masked ? '••••' : esc(this.fmt(r.value, 'money', { currency: r.currency }))) + '</em></strong></div>' +
+          '<div class="ds-collection-bar">' + bar + '</div><div class="ds-buckets">' + boxes + '</div></div>';
       },
       listHtml(w) {
         const rows = this.rows(w);
@@ -322,8 +355,10 @@
           const label = row.url ? '<a href="' + esc(row.url) + '">' + esc(row.label) + '</a>' : esc(row.label);
           const val = row.value == null ? '' : '<span class="val">' + esc(this.fmt(row.value, row.unit, row)) + '</span>';
           const extra = row.date ? ' · ' + esc(row.date) : '';
-          return '<li><span class="lbl">' + label + (row.sub || extra ? '<small>' + esc(row.sub || '') + extra + '</small>' : '') + '</span>' + val + '</li>';
-        }).join('') + '</ul>';
+          const ico = row.icon ? '<span class="ico" aria-hidden="true"><i class="' + esc(row.icon) + '"></i></span>' : '';
+          const when = row.when ? '<span class="when">' + esc(row.when) + '</span>' : '';
+          return '<li>' + ico + '<span class="lbl">' + label + (row.sub || extra ? '<small>' + esc(row.sub || '') + extra + '</small>' : '') + '</span>' + val + when + '</li>';
+        }).join('') + '</ul>' + (this.results[w.ref]?.url && rows.some((x) => x.when) ? '<a class="ds-view-all" href="' + esc(this.results[w.ref].url) + '">View all activity <i class="ri-arrow-right-line"></i></a>' : '');
       },
       tip(ev) {
         const el = ev.target.closest('[data-tip]');
@@ -440,6 +475,103 @@
       startModal(w) { this.modalBackup = clone(w); this.openWidget(w); },
       modalDuplicate() { const w = this.modalWidget(); if (!w) return; this.liveModal(); const copy = this.duplicate(w); this.closeModal(true); if (copy) this.startModal(copy); },
       modalRemove() { const w = this.modalWidget(); if (!w) return; this.closeModal(true); this.remove(w); },
+      // ── Roles & Visibility (owner) ───────────────────────────────────────────────────────
+      previewUrl(role, id) {
+        return this.boot.urls.home + '?as_role=' + encodeURIComponent(role) + '&dashboard=' + (id || this.dash.id);
+      },
+      accessRole() {
+        const a = this.boot.access;
+        return a && (a.roles.find((r) => r.name === this.ui.accessRole) || a.roles[0]);
+      },
+      accessCell(role, domain) { return this.accessDraft[role]?.[domain]; },
+      setAccess(role, domain, level) { this.accessDraft[role][domain] = level; },
+      accessChanged(role, domain) { return this.accessDraft[role]?.[domain] !== this.boot.access.matrix[role]?.[domain]; },
+      accessChanges() {
+        const out = [];
+        const a = this.boot.access;
+        if (!a) return out;
+        a.roles.forEach((r) => a.domains.forEach((d) => { if (this.accessChanged(r.name, d.key)) out.push(r.name + ' · ' + d.label); }));
+        return out;
+      },
+      levelLabel(key) { return (this.boot.access.levels.find((l) => l.key === key) || {}).label || key; },
+      levelAbout(key) { return (this.boot.access.levels.find((l) => l.key === key) || {}).about || ''; },
+      notDefault(role, domain) { return this.accessDraft[role.name][domain] !== role.defaults[domain]; },
+      saveAccess() {
+        const n = this.accessChanges().length;
+        if (!n) return;
+        this.ui.confirm = {
+          title: 'Change who sees what?',
+          text: n + ' change' + (n === 1 ? '' : 's') + ' to dashboard access. People in these roles see the result the next time their dashboard loads. The change is recorded in the activity history.',
+          action: () => {
+            this.accessSaving = true;
+            api(this.boot.urls.access, 'PUT', { matrix: this.accessDraft }).then((data) => {
+              this.boot.access = data.access; this.accessDraft = clone(data.access.matrix);
+              this.toast(data.message);
+            }).catch((e) => this.toast(e.message, true)).finally(() => { this.accessSaving = false; });
+          },
+        };
+      },
+      resetAccess(role) {
+        this.ui.confirm = {
+          title: role ? 'Reset ' + role + '?' : 'Reset every role?',
+          text: 'Puts ' + (role || 'every role') + ' back to the recommended access from the dashboard guide. Permissions in Roles & Permissions are not touched.',
+          action: () => api(this.boot.urls.accessReset, 'POST', { role: role || null }).then((data) => {
+            this.boot.access = data.access; this.accessDraft = clone(data.access.matrix); this.toast(data.message);
+          }).catch((e) => this.toast(e.message, true)),
+        };
+      },
+      staffList() {
+        const q = (this.ui.staffSearch || '').toLowerCase();
+        return (this.boot.staff || []).filter((u) => !q || (u.name + ' ' + u.email + ' ' + u.roles).toLowerCase().includes(q)).slice(0, 40);
+      },
+      staffName(id) { return (this.boot.staff || []).find((u) => u.id === id)?.name || ('#' + id); },
+      toggleUser(id) { const l = this.dash.shared_users, i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); },
+      exportCsv() {
+        const cell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        const lines = [['Section', 'Widget', 'Period', 'Value', 'Compared with'].map(cell).join(',')];
+        this.dash.sections.forEach((sec) => this.visibleWidgets(sec).forEach((w) => {
+          const r = this.results[w.ref];
+          if (!r || r.restricted || r.unavailable) return;
+          if (r.chart) {
+            r.chart.labels.forEach((l, i) => r.chart.series.forEach((sr) => lines.push([sec.title, this.title(w) + ' · ' + sr.label, l, sr.data[i] == null ? '' : sr.data[i], ''].map(cell).join(','))));
+            return;
+          }
+          if (Array.isArray(r.rows) && ['list', 'table', 'bar_chart', 'donut_chart', 'pie_chart'].includes(w.display)) {
+            r.rows.forEach((row) => lines.push([sec.title, this.title(w), r.period || '', (row.label || row.name || '') + (row.value != null ? ': ' + row.value : ''), ''].map(cell).join(',')));
+            return;
+          }
+          const d = this.delta(w);
+          lines.push([sec.title, this.title(w), r.period || '', this.mainValue(w), d ? d.prev : ''].map(cell).join(','));
+        }));
+        const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = (this.dash.name || 'dashboard').replace(/[^\w-]+/g, '-').toLowerCase() + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      },
+      // Card identity colours from the owner's design: a fixed colour for the headline figures, then a cycle.
+      cardColour(w, section) {
+        if (w.colour) return w.colour;
+        const fixed = {
+          fin_total_sales_value: '#F1267B', fin_payments_received: '#10B981', fin_outstanding_balances: '#F59E0B', fin_net_profit: 'ink',
+          sales_new_bookings: '#F1267B', sales_total_passengers: 'ink', sales_new_leads: '#3B82F6', ops_avg_occupancy_rate: '#10B981',
+          sales_converted_leads: '#10B981', sales_conversion_rate: '#8B5CF6', sales_new_customers: '#3B82F6', sales_returning_customers: '#8B5CF6',
+          fin_overdue_payments: '#E11D48', fin_upcoming_instalments: '#F59E0B', fin_expected_payments: '#3B82F6', fin_pending_deposits: '#F1267B',
+        };
+        const c = fixed[w.type_key] || ['#F1267B', '#10B981', '#F59E0B', 'ink', '#3B82F6', '#8B5CF6'][Math.max(0, this.visibleWidgets(section).indexOf(w)) % 6];
+        return c === 'ink' ? 'var(--ds-ink)' : c;
+      },
+      // A section holding one wide widget named like the section (e.g. Upcoming departures) shows no second title.
+      soloCard(w, section) {
+        return !this.ui.edit && this.visibleWidgets(section).length === 1 && this.title(w).trim().toLowerCase() === String(section.title).trim().toLowerCase();
+      },
+      alertHeadline(g) {
+        if (g.count === 1 && g.items[0]) return g.name + ': ' + g.items[0].label;
+        const nouns = { departure: ['trip', 'trips'], balance: ['booking', 'bookings'], lead: ['lead', 'leads'], hold: ['seat hold', 'seat holds'], email: ['email', 'emails'] };
+        const n = nouns[g.subject] || ['item', 'items'];
+        return g.name + ': ' + g.count + ' ' + (g.count === 1 ? n[0] : n[1]);
+      },
       toggleRole(list, role) { const i = list.indexOf(role); if (i >= 0) list.splice(i, 1); else list.push(role); },
       filterKeys(def) {
         if (!def) return [];
@@ -526,6 +658,7 @@
       switchTo(id) {
         id = parseInt(id, 10);
         if (!id || id === this.dash.id) return;
+        if (this.boot.preview) { window.location.href = this.previewUrl(this.boot.preview, id); return; }
         this.guard(() => {
           api(this.boot.urls.base + '/' + id, 'GET').then((data) => this.load(data.dashboard, data.save)).catch((e) => this.toast(e.message, true));
         });
@@ -595,6 +728,12 @@
       },
 
       // ── Statistics & Charts ──────────────────────────────────────────────────────────────
+      chartSubtitle(w) {
+        const cfg = (w.filters && w.filters.chart) || {};
+        const src = this.chartSource(cfg.source);
+        const cat = this.boot.categories.find((c) => String(c.id) === String(this.filters.category));
+        return [src ? src.label : '', this.results[w.ref]?.period || '', cat ? cat.name : 'All'].filter(Boolean).join(' • ');
+      },
       chartWidth(w) {
         void this.vw; // redraw on resize
         const el = document.querySelector('[data-ref="' + w.ref + '"] .ds-chart');
@@ -626,7 +765,7 @@
         const fmt = (v) => (masked ? '••••' : (v == null ? '—' : this.fmt(v, c.unit, { currency: r.currency })));
         const single = c.series.length === 1;
         const col = (i) => (single ? (w.colour || 'var(--ds-brand)') : SLOTS[i % SLOTS.length]);
-        const legend = !single && c.show_legend ? '<ul class="ds-chart-legend">' + c.series.map((s, i) => '<li><span class="sw" style="background:' + col(i) + '"></span>' + esc(s.label) + '</li>').join('') + '</ul>' : '';
+        const legend = c.show_legend !== false && c.type !== 'hbar' || (!single && c.show_legend) ? '<ul class="ds-chart-legend">' + c.series.map((s, i) => '<li><span class="sw" style="background:' + col(i) + '"></span>' + esc(s.label) + '</li>').join('') + '</ul>' : '';
         if (c.type === 'pie' || c.type === 'donut') {
           const rows = c.labels.length === 1 && !single
             ? c.series.map((s) => ({ label: s.label, value: s.data[0], unit: s.unit, masked }))
@@ -642,7 +781,7 @@
             '<span class="lbl" title="' + esc(l) + '">' + esc(l) + '</span><span class="bars">' +
             c.series.map((s, k) => '<span class="ds-bar-track"><span class="ds-bar-fill" style="display:block;width:' + Math.max(0.5, Math.abs(Number(s.data[i]) || 0) / max * 100).toFixed(1) + '%;background:' + col(k) + '"></span></span>').join('') +
             '</span><span class="val">' + (single ? esc(fmt(c.series[0].data[i])) : '') + '</span></div>').join('');
-          return '<div class="ds-chart"><div class="ds-hbars">' + rows + '</div>' + legend + '</div>';
+          return '<div class="ds-chart">' + legend + '<div class="ds-hbars">' + rows + '</div></div>';
         }
         // Vertical: bar, stacked bar, line, area — one value axis.
         const W = this.chartWidth(w), H = this.s.compact ? 190 : 230;
@@ -703,20 +842,28 @@
         } else {
           c.series.forEach((s, k) => {
             const pts = s.data.map((v, i) => (v == null ? null : [pl + band * (i + 0.5), y(Number(v))]));
-            let d = '', area = '', started = false, firstX = 0, lastX = 0;
-            pts.forEach((p) => {
-              if (!p) { started = false; return; }
-              d += (started ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
-              if (!started && !area) firstX = p[0];
+            let d = '', area = '', firstX = null, lastX = 0, prev = null;
+            // Smooth curve (Catmull-Rom as cubic Béziers), control points clamped so it never overshoots a value.
+            pts.forEach((p, i) => {
+              if (!p) { prev = null; return; }
+              if (!prev) { d += 'M' + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }
+              else {
+                const p0 = pts[i - 2] || prev, p3 = pts[i + 1] || p;
+                const lo = Math.min(prev[1], p[1]), hi = Math.max(prev[1], p[1]);
+                const c1y = Math.min(hi, Math.max(lo, prev[1] + (p[1] - p0[1]) / 6)), c2y = Math.min(hi, Math.max(lo, p[1] - (p3[1] - prev[1]) / 6));
+                const c1x = prev[0] + (p[0] - p0[0]) / 6, c2x = p[0] - (p3[0] - prev[0]) / 6;
+                d += 'C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ' ' + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+              }
+              if (firstX === null) firstX = p[0];
               lastX = p[0];
-              started = true;
+              prev = p;
             });
-            if (c.type === 'area' && d) {
-              area = d.replace(/^M/, 'M') + 'L' + lastX.toFixed(1) + ' ' + zero.toFixed(1) + 'L' + firstX.toFixed(1) + ' ' + zero.toFixed(1) + 'Z';
-              svg += '<path d="' + area + '" fill="' + col(k) + '" fill-opacity="0.14"/>';
+            if ((c.type === 'area' || (c.type === 'line' && k === 0)) && d && firstX !== null && !d.slice(1).includes('M')) {
+              area = d + 'L' + lastX.toFixed(1) + ' ' + zero.toFixed(1) + 'L' + firstX.toFixed(1) + ' ' + zero.toFixed(1) + 'Z';
+              svg += '<path d="' + area + '" fill="' + col(k) + '" fill-opacity="' + (c.type === 'area' ? 0.16 : 0.1) + '"/>';
             }
             svg += '<path d="' + d + '" fill="none" stroke="' + col(k) + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
-            if (n <= 31) pts.forEach((p) => { if (p) svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="4" fill="' + col(k) + '" stroke="var(--ds-card)" stroke-width="2"/>'; });
+            if (n <= 31) pts.forEach((p) => { if (p) svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="4" fill="' + col(k) + '" stroke="var(--ds-card)" stroke-width="1.5"/>'; });
             if (showVals) pts.forEach((p, i) => { if (p && s.data[i]) svg += '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] - 9).toFixed(1) + '" text-anchor="middle" class="vl">' + esc(this.shortNum(Number(s.data[i]), c.unit)) + '</text>'; });
           });
         }
@@ -730,7 +877,7 @@
           const tip = '<b>' + esc(l) + '</b>' + c.series.map((s, k) => '<br><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:' + col(k) + ';margin-right:5px"></span>' + esc(s.label) + ': ' + esc(fmt(s.data[i])) + share(s.data[i], i)).join('') + (stacked && !single ? '<br>Total: ' + esc(fmt(totals[i])) : '');
           svg += '<rect class="hit" x="' + (pl + band * i).toFixed(1) + '" y="' + pt + '" width="' + band.toFixed(1) + '" height="' + ph + '" fill="transparent" data-tip="' + esc(tip) + '"/>';
         });
-        return '<div class="ds-chart"><svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(this.title(w)) + '">' + svg + '</svg>' + legend + '</div>';
+        return '<div class="ds-chart">' + legend + '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(this.title(w)) + '">' + svg + '</svg></div>';
       },
       chartTableHtml(w) {
         const r = this.results[w.ref];

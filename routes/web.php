@@ -118,6 +118,8 @@ Route::prefix('admin')->group(function () {
             Route::post('alerts/{event}/dismiss', 'dismissAlert')->whereNumber('event')->name('alerts.dismiss');
             Route::post('alert-rules', 'storeRule')->name('alert-rules.store');
             Route::put('alert-rules/{rule}', 'updateRule')->whereNumber('rule')->name('alert-rules.update');
+            Route::put('access', 'updateAccess')->name('access.update');
+            Route::post('access/reset', 'resetAccess')->name('access.reset');
             Route::delete('alert-rules/{rule}', 'destroyRule')->whereNumber('rule')->name('alert-rules.destroy');
             Route::post('/', 'store')->name('store');
             Route::get('{dashboard}', 'data')->whereNumber('dashboard')->name('data');

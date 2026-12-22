@@ -431,7 +431,7 @@ Brief: "Tour settings and website registration" (7 kateqoriya, otellər, otaq tu
 - Tur səhifəsi: "Your cruise" və "Hotels & flights" bölmələri (`front.partials.tour-stay-and-travel`).
 - Testlər: `tests/Feature/TourSettingsBriefTest.php` (brief-in qəbul yoxlamaları), tam dəst 12 baseline uğursuzluq (yeni yox).
 
-## 10. Fərdiləşdirilən dashboard (sənədlər 2026-12-22) — Faza 1–3 STAGING-də (production-a getməyib)
+## 10. Fərdiləşdirilən dashboard (sənədlər 2026-12-22) — Faza 1–4 + dizayn STAGING-də (production-a getməyib)
 
 Sahibkarın iki dizayn sənədi: `docs/Customizable-Dashboard-Implementation-Guide.md` (əsas mənbə: 8 tablı Settings Studio, 96 widget, layout, 17 alert qaydası, 18 quick action, 12 qrafik şablonu, 9 hazır dashboard, 5 rol × 10 sahə icazə matrisi) və `docs/Customizable-Dashboard-Starter-Code.md` (yalnız nümunə kod; Node/React/PostgreSQL üçündür, bizim Laravel/MySQL/Blade-ə köçürülmür, yenidən yazılır). Hər iki faylın əvvəlində developer qeydləri var: starter kodda xətalar, iki sənəd arasındakı ziddiyyətlər (guide üstündür), sahibkara suallar. Google Sites-dakı interaktiv nümunə `docs/dashboard-prototype/` qovluğunda (HTML + skrinşotlar). İstifadəçi 2026-12-22-də stagingdə başlamağı dedi.
 
@@ -463,7 +463,20 @@ Sahibkarın iki dizayn sənədi: `docs/Customizable-Dashboard-Implementation-Gui
 - Testlər: `tests/Feature/DashboardChartsActionsTest.php` (7 test).
 - Qalan: guide-dakı "calendar view" ayrıca qrafik tipi kimi edilmədi (Upcoming departures cədvəli və "Departure schedule" widget-i var) — sahibkar istəsə Faza 4-də.
 
+### Faza 4 — Roles & Visibility, staging-də hazırdır (2026-12-22)
+- Matris artıq qüvvədədir: bazada sətir yoxdursa, guide-ın tövsiyə etdiyi default tətbiq olunur (əvvəl default-lar heç işləmirdi). Rol adları böyük/kiçik hərfə həssas deyil (production-da "Admin", "Regianal Manager" də tanınır). Guide-da olmayan rol öz icazələrinə tabedir.
+- Studio-da "Roles" tabı yalnız sahibkara (superadmin) görünür: rol seçilir, 11 sahə üçün səviyyə (Allow / Optional / Limited / Assigned only / Personal only / Hidden — hər sahəyə uyğun olanlar), icazəsi olmayan sahə kilidli göstərilir, "Compare all roles" cədvəli, rol və ya hamısı üçün "Reset". Saxlama `PUT admin/dashboards/access`, hər dəyişiklik Activity history-yə yazılır, keşlər təmizlənir.
+- "Preview as role" (`/admin/home?as_role=…`): sahibkar dashboard-u o rolun gözü ilə görür — dashboard-lar, rəqəmlər, alert-lər, quick actions; yalnız oxuma (heç nə saxlanmır, hər sorğu önizləməsiz başlayır). Sidebar-ın altında "Active role view" seçicisi də bunu açır.
+- Şirkət dashboard-unu rollarla yanaşı konkret işçilərlə paylaşmaq (General tabı, axtarışla).
+- Bütün widget-ləri gizli olan bölmə görünmür (guide §7).
+- Testlər: `tests/Feature/DashboardRolesTest.php` (4 test).
+
+### Dizayn — sahibkarın Google Sites prototipinə uyğunlaşdırıldı (2026-12-22)
+- Bütün admin üçün sidebar: obsidian `#14161B`, slate yazılar, aktiv bənd çəhrayı gradient + sol xətt, DreamTour loqosu (`public/assets/images/brand/dreamtour-logo-light.png`, prototipdən). `admin-ui.css` sonunda.
+- Dashboard: ağ başlıq zolağı (BÖYÜK HƏRFLƏ ad, Export CSV), filtrlərin altında "QUICK ACTIONS" kartı (rəngli "+ Booking / + Tour / + Payment / + Expense / + Customer / + Lead"), bölmə başlıqları, kart rəngləri və faiz rəngi prototipdəki kimi, "Needs your attention" sətir siyahısı (prioritet, şərt mətni, "View … →"), Trip profitability cədvəli (Profit per trip → table), Payment collection zolağı (Outstanding balances → collection bar: overdue / today / 7 gün / 8–30 / 30+), qrafik palitrası çəhrayı · qara · yaşıl · bənövşəyi · göy · kəhrəba, hamar xətlər, legend yuxarıda, Recent activity ikonlarla.
+- Owner dashboard şablonu prototipin bölmələrinə keçirildi (8 bölmə + Needs attention, 6 qrafik). Widget sayı 96 qalır.
+- Fərq: qlobal üst zolaq (axtarış, bildirişlər, istifadəçi menyusu) saxlanılıb — prototipdə yoxdur.
+
 ### Növbəti fazalar
-- Faza 4: Roles & Visibility matris ekranı (cədvəl hazırdır), cilalama.
 - Faza 5: QA, sahibkarla yoxlama, production deploy (yalnız "deploy" icazəsi ilə).
 

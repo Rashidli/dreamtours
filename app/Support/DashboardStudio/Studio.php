@@ -55,8 +55,10 @@ class Studio
                 'Financial overview' => [['fin_total_sales_value'], ['fin_payments_received'], ['fin_outstanding_balances', 'w-sm', ['show_customer_count' => true]], ['fin_net_profit']],
                 'Business overview' => [['sales_new_bookings'], ['sales_total_passengers'], ['sales_new_leads'], ['ops_avg_occupancy_rate', 'w-sm', ['display' => 'progress_bar']]],
                 'Upcoming departures' => [['ops_upcoming_trips', 'w-full']],
-                'Payment collection' => [['fin_overdue_payments'], ['fin_upcoming_instalments'], ['fin_expected_payments'], ['fin_pending_deposits']],
-                'Sales & marketing' => [['sales_conversion_rate', 'w-sm', ['display' => 'progress_bar']], ['sales_new_customers'], ['sales_returning_customers'], ['sales_unanswered_leads'], ['mkt_leads_by_source', 'w-lg', ['display' => 'donut_chart']], ['mkt_bestselling_tours', 'w-lg', ['display' => 'bar_chart']]],
+                'Trip profitability' => [['fin_profit_per_trip', 'w-full', ['display' => 'table', 'title' => 'Trip profitability']]],
+                'Payment collection' => [['fin_outstanding_balances', 'w-full', ['display' => 'collection_bar', 'title' => 'Payment collection']]],
+                'Sales & marketing' => [['sales_new_leads'], ['sales_conversion_rate'], ['sales_new_customers'], ['sales_returning_customers']],
+                'Statistics & charts' => self::chartSpecs(['tpl_revenue_expenses', 'tpl_booking_growth', 'tpl_profitable_tours', 'tpl_leads_channel', 'tpl_fleet_occupancy', 'tpl_collection_forecast']),
                 'Recent activity' => [['web_staff_activity', 'w-full']],
             ]],
             'operations' => ['Daily operations', 'Today\'s departures, crews, boarding and seat holds', [
@@ -130,6 +132,16 @@ class Studio
         return $dashboard;
     }
 
+    /** Recommended charts (ChartStudio templates) as preset widget specs, half width each. */
+    private static function chartSpecs(array $keys): array
+    {
+        return array_map(function ($k) {
+            [$name, $cfg, , $range] = ChartStudio::TEMPLATES[$k];
+
+            return ['custom_chart', 'w-lg', ['display' => 'chart', 'title' => $name, 'date_range' => $range, 'filters' => ['chart' => ChartStudio::clean($cfg)], 'colour' => $k === 'tpl_profitable_tours' ? '#10B981' : null]];
+        }, $keys);
+    }
+
     private static function fillFromPreset(Dashboard $dashboard, array $sections): void
     {
         $position = 0;
@@ -143,6 +155,7 @@ class Studio
                     'section_id' => $section->id, 'type_key' => $type, 'width' => $width ?? $w['width'],
                     'display' => $options['display'] ?? $w['displays'][0], 'filters' => $options['filters'] ?? null,
                     'show_customer_count' => $options['show_customer_count'] ?? false, 'position' => $position++,
+                    'title' => $options['title'] ?? null, 'date_range' => $options['date_range'] ?? 'default', 'colour' => $options['colour'] ?? null,
                 ]);
             }
         }
@@ -165,7 +178,7 @@ class Studio
     public static function visible(User $user): Collection
     {
         self::ensureDefaults();
-        $roles = $user->getRoleNames()->all();
+        $roles = Access::roleNames($user);
         $manage = Access::canManage($user);
 
         return Dashboard::query()->where(fn ($q) => $q->whereNull('owner_user_id')->orWhere('owner_user_id', $user->id))
@@ -230,7 +243,7 @@ class Studio
     public static function serialize(Dashboard $d, User $user): array
     {
         $d->loadMissing(['sections', 'widgets']);
-        $roles = $user->getRoleNames()->all();
+        $roles = Access::roleNames($user);
         $owner = Access::isOwner($user);
 
         return [
@@ -477,7 +490,7 @@ class Studio
                 $filters['basis'] = $spec['date_basis'];
             }
             $cmp = !($spec['show_comparison'] ?? true) ? 'off' : (($spec['comparison_period'] ?? '') === 'previous_year' ? 'previous_year' : $compare);
-            $key = 'dash:'.$user->id.':'.md5(json_encode([$def['key'], $range, $global['from'] ?? null, $global['to'] ?? null, $filters, $cmp, Access::level($user, $def['domain'])]));
+            $key = 'dash:'.$user->id.':'.md5(json_encode([$def['key'], $range, $global['from'] ?? null, $global['to'] ?? null, $filters, $cmp, Access::level($user, $def['domain']), Access::previewing()]));
             $compute = function () use ($user, $def, $range, $global, $filters, $cmp) {
                 $c = (new Context($user, $range, $global['from'] ?? null, $global['to'] ?? null, $filters))->withComparison($cmp);
                 try {
@@ -490,7 +503,14 @@ class Studio
                     return ['unavailable' => 'This figure could not be calculated.'];
                 }
             };
-            $result = $fresh ? tap($compute(), fn ($r) => Cache::put($key, $r, self::CACHE_SECONDS)) : Cache::remember($key, self::CACHE_SECONDS, $compute);
+            // A figure that failed is never cached: the next load tries again.
+            $result = $fresh ? null : Cache::get($key);
+            if ($result === null) {
+                $result = $compute();
+                if (!isset($result['unavailable']) || $result['unavailable'] !== 'This figure could not be calculated.') {
+                    Cache::put($key, $result, self::CACHE_SECONDS);
+                }
+            }
             $result = self::limitDetail($user, $def, $result);
             $out[$ref] = self::convert($result, $rate, $currency, $mask);
         }
@@ -537,6 +557,20 @@ class Studio
         // Notes quote amounts in CAD; drop them when the figures are shown masked or in another currency.
         if (isset($r['note']) && str_contains((string) $r['note'], '$') && ($mask || $currency !== 'CAD')) {
             unset($r['note']);
+        }
+        // Extra money columns of a table (e.g. trip profitability) and the collection buckets.
+        foreach ((array) ($r['columnUnits'] ?? []) as $col => $unit) {
+            if ($unit !== 'money') {
+                continue;
+            }
+            foreach ($r['rows'] ?? [] as $i => $row) {
+                if (is_numeric($row[$col] ?? null)) {
+                    $r['rows'][$i][$col] = $mask ? null : round((float) $row[$col] * $rate, 2);
+                }
+            }
+        }
+        foreach ($r['buckets'] ?? [] as $i => $b) {
+            $r['buckets'][$i]['value'] = $mask ? null : round((float) $b['value'] * $rate, 2);
         }
         foreach ($r['rows'] ?? [] as $i => $row) {
             if (($row['unit'] ?? null) === 'money' && is_numeric($row['value'] ?? null)) {

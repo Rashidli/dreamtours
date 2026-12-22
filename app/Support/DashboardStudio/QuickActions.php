@@ -14,24 +14,30 @@ class QuickActions
 {
     /** key => [label, icon, route, route params, permission, on by default, hint] */
     public const CATALOG = [
-        'new_booking' => ['Add booking', 'ri-add-circle-line', 'bookings.create', [], 'create-bookings', true, null],
-        'new_tour' => ['Add tour', 'ri-map-pin-add-line', 'tours.create', [], 'create-tours', true, null],
-        'record_payment' => ['Record payment', 'ri-money-dollar-circle-line', 'payments.index', ['tab' => 'outstanding'], 'record-payments', true, 'Opens balances to pay; record it on the booking'],
-        'add_expense' => ['Add expense', 'ri-bill-line', 'expenses.create', [], 'create-expenses', true, null],
-        'add_customer' => ['Add customer', 'ri-user-add-line', 'customers.create', [], 'create-customers', true, null],
-        'add_lead' => ['Add lead', 'ri-user-star-line', 'leads.create', [], 'create-leads', true, null],
-        'seat_hold' => ['Seat hold', 'ri-timer-line', 'seat-holds.index', [], 'create-bookings', true, 'Opens Seat holds'],
-        'registration_link' => ['Registration link', 'ri-links-line', 'registration-links.index', [], 'manage-registration-links', true, 'Opens Registration links'],
-        'add_partner' => ['Add partner', 'ri-team-line', 'partners.index', [], 'edit-partners', false, 'Opens Partners'],
-        'create_campaign' => ['Create campaign', 'ri-advertisement-line', 'campaigns.create', [], 'edit-campaigns', false, null],
+        'new_booking' => ['+ Booking', 'ri-calendar-check-line', 'bookings.create', [], 'create-bookings', true, null],
+        'new_tour' => ['+ Tour', 'ri-map-pin-add-line', 'tours.create', [], 'create-tours', true, null],
+        'record_payment' => ['+ Payment', 'ri-bank-card-line', 'payments.index', ['tab' => 'outstanding'], 'record-payments', true, 'Opens balances to pay; record it on the booking'],
+        'add_expense' => ['+ Expense', 'ri-bill-line', 'expenses.create', [], 'create-expenses', true, null],
+        'add_customer' => ['+ Customer', 'ri-user-add-line', 'customers.create', [], 'create-customers', true, null],
+        'add_lead' => ['+ Lead', 'ri-magic-line', 'leads.create', [], 'create-leads', true, null],
+        'seat_hold' => ['+ Seat hold', 'ri-timer-line', 'seat-holds.index', [], 'create-bookings', false, 'Opens Seat holds'],
+        'registration_link' => ['+ Registration link', 'ri-links-line', 'registration-links.index', [], 'manage-registration-links', false, 'Opens Registration links'],
+        'add_partner' => ['+ Partner', 'ri-team-line', 'partners.index', [], 'edit-partners', false, 'Opens Partners'],
+        'create_campaign' => ['+ Campaign', 'ri-advertisement-line', 'campaigns.create', [], 'edit-campaigns', false, null],
         'assign_leader' => ['Assign tour leader', 'ri-user-settings-line', 'tours.index', [], 'assign-departure-staff', false, 'Opens Tours: pick the date, then Staff'],
         'assign_vehicle' => ['Assign vehicle', 'ri-bus-line', 'tours.index', [], 'manage-seating', false, 'Opens Tours: pick the date, then Vehicles'],
         'seating_plan' => ['Seating plan', 'ri-layout-grid-line', 'tours.index', [], 'manage-seating', false, 'Opens Tours: pick the date, then Seating'],
-        'group_email' => ['Send group email', 'ri-mail-send-line', 'messages.compose', [], 'send-messages', false, null],
+        'group_email' => ['Group email', 'ri-mail-send-line', 'messages.compose', [], 'send-messages', false, null],
         'export_passengers' => ['Passenger list', 'ri-file-list-3-line', 'tours.index', [], 'list-bookings', false, 'Opens Tours: pick the date, then Passengers'],
         'financial_report' => ['Financial report', 'ri-line-chart-line', 'finance.index', [], 'view-finance-dashboard', false, null],
-        'visa_enquiry' => ['Visa enquiry', 'ri-passport-line', 'visa-enquiries.index', [], 'list-visa-enquiries', false, 'Opens Visa enquiries'],
-        'add_waitlist' => ['Add to waitlist', 'ri-list-ordered', 'waitlist.index', [], 'list-bookings', false, 'Opens Waitlist'],
+        'visa_enquiry' => ['+ Visa enquiry', 'ri-passport-line', 'visa-enquiries.index', [], 'list-visa-enquiries', false, 'Opens Visa enquiries'],
+        'add_waitlist' => ['+ Waitlist', 'ri-list-ordered', 'waitlist.index', [], 'list-bookings', false, 'Opens Waitlist'],
+    ];
+
+    /** Button colours from the owner's dashboard design; the rest use the brand pink. */
+    public const COLOURS = [
+        'new_booking' => '#F1267B', 'new_tour' => '#14161B', 'record_payment' => '#059669', 'add_expense' => '#F59E0B',
+        'add_customer' => '#2563EB', 'add_lead' => '#9333EA', 'seat_hold' => '#0891B2', 'registration_link' => '#475569',
     ];
 
     /** The dashboard's 18 actions in its order, each marked whether this person may use it. */
@@ -45,8 +51,8 @@ class QuickActions
             $row = $stored->get($key);
             $list[] = [
                 'key' => $key, 'default_label' => $label, 'label' => $row?->label ?: $label, 'icon' => $icon, 'hint' => $hint,
-                'enabled' => $row ? (bool) $row->enabled : $on, 'colour' => $row?->colour, 'sort' => $row ? (int) $row->sort_order : 100 + $i++,
-                'url' => Route::has($route) ? route($route, $params) : null, 'allowed' => $user->can($perm) && Route::has($route),
+                'enabled' => $row ? (bool) $row->enabled : $on, 'colour' => $row?->colour ?: (self::COLOURS[$key] ?? '#F1267B'), 'sort' => $row ? (int) $row->sort_order : 100 + $i++,
+                'url' => Route::has($route) ? route($route, $params) : null, 'allowed' => Access::userCan($user, $perm) && Route::has($route),
             ];
         }
         usort($list, fn ($a, $b) => $a['sort'] <=> $b['sort']);

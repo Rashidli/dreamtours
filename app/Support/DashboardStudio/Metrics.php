@@ -349,8 +349,32 @@ class Metrics
     private static function m_fin_outstanding_balances(Context $c): array
     {
         $q = self::activeBalances($c);
+        // When each unpaid amount falls due, from each booking's own schedule (the "Payment collection" bar).
+        $today = TripTime::today();
+        $in7 = now(TripTime::tz())->addDays(7)->toDateString();
+        $in30 = now(TripTime::tz())->addDays(30)->toDateString();
+        $b = ['overdue' => 0.0, 'today' => 0.0, 'week' => 0.0, 'month' => 0.0, 'later' => 0.0];
+        foreach ((clone $q)->get(['bookings.id', 'amount_paid', 'outstanding_amount', 'payment_plan', 'balance_due_date']) as $booking) {
+            $sch = self::schedule($booking, $today);
+            $b['overdue'] += $sch['overdue'];
+            $left = (float) $booking->outstanding_amount - $sch['overdue'];
+            foreach ($sch['due'] as [$date, $amount]) {
+                $key = $date === $today ? 'today' : ($date <= $in7 ? 'week' : ($date <= $in30 ? 'month' : 'later'));
+                $b[$key] += $amount;
+                $left -= $amount;
+            }
+            if ($left > 0.009) {
+                $b['later'] += $left; // no date set: counted as later
+            }
+        }
+        $labels = ['overdue' => 'Overdue', 'today' => 'Due today', 'week' => 'Next 7 days', 'month' => '8–30 days', 'later' => '30+ days'];
+        $tabs = ['overdue' => 'overdue', 'today' => 'outstanding', 'week' => 'outstanding', 'month' => 'outstanding', 'later' => 'outstanding'];
 
-        return ['value' => self::money((clone $q)->sum('outstanding_amount')), 'note' => (clone $q)->count().' bookings', 'customers' => (clone $q)->distinct()->count('customer_id'), 'url' => self::url('payments.index', ['tab' => 'outstanding'])];
+        return [
+            'value' => self::money((clone $q)->sum('outstanding_amount')), 'note' => (clone $q)->count().' bookings', 'customers' => (clone $q)->distinct()->count('customer_id'),
+            'buckets' => array_map(fn ($k) => ['key' => $k, 'label' => $labels[$k], 'value' => round($b[$k], 2), 'url' => self::url('payments.index', ['tab' => $tabs[$k]])], array_keys($b)),
+            'url' => self::url('payments.index', ['tab' => 'outstanding']),
+        ];
     }
 
     /**
@@ -560,8 +584,27 @@ class Metrics
     private static function m_fin_profit_per_trip(Context $c): array
     {
         $f = self::tripFinance($c);
+        // Per trip, for the "Trip profitability" table: most profitable first.
+        $deps = TourDeparture::with('tour')->whereKey(array_keys($f['rows']))->get()->keyBy('id');
+        $rows = collect($f['rows'])->filter(fn ($r) => (float) $r['booked'] > 0)->map(function ($r, $id) use ($deps) {
+            $d = $deps[$id] ?? null;
+            $booked = (float) $r['booked'];
+            $costs = (float) $r['expenses'] + (float) $r['commissions'];
 
-        return ['value' => $f['trips'] ? self::money((float) $f['projected'] / $f['trips']) : null, 'note' => $f['trips'].' trips', 'url' => self::url('finance.index', ['from' => $c->fromDate(), 'to' => $c->toDate()])];
+            return [
+                'label' => $d ? self::niceName($d->tour?->name) : 'Trip #'.$id, 'sub' => $d?->departs_at?->format('D, M j'),
+                'sales' => self::money($booked), 'expenses' => self::money($costs), 'profit' => self::money((float) $r['projected']),
+                'margin' => $booked > 0 ? round((float) $r['projected'] / $booked * 100, 1) : null,
+                'url' => self::url('departures.finance', ['departure' => $id]),
+            ];
+        })->sortByDesc('profit')->take((int) $c->option('limit', 10))->values()->all();
+
+        return [
+            'value' => $f['trips'] ? self::money((float) $f['projected'] / $f['trips']) : null, 'note' => $f['trips'].' trips',
+            'rows' => $rows, 'columns' => ['label' => 'Trip', 'sales' => 'Sales', 'expenses' => 'Expenses', 'profit' => 'Projected profit', 'margin' => 'Margin'],
+            'columnUnits' => ['sales' => 'money', 'expenses' => 'money', 'profit' => 'money', 'margin' => 'percent'],
+            'url' => self::url('finance.index', ['from' => $c->fromDate(), 'to' => $c->toDate()]),
+        ];
     }
 
     private static function m_fin_method_breakdown(Context $c): array
@@ -1050,19 +1093,35 @@ class Metrics
 
     private static function m_web_staff_activity(Context $c): array
     {
-        if (!$c->user->can('list-activity-log')) {
+        if (!Access::userCan($c->user, 'list-activity-log')) {
             return self::unavailable('Needs the Activity history permission.');
         }
         $rows = ActivityLog::query()->where('actor_type', '!=', 'system')->latest('created_at')->limit((int) $c->option('limit', 8))->get();
 
-        return ['value' => $rows->count(), 'rows' => $rows->map(fn ($r) => ['label' => trim(($r->actor_name ?: 'Someone').' '.str_replace('_', ' ', (string) $r->action).' '.($r->subject_label ?? '')), 'sub' => $r->created_at?->diffForHumans(), 'value' => null])->all(), 'url' => self::url('activity-log.index')];
+        return ['value' => $rows->count(), 'rows' => $rows->map(fn ($r) => ['label' => trim(($r->actor_name ?: 'Someone').' '.str_replace('_', ' ', (string) $r->action).' '.($r->subject_label ?? '')), 'icon' => self::activityIcon((string) $r->action, (string) $r->subject_type), 'when' => $r->created_at?->diffForHumans(null, true, true).' ago', 'value' => null])->all(), 'url' => self::url('activity-log.index')];
     }
 
     private static function m_web_pending_admin_tasks(Context $c): array
     {
-        $perms = collect(\App\Support\Alerts::TYPES)->map(fn ($t) => $t[3])->unique()->filter(fn ($p) => $c->user->can($p))->values();
+        $perms = collect(\App\Support\Alerts::TYPES)->map(fn ($t) => $t[3])->unique()->filter(fn ($p) => Access::userCan($c->user, $p))->values();
         $n = DB::table('staff_alerts')->whereNull('completed_at')->whereIn('permission', $perms)->count();
 
         return ['value' => $n, 'url' => self::url('alerts.index')];
+    }
+
+    /** A small icon for an activity row (the owner's design shows one per event). */
+    protected static function activityIcon(string $action, string $subject): string
+    {
+        $hay = strtolower($action.' '.class_basename($subject));
+        foreach (['payment' => 'ri-money-dollar-circle-line', 'refund' => 'ri-money-dollar-circle-line', 'hold' => 'ri-timer-line', 'link' => 'ri-links-line',
+            'customer' => 'ri-user-add-line', 'lead' => 'ri-user-star-line', 'assign' => 'ri-user-settings-line', 'staff' => 'ri-user-settings-line',
+            'booking' => 'ri-calendar-check-line', 'email' => 'ri-mail-line', 'message' => 'ri-mail-line', 'tour' => 'ri-map-pin-line', 'departure' => 'ri-map-pin-line',
+            'expense' => 'ri-bill-line', 'login' => 'ri-login-box-line', 'deleted' => 'ri-delete-bin-line'] as $needle => $icon) {
+            if (str_contains($hay, $needle)) {
+                return $icon;
+            }
+        }
+
+        return 'ri-history-line';
     }
 }

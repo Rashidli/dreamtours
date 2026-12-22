@@ -774,3 +774,35 @@ body.has-dt-sync .page-content { padding-bottom: 96px; }
   body.has-dt-sync .dt-toasts { bottom: 76px; }
 }
 @media print { .dt-sync { display: none !important; } }
+
+/* =============================================================================
+   Frame — the owner's dashboard design (Dec 2026): obsidian side menu (#14161B), brand-pink selected item
+   with a left bar, slate text, the DreamTour logo. Last, so it wins over the frames above.
+   ============================================================================= */
+.vertical-menu { background: #14161B !important; border-right: 1px solid #222630 !important; }
+.navbar-brand-box { background: #14161B !important; border-right: 1px solid #222630 !important; border-bottom: 1px solid #222630 !important; }
+.admin-logo-full { height: 38px; width: auto; display: block; object-fit: contain; }
+#sidebar-menu { padding: 6px 0 24px; }
+#sidebar-menu .menu-title { color: #64748B !important; font-size: 11px !important; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 16px 20px 6px !important; }
+#sidebar-menu ul li a { margin: 1px 8px; border-radius: 8px; font-size: 13.5px; font-weight: 500; border-left: 3px solid transparent; }
+#sidebar-menu ul li a, #sidebar-menu ul li a span { color: #CBD5E1 !important; }
+#sidebar-menu ul li a i { color: #94A3B8 !important; font-size: 17px; }
+#sidebar-menu ul li a:hover, #sidebar-menu ul li a:focus { background: #222630 !important; }
+#sidebar-menu ul li a:hover, #sidebar-menu ul li a:hover i, #sidebar-menu ul li a:hover span { color: #fff !important; }
+#sidebar-menu ul li.mm-active > a:not(.has-arrow), #sidebar-menu ul li a.active, #sidebar-menu ul li ul.sub-menu li.mm-active > a, #sidebar-menu ul li ul.sub-menu li a.active {
+  background: linear-gradient(90deg, rgba(241, 38, 123, .18) 0%, rgba(241, 38, 123, .04) 100%) !important; border-left-color: #F1267B; box-shadow: none !important;
+}
+#sidebar-menu .mm-active > a, #sidebar-menu .mm-active > a i, #sidebar-menu .mm-active > a span, #sidebar-menu a.active, #sidebar-menu a.active i, #sidebar-menu a.active span { color: #fff !important; }
+#sidebar-menu ul li.mm-active > a.has-arrow { background: transparent !important; border-left-color: transparent; }
+#sidebar-menu ul li ul.sub-menu li a { color: #A3ACBA !important; font-size: 13px; }
+#sidebar-menu .badge.float-end, #sidebar-menu ul li a span.badge { border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 18px; padding: 0 6px; }
+#sidebar-menu .badge.bg-danger { background: #E11D48 !important; color: #fff !important; }
+#sidebar-menu .badge.bg-warning { background: #FBBF24 !important; color: #0D0F13 !important; }
+#sidebar-menu .badge.bg-primary, #sidebar-menu .badge.bg-secondary { background: #2E3340 !important; color: #fff !important; }
+#sidebar-menu .has-arrow::after { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='m9 18 6-6-6-6'/%3e%3c/svg%3e"); }
+.vertical-menu .menu-search .form-control { background: #1A1D24 !important; border: 1px solid #222630 !important; color: #E2E8F0 !important; border-radius: 8px; }
+.vertical-menu .menu-search .form-control::placeholder, .vertical-menu .menu-search i { color: #64748B !important; }
+#side-menu a.menu-pick { background: #222630 !important; }
+#side-menu mark.menu-hit { color: #FA579E !important; background: transparent; }
+.vertical-menu .simplebar-scrollbar::before { background: rgba(255, 255, 255, .18); }
+#page-topbar { background: #fff !important; border-bottom: 1px solid #E6E8F0 !important; }

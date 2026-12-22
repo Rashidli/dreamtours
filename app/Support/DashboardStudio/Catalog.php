@@ -23,7 +23,7 @@ class Catalog
     public const DISPLAYS = [
         'number_card' => 'Number card', 'percentage_card' => 'Percentage card', 'progress_bar' => 'Progress bar',
         'table' => 'Table', 'list' => 'List', 'bar_chart' => 'Bar chart', 'line_chart' => 'Line chart',
-        'pie_chart' => 'Pie chart', 'donut_chart' => 'Donut chart', 'calendar' => 'Calendar', 'chart' => 'Chart',
+        'pie_chart' => 'Pie chart', 'donut_chart' => 'Donut chart', 'calendar' => 'Calendar', 'chart' => 'Chart', 'collection_bar' => 'Collection bar',
     ];
 
     public const WIDTHS = [
@@ -79,7 +79,7 @@ class Catalog
             // ── B. Finance & Accounting (22) ────────────────────────────────────────
             'fin_total_sales_value' => ['Total sales value', 'Booking totals after discounts (gross sales committed), cancelled excluded — not cash', 'finance', 'revenue', 'money', self::N, 'range', 'w-sm'],
             'fin_payments_received' => ['Payments received', 'Confirmed payments received in the period (refunds shown separately)', 'finance', 'payments', 'money', self::N, 'range', 'w-sm'],
-            'fin_outstanding_balances' => ['Outstanding balances', 'Unpaid balance on active bookings right now', 'finance', 'payments', 'money', self::N, 'snapshot', 'w-sm'],
+            'fin_outstanding_balances' => ['Outstanding balances', 'Unpaid balance on active bookings right now', 'finance', 'payments', 'money', ['number_card', 'progress_bar', 'collection_bar'], 'snapshot', 'w-sm'],
             'fin_overdue_payments' => ['Overdue payments', 'Balances past their due date (final balance or a missed instalment)', 'finance', 'payments', 'money', self::N, 'snapshot', 'w-sm'],
             'fin_expected_payments' => ['Expected payments', 'Money due in the next N days by each booking\'s own schedule (instalments or balance date)', 'finance', 'payments', 'money', self::N, 'snapshot', 'w-sm'],
             'fin_deposits_received' => ['Deposits received', 'Deposits covered on bookings made in the period', 'finance', 'payments', 'money', self::N, 'range', 'w-sm'],
@@ -94,7 +94,7 @@ class Catalog
             'fin_profit_margin' => ['Profit margin', 'Gross profit as a share of sales value (trips leaving in the period)', 'finance', 'profit', 'percent', self::P, 'range', 'w-sm'],
             'fin_partner_commissions' => ['Partner commissions', 'Commissions earned by partners in the period (reversed excluded)', 'finance', 'expenses', 'money', self::N, 'range', 'w-sm'],
             'fin_rev_per_pax' => ['Revenue per passenger', 'Sales value ÷ passengers, trips leaving in the period', 'finance', 'revenue', 'money', self::N, 'range', 'w-sm'],
-            'fin_profit_per_trip' => ['Profit per trip', 'Average gross profit per departure leaving in the period', 'finance', 'profit', 'money', self::N, 'range', 'w-sm'],
+            'fin_profit_per_trip' => ['Profit per trip', 'Average gross profit per departure leaving in the period; as a table, each trip\'s sales, costs, profit and margin', 'finance', 'profit', 'money', ['number_card', 'progress_bar', 'table'], 'range', 'w-sm'],
             'fin_method_breakdown' => ['Payment methods', 'Payments received in the period by method', 'finance', 'payments', 'list', self::L, 'range', 'w-md'],
             'fin_cash_received' => ['Cash received', 'Cash payments received in the period', 'finance', 'payments', 'money', self::N, 'range', 'w-sm'],
             'fin_etransfer_received' => ['E-Transfer received', 'Interac e-Transfer payments received in the period', 'finance', 'payments', 'money', self::N, 'range', 'w-sm'],

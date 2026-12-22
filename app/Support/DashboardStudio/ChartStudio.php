@@ -63,7 +63,7 @@ class ChartStudio extends Metrics
     public const TEMPLATES = [
         'tpl_revenue_expenses' => ['Monthly revenue & expenses', ['source' => 'finance', 'metrics' => ['revenue', 'expenses'], 'group' => 'month', 'type' => 'bar'], 'w-xl', 'this_year'],
         'tpl_booking_growth' => ['Booking volume growth', ['source' => 'bookings', 'metrics' => ['count'], 'group' => 'month', 'type' => 'area'], 'w-lg', 'this_year'],
-        'tpl_profitable_tours' => ['Most profitable tours', ['source' => 'finance', 'metrics' => ['profit'], 'group' => 'tour', 'type' => 'hbar', 'limit' => 10], 'w-lg', 'this_year'],
+        'tpl_profitable_tours' => ['Most profitable tours', ['source' => 'finance', 'metrics' => ['profit'], 'group' => 'tour', 'type' => 'bar', 'limit' => 10], 'w-lg', 'this_year'],
         'tpl_leads_channel' => ['Leads by channel', ['source' => 'leads', 'metrics' => ['count'], 'group' => 'source', 'type' => 'donut'], 'w-md', 'this_year'],
         'tpl_fleet_occupancy' => ['Occupancy by departure', ['source' => 'occupancy', 'metrics' => ['occupancy'], 'group' => 'departure', 'type' => 'bar', 'threshold' => 60, 'limit' => 15], 'w-xl', 'next_30_days'],
         'tpl_collection_forecast' => ['30-day payment forecast', ['source' => 'forecast', 'metrics' => ['due_balances', 'due_instalments'], 'group' => 'week', 'type' => 'stacked_bar', 'days' => 30], 'w-lg', 'default'],

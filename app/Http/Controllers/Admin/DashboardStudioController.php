@@ -25,9 +25,20 @@ use Illuminate\Support\Facades\DB;
  */
 class DashboardStudioController extends Controller
 {
+    public function __construct()
+    {
+        Access::endPreview();
+    }
+
     public function show(Request $request)
     {
         $user = $request->user();
+        if (Access::preview($user, $request->query('as_role'))) {
+            // The owner sees the dashboard as that role would (read-only); nothing below redirects them.
+            $dashboard = Studio::active($user, $request->integer('dashboard') ?: null);
+
+            return view('admin.dashboard-studio.show', ['boot' => $this->boot($user, $dashboard, null)]);
+        }
         // Referral partners only have their own page (CRM §17).
         if ($user->can('view-partner-portal') && !$user->can('list-bookings')) {
             return redirect()->route('partner-portal.index');
@@ -65,6 +76,10 @@ class DashboardStudioController extends Controller
             'categories' => Studio::categories(),
             'locations' => Studio::locations(),
             'roles' => DB::table('roles')->whereNotIn('name', ['superadmin', 'test'])->orderBy('name')->pluck('name'),
+            'staff' => $manage ? $this->staff() : [],
+            'preview' => Access::previewing(),
+            'previewRoles' => Access::isRealOwner($user) ? Access::roles() : [],
+            'access' => Access::isOwner($user) ? $this->accessMeta() : null,
             'savedFilters' => Studio::savedFilters($user),
             'can' => ['manage' => $manage, 'money' => Access::can($user, 'revenue') || Access::can($user, 'payments'), 'owner' => Access::isOwner($user)],
             'urls' => [
@@ -77,6 +92,8 @@ class DashboardStudioController extends Controller
                 'alerts' => route('dashboard-studio.alerts'),
                 'alertRules' => url('admin/dashboards/alert-rules'),
                 'alertEvents' => url('admin/dashboards/alerts'),
+                'access' => route('dashboard-studio.access.update'),
+                'accessReset' => route('dashboard-studio.access.reset'),
             ],
             'alerts' => AlertEngine::visibleFor($user),
             'alertRules' => $this->rules($user),
@@ -94,7 +111,7 @@ class DashboardStudioController extends Controller
                 'operators' => AlertEngine::OPERATORS, 'priorities' => AlertEngine::PRIORITIES, 'repeat' => AlertEngine::REPEAT, 'sources' => \App\Models\Lead::SOURCES,
                 'checkMinutes' => AlertEngine::CHECK_MINUTES,
             ],
-            'tab' => in_array($tab, ['general', 'widgets', 'charts', 'layout', 'alerts', 'actions', 'saved'], true) ? $tab : null,
+            'tab' => in_array($tab, ['general', 'widgets', 'charts', 'layout', 'alerts', 'actions', 'roles', 'saved'], true) ? $tab : null,
             'user' => ['id' => $user->id, 'name' => $user->name, 'first' => str($user->name)->before(' ')->value()],
             'today' => now(\App\Support\TripTime::tz())->format('l, F j, Y'),
         ];
@@ -103,6 +120,7 @@ class DashboardStudioController extends Controller
     /** One batch: every widget on screen, evaluated with the person's access. */
     public function query(Request $request): JsonResponse
     {
+        Access::preview($request->user(), $request->input('as_role'));
         $data = $request->validate([
             'widgets' => ['required', 'array', 'max:120'],
             'widgets.*.ref' => ['required', 'string', 'max:40'],
@@ -274,6 +292,7 @@ class DashboardStudioController extends Controller
     public function alerts(Request $request): JsonResponse
     {
         $user = $request->user();
+        Access::preview($user, $request->query('as_role'));
         if ($request->boolean('check') && Access::canManage($user)) {
             AlertEngine::evaluate();
         } else {
@@ -334,5 +353,56 @@ class DashboardStudioController extends Controller
         Cache::put('dashboard.alerts.check', 1, now()->addMinutes(AlertEngine::CHECK_MINUTES));
 
         return response()->json(['rule' => $this->ruleArray($rule->fresh()), 'alerts' => AlertEngine::visibleFor($request->user()), 'rules' => $this->rules($request->user())], $status);
+    }
+
+    // ── Roles & Visibility (owner only) ─────────────────────────────────────────────────────────
+
+    /** Staff a company dashboard can be shared with (people with a role other than referral partner). */
+    private function staff(): array
+    {
+        return User::query()->whereHas('roles', fn ($q) => $q->whereNotIn('name', ['Referral Partner']))
+            ->orderBy('name')->limit(500)->get(['id', 'name', 'email'])
+            ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'roles' => $u->getRoleNames()->implode(', ')])->all();
+    }
+
+    private function accessMeta(): array
+    {
+        $roles = Access::roles();
+        $counts = DB::table('model_has_roles')->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+            ->where('model_has_roles.model_type', User::class)->groupBy('roles.name')->selectRaw('roles.name, count(*) c')->pluck('c', 'name');
+
+        return [
+            'domains' => collect(Access::DOMAINS)->map(fn ($label, $k) => ['key' => $k, 'label' => $label, 'levels' => Access::DOMAIN_LEVELS[$k]])->values(),
+            'levels' => collect(Access::LEVELS)->map(fn ($l, $k) => ['key' => $k, 'label' => $l[0], 'about' => $l[1]])->values(),
+            'matrix' => Access::editableMatrix(),
+            'stored' => array_map(fn ($d) => array_keys($d), Access::matrix()),
+            'roles' => collect($roles)->map(fn ($r) => [
+                'name' => $r, 'users' => (int) ($counts[$r] ?? 0),
+                'defaults' => Access::defaultsFor($r),
+                'guide' => Access::ROLE_MAP[strtolower($r)] ?? null,
+                'permitted' => collect(Access::DOMAINS)->mapWithKeys(fn ($l, $d) => [$d => Access::roleHasPermission($r, $d)]),
+            ])->values(),
+        ];
+    }
+
+    public function updateAccess(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless(Access::isOwner($user), 403, 'Only the owner can change Roles & Visibility.');
+        $data = $request->validate(['matrix' => ['required', 'array']]);
+        $changes = Access::saveMatrix($data['matrix'], $user);
+
+        return response()->json(['access' => $this->accessMeta(), 'changes' => $changes, 'message' => $changes ? count($changes).' change'.(count($changes) === 1 ? '' : 's').' saved' : 'Nothing changed']);
+    }
+
+    public function resetAccess(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless(Access::isOwner($user), 403, 'Only the owner can change Roles & Visibility.');
+        $data = $request->validate(['role' => ['nullable', 'string', 'max:60']]);
+        abort_if(isset($data['role']) && !in_array($data['role'], Access::roles(), true), 422, 'Unknown role.');
+        Access::resetMatrix($data['role'] ?? null, $user);
+
+        return response()->json(['access' => $this->accessMeta(), 'message' => 'Back to the recommended settings']);
     }
 }

@@ -546,6 +546,9 @@ class AlertEngine
             return [
                 'rule_id' => $r->id, 'key' => $r->key, 'name' => $r->name, 'priority' => $r->priority, 'priorityLabel' => self::PRIORITIES[$r->priority] ?? $r->priority,
                 'colour' => $r->colour, 'module' => $r->module, 'count' => $list->count(), 'sidebar' => $r->show_sidebar_badge,
+                'subject' => $r->conditions['subject'] ?? null,
+                'summary' => self::describe($r),
+                'action' => self::action($r),
                 'items' => $list->take(25)->map(fn (DashboardAlertEvent $e) => ['id' => $e->id, 'label' => $e->label, 'message' => $e->message, 'url' => $e->url, 'since' => $e->first_triggered_at?->toIso8601String(), 'sinceText' => $e->first_triggered_at?->diffForHumans()])->values()->all(),
             ];
         })->sortBy(fn ($g) => [$rank[$g['priority']] ?? 9, -$g['count']])->values()->all();
@@ -573,8 +576,50 @@ class AlertEngine
     }
 
     /** Total for the "Dashboard" menu badge: events of rules with a sidebar badge. Cached briefly per person. */
+    /** The rule's conditions in words, e.g. "Days past the due date is at least 1 day". */
+    public static function describe(DashboardAlertRule $rule): string
+    {
+        $c = (array) $rule->conditions;
+        $fields = self::SUBJECTS[$c['subject'] ?? '']['2'] ?? [];
+        $parts = [];
+        foreach ((array) ($c['clauses'] ?? []) as $cl) {
+            $f = $fields[$cl['field'] ?? ''] ?? null;
+            if (!$f) {
+                continue;
+            }
+            $value = $cl['value'] ?? '';
+            if ($f[1] === 'bool') {
+                $parts[] = $f[0].': '.(filter_var($value, FILTER_VALIDATE_BOOLEAN) ? 'yes' : 'no');
+                continue;
+            }
+            if ($f[1] === 'choice') {
+                $value = $cl['field'] === 'trip_category' ? (\App\Models\TourCategory::find($value)?->name ?? $value) : $value;
+            }
+            $unit = $f[2] === 'CAD' ? '' : ($f[2] ? ' '.(is_numeric($value) && (float) $value == 1 ? rtrim($f[2], 's') : $f[2]) : '');
+            $value = $f[2] === 'CAD' && is_numeric($value) ? '$'.number_format((float) $value, 0) : $value;
+            $parts[] = $f[0].' '.(self::OPERATORS[$cl['operator'] ?? ''] ?? '').' '.$value.$unit;
+        }
+
+        return implode(strtoupper((string) ($c['logic'] ?? 'AND')) === 'OR' ? ' or ' : ' and ', $parts);
+    }
+
+    /** Where "View …" on the dashboard leads: the list behind the rule's subject. */
+    public static function action(DashboardAlertRule $rule): ?array
+    {
+        $map = [
+            'departure' => ['View trips', 'tours.index'], 'balance' => ['View payments', 'payments.index'], 'lead' => ['Open leads', 'leads.index'],
+            'hold' => ['Review holds', 'seat-holds.index'], 'email' => ['Open messages', 'messages.index'],
+        ];
+        $a = $map[$rule->conditions['subject'] ?? ''] ?? null;
+
+        return $a && \Illuminate\Support\Facades\Route::has($a[1]) ? ['label' => $a[0], 'url' => route($a[1])] : null;
+    }
+
     public static function badgeCount(User $user): int
     {
+        if (Access::previewing()) {
+            return (int) collect(self::visibleFor($user, false))->where('sidebar', true)->sum('count');
+        }
         $version = Cache::rememberForever('dashboard.alerts.version', fn () => (string) microtime(true));
 
         return (int) Cache::remember('dashboard.alerts.badge.'.$user->id.'.'.md5($version), 120, fn () => collect(self::visibleFor($user, false))->where('sidebar', true)->sum('count'));

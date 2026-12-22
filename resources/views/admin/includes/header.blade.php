@@ -52,8 +52,13 @@
                     @endphp
                     {{-- Light top bar: the company icon (Settings → Favicon) and its name. --}}
                     <a href="{{route('home')}}" class="logo admin-logo" aria-label="{{ $adminName }} — dashboard">
+                        @if(is_file(public_path('assets/images/brand/dreamtour-logo-light.png')))
+                        {{-- The DreamTour logo for dark backgrounds (dashboard design, Dec 2026). --}}
+                        <img src="{{ asset('assets/images/brand/dreamtour-logo-light.png') }}" alt="{{ $adminName }}" class="admin-logo-full">
+                        @else
                         @if($adminMark)<img src="{{ $adminMark }}" alt="" class="admin-logo-mark">@else<span class="admin-logo-mark admin-logo-initial" aria-hidden="true">{{ mb_strtoupper(mb_substr($adminName, 0, 1)) }}</span>@endif
                         <span class="admin-logo-text">{{ $adminName }}</span>
+                        @endif
                     </a>
                 </div>
 
