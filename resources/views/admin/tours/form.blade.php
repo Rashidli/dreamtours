@@ -136,7 +136,7 @@
           <div class="col-3 col-md-2"><input type="number" min="1" class="form-control" name="day_number" value="{{$day->day_number}}" title="Day number" aria-label="Day number" required></div>
           <div class="col-9 col-md-4"><input class="form-control fw-semibold" name="en[title]" value="{{$day->title}}" placeholder="Day title, e.g. Toronto – Niagara Falls" aria-label="Day title"></div>
           <div class="col-md-4"><input class="form-control" name="en[description]" value="{{$day->description}}" placeholder="Short description of the day" aria-label="Day description"></div>
-          <div class="col-md-2"><button class="btn btn-outline-primary w-100"><i class="ri-save-line"></i> Save day</button></div>
+          <div class="col-md-2"><button class="btn btn-outline-primary w-100 text-nowrap px-2"><i class="ri-save-line"></i> Save day</button></div>
         </form>
       @else
         <div class="flex-grow-1"><div class="fw-semibold">{{$day->title}}</div>@if($day->description)<div class="text-muted">{{$day->description}}</div>@endif</div>

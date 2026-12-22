@@ -42,7 +42,7 @@
     <div class="small text-muted mb-1">Google preview</div>
     <div class="border rounded p-3 bg-light" style="max-width:640px;font-family:Arial,sans-serif">
       <div class="small text-success text-truncate" id="seo-preview-url">{{ preg_replace('#^https?://#', '', $seoBase).$seoSlug }}</div>
-      <div class="text-truncate" style="color:#1a0dab;font-size:1.15rem" id="seo-preview-title"></div>
+      <div class="text-truncate seo-preview-title" id="seo-preview-title"></div>
       <div class="small text-muted" id="seo-preview-description" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden"></div>
     </div>
   </div>

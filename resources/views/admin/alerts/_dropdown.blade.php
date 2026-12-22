@@ -8,12 +8,13 @@
 .al-dd-list{max-height:min(420px,calc(100vh - 160px));overflow-y:auto;overscroll-behavior:contain}
 .al-dd-item{display:flex;align-items:flex-start;gap:10px;padding:10px 12px 10px 14px;border-bottom:1px solid #f1f1f1}
 .al-dd-item:hover{background:#f7f7f7}
-.al-dd-icon{width:32px;height:32px;flex:0 0 32px;border-radius:8px;display:grid;place-items:center;font-size:16px}
+.al-dd-icon{background:var(--al-ic-bg);color:var(--al-ic-fg);width:32px;height:32px;flex:0 0 32px;border-radius:8px;display:grid;place-items:center;font-size:16px}
 .al-dd-text{flex:1;min-width:0;color:#303030;text-decoration:none}
 .al-dd-text:hover{color:#303030}
 .al-dd-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:650;font-size:13.5px;line-height:1.35}
 .al-dd-body{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#616161;font-size:13px}
 .al-dd-meta{display:block;color:#8a8a8a;font-size:12px;margin-top:1px}
+.al-dd-tag{color:var(--al-ic-fg);font-weight:600}
 .al-dd-done{margin:0}
 .al-dd-done .btn{width:32px;height:32px;padding:0;display:grid;place-items:center}
 .al-dd-foot{display:block;padding:10px 12px;text-align:center;font-weight:600;background:#f7f7f7;border-top:1px solid #ebebeb;border-radius:0 0 12px 12px;text-decoration:none}
@@ -31,11 +32,11 @@
       [$bg, $fg] = $tones[$aColour] ?? $tones['secondary'];
     @endphp
     <div class="al-dd-item">
-      <span class="al-dd-icon" style="background:{{ $bg }};color:{{ $fg }}" aria-hidden="true"><i class="{{ $aIcon }}"></i></span>
+      <span class="al-dd-icon" style="--al-ic-bg:{{ $bg }};--al-ic-fg:{{ $fg }}" aria-hidden="true"><i class="{{ $aIcon }}"></i></span>
       <a href="{{ $alert->url ?: route('alerts.index') }}" class="al-dd-text">
         <span class="al-dd-title">{{ str($alert->title)->limit(90) }}</span>
         @if($alert->body)<span class="al-dd-body">{{ $alert->body }}</span>@endif
-        <span class="al-dd-meta" title="{{ $alert->created_at->copy()->timezone($tz)->format('D, M j, g:i A') }}"><span style="color:{{ $fg }};font-weight:600">{{ $aLabel }}</span> · {{ $alert->created_at->diffForHumans() }}</span>
+        <span class="al-dd-meta" title="{{ $alert->created_at->copy()->timezone($tz)->format('D, M j, g:i A') }}"><span class="al-dd-tag" style="--al-ic-fg:{{ $fg }}">{{ $aLabel }}</span> · {{ $alert->created_at->diffForHumans() }}</span>
       </a>
       <form method="post" action="{{ route('alerts.complete', $alert) }}" class="al-dd-done">@csrf<button class="btn btn-light" title="Mark done" aria-label="Mark “{{ str($alert->title)->limit(40) }}” done"><i class="ri-check-line"></i></button></form>
     </div>

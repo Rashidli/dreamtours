@@ -6,7 +6,7 @@
   $statusColor = ['unpaid' => 'danger', 'proof_submitted' => 'warning', 'partially_paid' => 'info', 'deposit_paid' => 'info', 'paid' => 'success', 'complimentary' => 'success', 'refunded' => 'secondary'][$booking->payment_status] ?? 'secondary';
 @endphp
 <div class="card"><div class="card-body">
-  <div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h5 class="card-title mb-0">Payment</h5>
     <span class="badge bg-{{ $statusColor }}">{{ \App\Models\Booking::PAYMENT_STATUSES[$booking->payment_status] ?? $booking->payment_status }}</span>
   </div>
@@ -17,7 +17,7 @@
     <div class="bk-sum-row"><span>Paid (confirmed)</span><span>{{ $fmt($m['paid']) }}</span></div>
     @if(\App\Support\Money::cmp($m['refunds'], 0) > 0)<div class="bk-sum-row"><span>Refunded</span><span>− {{ $fmt($m['refunds']) }}</span></div><div class="bk-sum-row"><span>Net collected</span><span>{{ $fmt($m['net']) }}</span></div>@endif
     <div class="bk-sum-row bk-sum-out {{ \App\Support\Money::cmp($m['outstanding'], 0) > 0 ? 'text-danger' : 'text-success' }}"><span>Outstanding</span><span>{{ $fmt($m['outstanding']) }}</span></div>
-    @if(\App\Support\Money::cmp($m['credit'], 0) > 0)<div class="bk-sum-row fw-semibold" style="color:#005bd3"><span>Credit {{ $booking->status === 'cancelled' ? '(refund due)' : '(overpaid)' }}</span><span>{{ $fmt($m['credit']) }}</span></div>@endif
+    @if(\App\Support\Money::cmp($m['credit'], 0) > 0)<div class="bk-sum-row fw-semibold bk-sum-credit"><span>Credit {{ $booking->status === 'cancelled' ? '(refund due)' : '(overpaid)' }}</span><span>{{ $fmt($m['credit']) }}</span></div>@endif
   </div>
 
   @if(\App\Support\Money::cmp($m['pending'], 0) > 0)

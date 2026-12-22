@@ -529,3 +529,28 @@ Hesabat: `/root/uploads/qa-report.pdf`.
 - **Brauzerdə yoxlanılıb.** Qaranlıq rejimdə: Bookings, booking detalı, New booking, Customers, müştəri detalı, Leads, lid detalı, Payments, Finance, Tours, tur forması, Messages, Settings, Vehicles, Passengers, Dashboard; mobil 390px. Rejimi işıqlıya qaytaranda heç nə dəyişmir.
 - **Testlər.** `AdminAppearanceTest` (3 test). Tam dəst: 375 keçdi, 12 köhnə uğursuz test olduğu kimi qalır.
 - **Production üçün.** 1 yeni migrasiya, cron lazım deyil.
+
+### Qaranlıq rejim QA raundu 1 (`/root/uploads/qa-dark.pdf`): 15 problem → hamısı düzəldildi (2026-12-22)
+- **Generator genişləndi.**
+  - Artıq admin Blade şablonlarındakı `<style>` bloklarını da oxuyur (bildiriş menyusu, seqment forması, landing forması, settings, footer).
+  - Orta boz çərçivələri tündləşdirir.
+  - Əsas (ink) fonda ağ yazını avtomatik tünd edir.
+- **Inline rənglər CSS siniflərinə köçürüldü.**
+  - Dəyişiklik tarixçəsi: `.log-field/.log-before/.log-after/.log-arrow`.
+  - SEO önizləməsi: `.seo-preview-title`.
+  - Kredit sətri: `.bk-sum-credit`.
+  - Bildiriş ikonları: CSS dəyişənləri `--al-ic-bg/--al-ic-fg`.
+  - İşıqlı rejimdə rənglər eyni qalır.
+- **Əl ilə düzəldilənlər (`base.css`).**
+  - Açılan menyular qaldırılmış səthdə, çərçivə və kölgə ilə göstərilir.
+  - Nişanlar düzəldi: `bg-dark`, `bg-warning`, `bg-opacity-10`.
+  - Modalın × düyməsi görünür.
+  - `btn-outline-danger` açıq qırmızı oldu.
+  - Dashboard-da söndürülmüş switch-lər tünd oldu.
+- **Sidebar.** Seçili bəndin sarı sayğacında rəqəm tünd qalır (işıqlı rejimdə də düzəldi).
+- **Qaranlıq rejimdən kənar düzəlişlər.**
+  - Booking ödəniş başlığı dar ekranda alt sətrə keçir.
+  - "Save day" bölünmür.
+  - Mesaj detalında ardıcıl boş sətirlər birə endirilir. Bu yalnız göstərişə aiddir, saxlanan məlumat dəyişmir.
+- **Alerts-dəki "Website error"-lar köhnədir.** Bunlar ya test skriptlərindən qalıb, ya da artıq düzəldilib (instalment email `6c483f6`-da, waiver səhifələri 200 qaytarır). Siyahıdan "Mark done" ilə bağlana bilər.
+- **Testlər.** Tam dəst: 375 keçdi, 12 köhnə uğursuz test.

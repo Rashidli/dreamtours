@@ -24,7 +24,7 @@ html.admin-dark #page-topbar input::placeholder { color: #64748B !important; }
 html.admin-dark .footer { background: #0F1115 !important; color: #8E97A5; border-top: 1px solid #1E222B; box-shadow: none; }
 
 /* Surfaces */
-html.admin-dark .card, html.admin-dark .modal-content, html.admin-dark .offcanvas, html.admin-dark .dropdown-menu, html.admin-dark .popover,
+html.admin-dark .card, html.admin-dark .modal-content, html.admin-dark .offcanvas, html.admin-dark .popover,
 html.admin-dark .list-group-item, html.admin-dark .accordion-item, html.admin-dark .toast { background-color: #171A21 !important; color: #CBD5E1; border-color: #2A2F3A !important; }
 html.admin-dark .card-header, html.admin-dark .card-footer, html.admin-dark .modal-header, html.admin-dark .modal-footer,
 html.admin-dark .offcanvas-header, html.admin-dark .accordion-button { background-color: transparent; border-color: #2A2F3A !important; color: #E5E7EB; }
@@ -35,7 +35,8 @@ html.admin-dark .dropdown-item { color: #CBD5E1; }
 html.admin-dark .dropdown-item:hover, html.admin-dark .dropdown-item:focus { background-color: #1E222B; color: #fff; }
 html.admin-dark .dropdown-divider { border-color: #2A2F3A; }
 html.admin-dark .list-group-item-action:hover { background-color: #1E222B !important; }
-html.admin-dark .btn-close { filter: invert(1) grayscale(1) brightness(1.6); }
+html.admin-dark .btn-close { filter: none; opacity: .75; }
+html.admin-dark .btn-close:hover { opacity: 1; }
 
 /* Tables */
 html.admin-dark .table { --bs-table-color: #CBD5E1; --bs-table-bg: transparent; --bs-table-striped-bg: rgba(255, 255, 255, .025); --bs-table-hover-bg: rgba(255, 255, 255, .04); --bs-table-hover-color: #E5E7EB; color: #CBD5E1; border-color: #2A2F3A; }
@@ -127,3 +128,26 @@ html[data-admin-theme="light"] .admin-theme-menu [data-admin-theme-choice="light
 html[data-admin-theme="dark"] .admin-theme-menu [data-admin-theme-choice="dark"] .admin-theme-check,
 html[data-admin-theme="system"] .admin-theme-menu [data-admin-theme-choice="system"] .admin-theme-check { visibility: visible; }
 #page-topbar .admin-theme-toggle[aria-expanded="true"] { background: rgba(127, 127, 127, .14) !important; }
+
+/* QA (dark) round 1 */
+/* Menus float above cards: a raised surface, a visible edge and a shadow. */
+html.admin-dark .dropdown-menu { background-color: #1E222B !important; color: #CBD5E1; border: 1px solid #343A46 !important; box-shadow: 0 12px 32px rgba(0, 0, 0, .55) !important; }
+html.admin-dark .dropdown-item:hover, html.admin-dark .dropdown-item:focus { background-color: #2A2F3A; }
+html.admin-dark .dropdown-header { color: #A3ACBA; }
+/* Bell list: tinted icons and labels from each alert's own colour */
+html.admin-dark .al-dd-icon { background: color-mix(in srgb, var(--al-ic-fg) 28%, #171A21) !important; color: color-mix(in srgb, var(--al-ic-fg) 35%, #FFFFFF) !important; }
+html.admin-dark .al-dd-tag { color: color-mix(in srgb, var(--al-ic-fg) 40%, #FFFFFF) !important; }
+/* Badges: ink and warning chips */
+html.admin-dark .badge.bg-dark:not(.bg-opacity-10), html.admin-dark .badge.bg-primary:not(.bg-opacity-10), html.admin-dark .badge.bg-secondary:not(.bg-opacity-10) { background-color: #343A46 !important; color: #F3F4F6 !important; }
+html.admin-dark .bg-dark:not(.badge) { background-color: #2A2F3A !important; }
+html.admin-dark .progress-bar.bg-primary, html.admin-dark .progress-bar:not([class*="bg-"]) { background-color: #E5E7EB !important; }
+html.admin-dark .badge.bg-warning, html.admin-dark .bg-warning.bg-opacity-10, html.admin-dark .bg-warning.bg-opacity-25, html.admin-dark .bg-warning-subtle, html.admin-dark .badge.bg-soft-warning { background-color: rgba(245, 158, 11, .18) !important; color: #FCD34D !important; }
+html.admin-dark .text-warning { color: #FCD34D !important; }
+html.admin-dark #sidebar-menu .badge.bg-warning { background: #FBBF24 !important; color: #0D0F13 !important; }
+/* Outline danger buttons (Mark as lost, Delete, Archive, Reject) */
+html.admin-dark .btn-outline-danger { color: #F87171 !important; border-color: rgba(248, 113, 113, .45) !important; background-color: transparent !important; }
+html.admin-dark .btn-outline-danger:hover, html.admin-dark .btn-outline-danger:focus { color: #FECACA !important; background-color: rgba(248, 113, 113, .14) !important; border-color: rgba(248, 113, 113, .7) !important; }
+html.admin-dark .text-danger { color: #F87171 !important; }
+/* Dashboard settings: switches that are off */
+html.admin-dark .ds-switch span { background: #3B414D; }
+html.admin-dark .ds-switch span::after { background: #E5E7EB; }

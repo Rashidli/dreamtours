@@ -817,3 +817,13 @@ body.has-dt-sync .page-content { padding-bottom: 96px; }
   body:not(.vertical-collpsed) .main-content { margin-left: 256px !important; }
   body:not(.vertical-collpsed) .footer { left: 256px !important; }
 }
+
+/* Moved from inline styles so the dark theme can recolour them (Dec 2026). */
+.log-field { color: #616161; }
+.log-arrow { color: #8a8a8a; }
+.log-before { color: #8e0b21; }
+.log-after { color: #0c5132; }
+.bk-sum-credit { color: #005bd3; }
+.seo-preview-title { color: #1a0dab; font-size: 1.15rem; }
+/* A selected sidebar item keeps dark figures on its yellow counter. */
+#sidebar-menu .mm-active > a span.badge.bg-warning, #sidebar-menu a.active span.badge.bg-warning, #sidebar-menu ul li a:hover span.badge.bg-warning { color: #0D0F13 !important; }

@@ -31,6 +31,9 @@ SOURCES = ['brand.css', 'admin-crm.css', 'admin-alerts.css', 'admin-bookings.css
            'admin-messages.css', 'admin-mytrips.css', 'admin-newbooking.css', 'admin-payments.css', 'admin-roster.css',
            'admin-team.css', 'admin-tour-form.css', 'admin-tripplan.css', 'admin-vehicles.css', 'admin-waitlist.css', 'admin-ui.css']
 
+# <style> blocks inside admin Blade views (pages that carry their own CSS). PDFs, receipts and the login layout are left out.
+BLADE_STYLES = ['alerts/_dropdown.blade.php', 'segments/form.blade.php', 'landing/form.blade.php', 'settings/index.blade.php', 'includes/footer.blade.php']
+
 # Already dark or handled by hand.
 SKIP_SELECTOR = re.compile(r'\.vertical-menu|#sidebar-menu|\.navbar-brand-box|#page-topbar|\.ds-|\.menu-search|\.admin-logo|data-sidebar|\.vertical-collpsed|\.ds-role-dock')
 
@@ -130,8 +133,8 @@ def map_border(c):
         out = BORDER
     elif l >= 0.8:
         out = tint((r, g, b), BORDER, 0.28)
-    elif l >= 0.65 and s < 0.15:
-        out = BORDER2
+    elif l >= 0.4 and s < 0.15:
+        out = BORDER2  # mid-grey outlines (search fields, inputs) would glow on dark
     else:
         return None
     return fmt(out, a)
@@ -264,6 +267,13 @@ def convert_rule(selectors, body):
         new = convert_value(kind, value)
         if new is not None:
             decls.append('%s: %s' % (prop, new))
+    on_primary = any(kind_of(p, v) == 'bg' and re.search(r'var\(--(ui|bs)-primary\)', v) for p, v in parsed if not p.startswith('--'))
+    if on_primary:
+        for prop, value in parsed:
+            c = parse(value.split('!')[0].strip()) if prop.lower() == 'color' else None
+            if c and hls(c[:3])[1] >= 0.9:
+                decls = [d for d in decls if not d.startswith('color:')]
+                decls.append('color: #111318' + (' !important' if '!important' in value else ''))
     if not decls:
         return ''
     return '%s { %s; }\n' % (scope(selectors), '; '.join(decls))
@@ -323,6 +333,15 @@ def main():
         body = walk(strip_comments(open(path, encoding='utf-8').read()))
         if body.strip():
             parts.append('\n/* ── %s ── */\n%s' % (name, body))
+    views = os.path.join(ROOT, 'resources', 'views', 'admin')
+    for name in BLADE_STYLES:
+        path = os.path.join(views, name)
+        if not os.path.exists(path):
+            continue
+        blocks = re.findall(r'<style[^>]*>(.*?)</style>', open(path, encoding='utf-8').read(), flags=re.S)
+        body = ''.join(walk(strip_comments(b)) for b in blocks)
+        if body.strip():
+            parts.append('\n/* ── views/admin/%s ── */\n%s' % (name, body))
     base = os.path.join(os.path.dirname(__file__), 'base.css')
     parts.append('\n/* ── base.css (hand-written) ── */\n' + open(base, encoding='utf-8').read())
     open(os.path.join(CSS, 'admin-dark.css'), 'w', encoding='utf-8').write(''.join(parts))

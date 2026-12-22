@@ -84,7 +84,8 @@
           @if($m->booking)<dt>Booking</dt><dd><a href="{{ route('bookings.show', $m->booking) }}">{{ $m->booking->reference }}</a>@if($m->departure) · {{ $m->departure->tour?->name }}, {{ $m->departure->departs_at->format('M j, Y') }}@endif</dd>@endif
           <dt>Timeline</dt><dd>Created {{ $m->created_at->timezone($tz)->format('M j, Y g:i A') }}@if($m->sent_at) · sent {{ $m->sent_at->timezone($tz)->format('g:i A') }}@endif @if($m->failed_at) · failed {{ $m->failed_at->timezone($tz)->format('g:i A') }}@endif @if($m->attempts > 1) · {{ $m->attempts }} tries @endif</dd>
         </dl>
-        <div class="msg-body">{{ $m->body }}</div>
+        {{-- Text taken from HTML emails keeps the layout's blank lines and indents: show at most one empty line between paragraphs. --}}
+        <div class="msg-body">{{ preg_replace('/(\R[ \t]*){3,}/', "\n\n", preg_replace('/^[ \t]+/m', '', trim((string) $m->body))) }}</div>
       </div>
     </div></div></div>
   @endforeach
