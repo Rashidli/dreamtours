@@ -510,3 +510,11 @@ Hesabat: `/root/uploads/qa-report.pdf`.
 - Qalan (bilərəkdən): Upcoming departures-da sort düyməsi yoxdur; "+ Payment" bron seçmək üçün Outstanding siyahısını açır (ödəniş həmişə bronun üzərində yazılır); Sales Manager-də Revenue gizlənəndə Payments ayrıca sahədir; "Needs your attention" yeri sabitdir (2-ci bölmədən sonra); siçanla sürükləməni əl ilə yoxlamaq lazımdır.
 - Testlər: `DashboardQaTest` 8 test.
 
+### QA raundu 2 (`/root/uploads/qa-report-2.pdf`): 12 düzəlib, 2 qismən, 5 açıq → düzəldildi (2026-12-22)
+- Departure point filtri: səfər o nöqtədə dayanırsa VƏ YA oradan bron varsa daxildir (satış bronun minik nöqtəsinə görə süzülür, səfər rəqəmləri də ona uyğun). Mississauga + This year: Net profit $100, Trip profitability 2 səfər.
+- Studio altlığı dar ekranda sətrə keçir, "Done" kəsilmir.
+- Payments › Outstanding › "Overdue only" gecikmiş hissəli ödənişi olan bronları da göstərir (Instalment overdue linki DT-Q9VKEZD7-ni açır); xülasədə "past a due date (balance or instalment)".
+- Customers siyahısına "First booking" filtri (`first_booking_from/to`); New customers kartı ona keçir — kart və siyahı eyni sayı göstərir.
+- Sidebar altındakı "Active role view" bloku 256px.
+- Sahibkarın qərarı gözlənilir: Accountant üçün Customers "Limited", amma ödəniş alertlərində müştəri adları görünür (Payments "Allow").
+

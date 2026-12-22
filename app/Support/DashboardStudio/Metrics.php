@@ -120,7 +120,11 @@ class Metrics
         return TourDeparture::query()
             ->when($tours !== null, fn ($q) => $q->whereIn('tour_departures.tour_id', $tours))
             ->when($assigned !== null, fn ($q) => $q->whereIn('tour_departures.id', $assigned))
-            ->when($location, fn ($q) => $q->whereExists(fn ($s) => $s->from('tour_departure_pickup_point')->whereColumn('tour_departure_pickup_point.tour_departure_id', 'tour_departures.id')->where('pickup_point_id', $location)));
+            // A departure belongs to a departure point when it stops there or when someone booked from there
+            // (bookings are filtered by their own pickup point, so trip figures must match them).
+            ->when($location, fn ($q) => $q->where(fn ($w) => $w
+                ->whereExists(fn ($s) => $s->from('tour_departure_pickup_point')->whereColumn('tour_departure_pickup_point.tour_departure_id', 'tour_departures.id')->where('pickup_point_id', $location))
+                ->orWhereExists(fn ($s) => $s->from('bookings')->whereColumn('bookings.tour_departure_id', 'tour_departures.id')->where('bookings.pickup_point_id', $location)->where('bookings.status', '!=', 'cancelled'))));
     }
 
     /** Departures leaving in the next N days (the widget's "days", default 30), not cancelled or hidden. */
@@ -238,7 +242,7 @@ class Metrics
     {
         $n = DB::query()->fromSub(self::firstBookings($c), 'f')->whereBetween('first_at', [$c->fromUtc(), $c->toUtc()])->count();
 
-        return ['value' => $n, 'url' => self::url('customers.index', ['signup_from' => $c->fromDate(), 'signup_to' => $c->toDate(), 'sort' => 'newest'])];
+        return ['value' => $n, 'url' => self::url('customers.index', ['first_booking_from' => $c->fromDate(), 'first_booking_to' => $c->toDate(), 'sort' => 'newest'])];
     }
 
     private static function m_sales_returning_customers(Context $c): array

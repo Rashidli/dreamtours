@@ -112,7 +112,7 @@
           <span class="pay-amount">{{ money($owing->outstanding) }}</span>
         </a>
         <a class="pay-owed-row" href="{{ $tabUrl('outstanding', ['overdue' => 1]) }}">
-          <span><span class="d-block {{ $overdue->bookings_count ? 'text-danger' : '' }}">Of which overdue</span><span class="pay-sub">{{ $overdue->bookings_count }} {{ str('booking')->plural($overdue->bookings_count) }} past the balance due date</span></span>
+          <span><span class="d-block {{ $overdue->bookings_count ? 'text-danger' : '' }}">Of which overdue</span><span class="pay-sub">{{ $overdue->bookings_count }} {{ str('booking')->plural($overdue->bookings_count) }} past a due date (balance or instalment)</span></span>
           <span class="pay-amount {{ $overdue->bookings_count ? 'text-danger' : '' }}">{{ money($overdue->outstanding) }}</span>
         </a>
       </div>

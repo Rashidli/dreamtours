@@ -28,6 +28,7 @@
   if (request()->filled('destination')) $chips->push(['Trip to '.($destinations->firstWhere('id', (int) request('destination'))?->name ?? '#'.request('destination')), $without('destination')]);
   if (request()->filled('min_trips')) $chips->push(['At least '.request('min_trips').' '.Str::plural('trip', (int) request('min_trips')), $without('min_trips')]);
   if (request()->filled('min_spent')) $chips->push(['Paid at least CA$'.request('min_spent'), $without('min_spent')]);
+  if (request()->filled('first_booking_from') || request()->filled('first_booking_to')) $chips->push(['First booking '.(request('first_booking_from') ? 'from '.$date(request('first_booking_from')).' ' : '').(request('first_booking_to') ? 'to '.$date(request('first_booking_to')) : ''), $without('first_booking_from', 'first_booking_to')]);
   if (request()->filled('signup_from') || request()->filled('signup_to')) $chips->push(['Signed up '.(request('signup_from') ? 'from '.$date(request('signup_from')).' ' : '').(request('signup_to') ? 'to '.$date(request('signup_to')) : ''), $without('signup_from', 'signup_to')]);
   if (request()->filled('trip_from') || request()->filled('trip_to')) $chips->push(['Last trip '.(request('trip_from') ? 'from '.$date(request('trip_from')).' ' : '').(request('trip_to') ? 'to '.$date(request('trip_to')) : ''), $without('trip_from', 'trip_to')]);
   if (request()->filled('birthday_month') && (int) request('birthday_month') >= 1 && (int) request('birthday_month') <= 12) $chips->push(['Birthday in '.now()->startOfYear()->month((int) request('birthday_month'))->format('F'), $without('birthday_month')]);
@@ -67,6 +68,7 @@
 
 <div class="card tl-card"><div class="card-body p-0">
   <form id="customer-filters" method="get" action="{{ route('customers.index') }}">
+    @foreach (['first_booking_from', 'first_booking_to'] as $keep) @if (request()->filled($keep))<input type="hidden" name="{{ $keep }}" value="{{ request($keep) }}">@endif @endforeach
     {{-- View tabs (saved views): each keeps the search and the other filters. --}}
     <div class="tl-tabs-bar">
       <nav class="tl-tabs" aria-label="Customer views">

@@ -102,8 +102,18 @@ class PaymentReportController extends Controller
             ->when($f['trip_to'] ?? null, fn ($q, $date) => $q->where('tour_departures.departs_at', '<=', Carbon::parse($date, ActivityLogController::DISPLAY_TIMEZONE)->endOfDay()->utc()))
             ->when($f['due_from'] ?? null, fn ($q, $date) => $q->where('bookings.balance_due_date', '>=', $date))
             ->when($f['due_to'] ?? null, fn ($q, $date) => $q->where('bookings.balance_due_date', '<=', $date))
-            ->when($f['overdue'], fn ($q) => $q->where('bookings.balance_due_date', '<', $f['today']))
+            // Overdue: the balance due date has passed, or an instalment of the booking's plan is late.
+            ->when($f['overdue'], fn ($q) => $q->where(fn ($w) => $w->where('bookings.balance_due_date', '<', $f['today'])->orWhereIn('bookings.id', $this->lateInstalmentIds($f['today']))))
             ->when($f['q'] ?? null, fn ($q, $term) => $q->where(fn ($x) => $x->where('bookings.reference', 'like', "%{$term}%")->orWhereRaw("concat_ws(' ', bookings.first_name, bookings.last_name) like ?", ["%{$term}%"])->orWhere('bookings.email', 'like', "%{$term}%")));
+    }
+
+    /** Bookings on an instalment plan with at least one instalment past due and unpaid. */
+    private function lateInstalmentIds(string $today): array
+    {
+        return Booking::query()->where('status', '!=', 'cancelled')->where('outstanding_amount', '>', 0)->whereNotNull('payment_plan')
+            ->get(['id', 'amount_paid', 'outstanding_amount', 'payment_plan', 'balance_due_date'])
+            ->filter(fn (Booking $b) => \App\Support\DashboardStudio\Metrics::schedule($b, $today)['overdue'] > 0)
+            ->pluck('id')->all() ?: [0];
     }
 
     private const OWING_SUMS = 'count(*) as bookings_count, coalesce(sum(bookings.total_amount - bookings.discount_amount), 0) as due, coalesce(sum(bookings.amount_paid), 0) as paid, coalesce(sum(bookings.outstanding_amount), 0) as outstanding';

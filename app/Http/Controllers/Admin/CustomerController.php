@@ -179,6 +179,7 @@ class CustomerController extends Controller
             'marketing' => ['nullable', Rule::in(['eligible', 'not_eligible'])],
             'birthday_month' => ['nullable', 'integer', 'between:1,12'],
             'signup_from' => ['nullable', 'date'], 'signup_to' => ['nullable', 'date'],
+            'first_booking_from' => ['nullable', 'date'], 'first_booking_to' => ['nullable', 'date'],
             'trip_from' => ['nullable', 'date'], 'trip_to' => ['nullable', 'date'],
             'min_trips' => ['nullable', 'integer', 'min:0'],
             'min_spent' => ['nullable', 'numeric', 'min:0'],
@@ -206,6 +207,11 @@ class CustomerController extends Controller
             ->when(($d['marketing'] ?? null) === 'eligible', fn ($q) => $q->marketingEligible())
             ->when(($d['marketing'] ?? null) === 'not_eligible', fn ($q) => $q->whereNotIn('customers.id', Customer::marketingEligible()->select('id')))
             ->when(($d['birthday_month'] ?? null) && $r->user()->can('view-customer-birthdays'), fn ($q) => $q->whereMonth('date_of_birth', $d['birthday_month']))
+            // "New customers" on the dashboard: their first booking falls in these Toronto dates.
+            ->when(($d['first_booking_from'] ?? null) || ($d['first_booking_to'] ?? null), fn ($q) => $q->whereIn('customers.id', \App\Models\Booking::query()->whereNotNull('customer_id')->groupBy('customer_id')
+                ->when($d['first_booking_from'] ?? null, fn ($b, $from) => $b->havingRaw('min(created_at) >= ?', [\Illuminate\Support\Carbon::parse($from, \App\Support\TripTime::tz())->startOfDay()->utc()->format('Y-m-d H:i:s')]))
+                ->when($d['first_booking_to'] ?? null, fn ($b, $to) => $b->havingRaw('min(created_at) <= ?', [\Illuminate\Support\Carbon::parse($to, \App\Support\TripTime::tz())->endOfDay()->utc()->format('Y-m-d H:i:s')]))
+                ->select('customer_id')))
             ->when($d['signup_from'] ?? null, fn ($q, $date) => $q->whereDate('customers.created_at', '>=', $date))
             ->when($d['signup_to'] ?? null, fn ($q, $date) => $q->whereDate('customers.created_at', '<=', $date))
             ->when($d['trip_from'] ?? null, fn ($q, $date) => $q->having('last_trip_at', '>=', $date))
