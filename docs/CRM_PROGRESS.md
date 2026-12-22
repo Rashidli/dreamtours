@@ -516,5 +516,5 @@ Hesabat: `/root/uploads/qa-report.pdf`.
 - Payments › Outstanding › "Overdue only" gecikmiş hissəli ödənişi olan bronları da göstərir (Instalment overdue linki DT-Q9VKEZD7-ni açır); xülasədə "past a due date (balance or instalment)".
 - Customers siyahısına "First booking" filtri (`first_booking_from/to`); New customers kartı ona keçir — kart və siyahı eyni sayı göstərir.
 - Sidebar altındakı "Active role view" bloku 256px.
-- Sahibkarın qərarı gözlənilir: Accountant üçün Customers "Limited", amma ödəniş alertlərində müştəri adları görünür (Payments "Allow").
+- Sahibkarın qərarı (2026-12-22): Accountant ödəniş alertlərində müştəri adlarını görür — kimin borcu olduğunu bilməlidir (Payments "Allow" Customers "Limited"-dən üstündür bu yerdə). Dəyişiklik yoxdur.
 
