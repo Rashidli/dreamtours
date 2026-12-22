@@ -518,3 +518,14 @@ Hesabat: `/root/uploads/qa-report.pdf`.
 - Sidebar altındakı "Active role view" bloku 256px.
 - Sahibkarın qərarı (2026-12-22): Accountant ödəniş alertlərində müştəri adlarını görür — kimin borcu olduğunu bilməlidir (Payments "Allow" Customers "Limited"-dən üstündür bu yerdə). Dəyişiklik yoxdur.
 
+
+### Bütün admin panel üçün qaranlıq rejim, staging-də hazırdır (2026-12-22)
+- **Seçim hər işçinin özünə aiddir.** `users.admin_theme` sütunu saxlayır: light, dark və ya system (cihaz necədirsə). Migrasiya: `2026_12_22_000003`, əlavə sütundur, heç nə silmir. Seçmək üçün yuxarı zolaqdakı ay/günəş düyməsinə basın: Light / Dark / Same as this device. Saxlanma `POST admin/appearance` (`admin.appearance`) ilə olur. Səhifə serverdən artıq düzgün rənglə gəlir, ağ "yanıb-sönmə" olmur.
+- **Dashboard da eyni seçimə tabedir.** General tabındakı "Appearance" artıq dashboard-un yox, şəxsi seçimin ayarıdır. Köhnə `settings.appearance` dəyəri istifadə olunmur.
+- **Fayllar.** Rəngləri `tools/admin-dark/build.py` generatoru yaradır:
+  - `admin-dark-bootstrap.css` və `admin-dark-app.css`: şablonun qaranlıq faylları, DreamTour neytral tünd rənglərinə çevrilib.
+  - `admin-dark.css`: bütün `admin-*.css` modul fayllarının qaranlıq qarşılığı (`html.admin-dark` altında), sonunda isə əl ilə yazılmış `tools/admin-dark/base.css`.
+  - **Hər hansı `admin-*.css` dəyişəndə `python3 -I tools/admin-dark/build.py` yenidən işlədilməlidir.**
+- **Brauzerdə yoxlanılıb.** Qaranlıq rejimdə: Bookings, booking detalı, New booking, Customers, müştəri detalı, Leads, lid detalı, Payments, Finance, Tours, tur forması, Messages, Settings, Vehicles, Passengers, Dashboard; mobil 390px. Rejimi işıqlıya qaytaranda heç nə dəyişmir.
+- **Testlər.** `AdminAppearanceTest` (3 test). Tam dəst: 375 keçdi, 12 köhnə uğursuz test olduğu kimi qalır.
+- **Production üçün.** 1 yeni migrasiya, cron lazım deyil.

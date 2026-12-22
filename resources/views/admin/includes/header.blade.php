@@ -1,5 +1,6 @@
+@php $adminTheme = \App\Http\Controllers\Admin\AppearanceController::current(); @endphp
 <!doctype html>
-<html lang="en">
+<html lang="en" class="{{ $adminTheme === 'dark' ? 'admin-dark' : '' }}" data-admin-theme="{{ $adminTheme }}">
 
 <head>
 
@@ -20,11 +21,15 @@
     <link href="{{asset('assets/css/icons.min.css')}}" rel="stylesheet" type="text/css"/>
     <!-- App Css-->
     <link href="{{asset('assets/css/app.min.css')}}" id="app-style" rel="stylesheet" type="text/css"/>
+    @php $darkMedia = ['dark' => 'all', 'system' => '(prefers-color-scheme: dark)'][$adminTheme] ?? 'not all'; @endphp
+    {{-- Dark appearance (Appearance switch in the top bar): the template's dark CSS in DreamTour colours, see tools/admin-dark/build.py. --}}
+    <link href="{{ asset('assets/css/admin-dark-app.css') }}?v={{ @filemtime(public_path('assets/css/admin-dark-app.css')) }}" id="admin-dark-app" data-dark-media rel="stylesheet" type="text/css" media="{{ $darkMedia }}"/>
     <link href="{{ asset('assets/css/admin-crm.css') }}?v={{ @filemtime(public_path('assets/css/admin-crm.css')) }}" rel="stylesheet" type="text/css"/>
     <link href="{{asset('assets/libs/dropzone/min/dropzone.min.css')}}" id="app-style" rel="stylesheet"
           type="text/css"/>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/min/dropzone.min.css">
     <link href="{{asset('assets/css/bootstrap.min.css')}}" id="bootstrap-style" rel="stylesheet" type="text/css"/>
+    <link href="{{ asset('assets/css/admin-dark-bootstrap.css') }}?v={{ @filemtime(public_path('assets/css/admin-dark-bootstrap.css')) }}" id="admin-dark-bootstrap" data-dark-media rel="stylesheet" type="text/css" media="{{ $darkMedia }}"/>
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
     <link href="{{asset('assets/css/brand.css')}}?v={{ filemtime(public_path('assets/css/brand.css')) }}" rel="stylesheet" type="text/css"/>
@@ -32,6 +37,32 @@
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="{{ asset('assets/css/admin-ui.css') }}?v={{ @filemtime(public_path('assets/css/admin-ui.css')) }}" rel="stylesheet" type="text/css"/>
+    <link href="{{ asset('assets/css/admin-dark.css') }}?v={{ @filemtime(public_path('assets/css/admin-dark.css')) }}" rel="stylesheet" type="text/css"/>
+    <script>
+    /* Admin appearance: light, dark or system. Applied before the page paints, switchable from the top bar. */
+    (function () {
+      var root = document.documentElement, mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      function apply(theme) {
+        var dark = theme === 'dark' || (theme === 'system' && mq && mq.matches);
+        root.classList.toggle('admin-dark', dark);
+        root.setAttribute('data-admin-theme', theme);
+        document.querySelectorAll('link[data-dark-media]').forEach(function (l) { l.media = dark ? 'all' : 'not all'; });
+        document.dispatchEvent(new CustomEvent('admin-theme', { detail: { theme: theme, dark: dark } }));
+      }
+      apply(root.getAttribute('data-admin-theme') || 'light');
+      if (mq && mq.addEventListener) mq.addEventListener('change', function () { if (root.getAttribute('data-admin-theme') === 'system') apply('system'); });
+      window.adminTheme = {
+        get: function () { return root.getAttribute('data-admin-theme') || 'light'; },
+        isDark: function () { return root.classList.contains('admin-dark'); },
+        set: function (theme) {
+          apply(theme);
+          var token = document.querySelector('meta[name="csrf-token"]');
+          return fetch(@json(route('admin.appearance')), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token ? token.content : '' }, body: JSON.stringify({ theme: theme }) });
+        },
+        toggle: function () { return this.set(this.isDark() ? 'light' : 'dark'); }
+      };
+    })();
+    </script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <meta name="csrf-token" content="{{ csrf_token() }}">
 </head>
@@ -107,6 +138,17 @@
                   \App\Support\Alerts::sweepIfDue();
                   $alertCount = \App\Models\StaffAlert::visibleTo(auth()->user())->open()->count();
                 @endphp
+                <div class="dropdown d-inline-block">
+                    <button type="button" class="btn header-item noti-icon admin-theme-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Appearance" title="Appearance: light or dark">
+                        <i class="ri-moon-line"></i><i class="ri-sun-line"></i>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end admin-theme-menu">
+                        <h6 class="dropdown-header">Appearance</h6>
+                        @foreach (['light' => ['ri-sun-line', 'Light'], 'dark' => ['ri-moon-line', 'Dark'], 'system' => ['ri-computer-line', 'Same as this device']] as $key => [$icon, $label])
+                        <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-admin-theme-choice="{{ $key }}" onclick="window.adminTheme.set('{{ $key }}')"><i class="{{ $icon }}"></i> {{ $label }} <i class="ri-check-line ms-auto admin-theme-check"></i></button>
+                        @endforeach
+                    </div>
+                </div>
                 <div class="dropdown d-inline-block" id="alerts-bell">
                     <button type="button" class="btn header-item noti-icon waves-effect" id="page-header-alerts" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Alerts ({{ $alertCount }} open)">
                         <i class="ri-notification-3-line"></i>

@@ -24,7 +24,7 @@
       </div>
       <div class="ds-actions">
         <button type="button" class="ds-icon-btn" x-bind:class="{ 'is-on': s.hide_money }" x-show="boot.can.money" x-on:click="s.hide_money = !s.hide_money" x-bind:aria-pressed="s.hide_money" x-bind:title="s.hide_money ? 'Show amounts' : 'Hide financial amounts (privacy mode)'"><i x-bind:class="s.hide_money ? 'ri-eye-off-line' : 'ri-eye-line'"></i><span class="visually-hidden">Hide financial amounts</span></button>
-        <button type="button" class="ds-icon-btn" x-on:click="s.appearance = dark ? 'light' : 'dark'" x-bind:title="dark ? 'Light mode' : 'Dark mode'"><i x-bind:class="dark ? 'ri-sun-line' : 'ri-moon-line'"></i><span class="visually-hidden">Toggle dark mode</span></button>
+        <button type="button" class="ds-icon-btn" x-on:click="setTheme(dark ? 'light' : 'dark')" x-bind:title="dark ? 'Light mode' : 'Dark mode'"><i x-bind:class="dark ? 'ri-sun-line' : 'ri-moon-line'"></i><span class="visually-hidden">Toggle dark mode</span></button>
         <button type="button" class="ds-icon-btn" x-on:click="query(true)" title="Refresh figures"><i class="ri-refresh-line" x-bind:class="{ 'ri-spin': loading }"></i><span class="visually-hidden">Refresh</span></button>
         <a class="ds-icon-btn" href="{{ route('home.classic') }}" title="Classic view: the earlier fixed dashboard"><i class="ri-layout-2-line"></i><span class="visually-hidden">Classic view</span></a>
         <button type="button" class="ds-btn" x-on:click="exportCsv()" title="Download the figures on screen as a spreadsheet (CSV)"><i class="ri-download-2-line"></i> Export</button>
@@ -292,11 +292,11 @@
         </template>
         <div class="ds-box">
           <h3 class="ds-box-title"><i class="ri-palette-line"></i> Appearance &amp; display</h3>
-          <label class="ds-label">Dashboard appearance</label>
+          <label class="ds-label">Appearance <span style="font-weight:500;color:var(--ds-muted)">· yours, on every admin page</span></label>
           <div class="ds-seg" style="margin-bottom:12px">
-            <button type="button" x-bind:class="{ 'is-on': s.appearance === 'light' }" x-on:click="s.appearance = 'light'">Light</button>
-            <button type="button" x-bind:class="{ 'is-on': s.appearance === 'dark' }" x-on:click="s.appearance = 'dark'">Dark</button>
-            <button type="button" x-bind:class="{ 'is-on': s.appearance === 'system' }" x-on:click="s.appearance = 'system'">System</button>
+            <button type="button" x-bind:class="{ 'is-on': adminTheme === 'light' }" x-on:click="setTheme('light')">Light</button>
+            <button type="button" x-bind:class="{ 'is-on': adminTheme === 'dark' }" x-on:click="setTheme('dark')">Dark</button>
+            <button type="button" x-bind:class="{ 'is-on': adminTheme === 'system' }" x-on:click="setTheme('system')">Same as device</button>
           </div>
           <label class="ds-switch-row"><span class="txt"><strong>Compact mode</strong><span>Tighter cards, more on screen</span></span><span class="ds-switch"><input type="checkbox" x-model="s.compact"><span></span></span></label>
           <label class="ds-switch-row" x-show="boot.can.money"><span class="txt"><strong>Hide financial amounts</strong><span>Shows •••• instead of money (for screen sharing)</span></span><span class="ds-switch"><input type="checkbox" x-model="s.hide_money"><span></span></span></label>

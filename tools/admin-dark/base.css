@@ -1,0 +1,129 @@
+/* Hand-written part of the admin dark theme. Palette: page #0F1115, surface #171A21, raised #1E222B,
+   input #12151B, border #2A2F3A, text #E5E7EB / #CBD5E1, muted #A3ACBA, brand #F1267B. */
+html.admin-dark { --ui-link: #60A5FA; }
+html.admin-dark a:hover { color: #93C5FD; }
+html.admin-dark, html.admin-dark body { background: #0F1115 !important; color: #CBD5E1; }
+html.admin-dark .main-content, html.admin-dark .page-content, html.admin-dark #layout-wrapper { background: #0F1115 !important; }
+html.admin-dark h1, html.admin-dark h2, html.admin-dark h3, html.admin-dark h4, html.admin-dark h5, html.admin-dark h6,
+html.admin-dark .h1, html.admin-dark .h2, html.admin-dark .h3, html.admin-dark .h4, html.admin-dark .h5, html.admin-dark .h6,
+html.admin-dark strong, html.admin-dark b, html.admin-dark .fw-bold, html.admin-dark .fw-semibold, html.admin-dark label, html.admin-dark .form-label { color: #E5E7EB; }
+html.admin-dark .text-muted, html.admin-dark .text-secondary, html.admin-dark small, html.admin-dark .small, html.admin-dark .form-text { color: #A3ACBA !important; }
+html.admin-dark .text-dark, html.admin-dark .text-black, html.admin-dark .text-body { color: #E5E7EB !important; }
+html.admin-dark .bg-white, html.admin-dark .bg-body { background-color: #171A21 !important; }
+html.admin-dark .bg-light { background-color: #1E222B !important; }
+html.admin-dark .border, html.admin-dark .border-top, html.admin-dark .border-bottom, html.admin-dark .border-start, html.admin-dark .border-end, html.admin-dark hr { border-color: #2A2F3A !important; }
+html.admin-dark hr { opacity: 1; background-color: #2A2F3A; }
+html.admin-dark ::selection { background: rgba(241, 38, 123, .35); color: #fff; }
+
+/* Top bar (search, notifications, user) */
+html.admin-dark #page-topbar { background: #14161B !important; border-bottom: 1px solid #222630 !important; box-shadow: none !important; }
+html.admin-dark #page-topbar .header-item, html.admin-dark #page-topbar .header-item i, html.admin-dark #page-topbar .noti-icon i,
+html.admin-dark #page-topbar .admin-user-name, html.admin-dark #page-topbar button { color: #CBD5E1 !important; }
+html.admin-dark #page-topbar input, html.admin-dark #page-topbar .form-control { background: #1A1D24 !important; color: #E5E7EB !important; border-color: #222630 !important; }
+html.admin-dark #page-topbar input::placeholder { color: #64748B !important; }
+html.admin-dark .footer { background: #0F1115 !important; color: #8E97A5; border-top: 1px solid #1E222B; box-shadow: none; }
+
+/* Surfaces */
+html.admin-dark .card, html.admin-dark .modal-content, html.admin-dark .offcanvas, html.admin-dark .dropdown-menu, html.admin-dark .popover,
+html.admin-dark .list-group-item, html.admin-dark .accordion-item, html.admin-dark .toast { background-color: #171A21 !important; color: #CBD5E1; border-color: #2A2F3A !important; }
+html.admin-dark .card-header, html.admin-dark .card-footer, html.admin-dark .modal-header, html.admin-dark .modal-footer,
+html.admin-dark .offcanvas-header, html.admin-dark .accordion-button { background-color: transparent; border-color: #2A2F3A !important; color: #E5E7EB; }
+html.admin-dark .accordion-button:not(.collapsed) { background-color: #1E222B; color: #E5E7EB; box-shadow: none; }
+html.admin-dark .card { box-shadow: 0 1px 2px rgba(0, 0, 0, .4) !important; }
+html.admin-dark .modal-backdrop.show { opacity: .7; }
+html.admin-dark .dropdown-item { color: #CBD5E1; }
+html.admin-dark .dropdown-item:hover, html.admin-dark .dropdown-item:focus { background-color: #1E222B; color: #fff; }
+html.admin-dark .dropdown-divider { border-color: #2A2F3A; }
+html.admin-dark .list-group-item-action:hover { background-color: #1E222B !important; }
+html.admin-dark .btn-close { filter: invert(1) grayscale(1) brightness(1.6); }
+
+/* Tables */
+html.admin-dark .table { --bs-table-color: #CBD5E1; --bs-table-bg: transparent; --bs-table-striped-bg: rgba(255, 255, 255, .025); --bs-table-hover-bg: rgba(255, 255, 255, .04); --bs-table-hover-color: #E5E7EB; color: #CBD5E1; border-color: #2A2F3A; }
+html.admin-dark .table > :not(caption) > * > * { border-bottom-color: #2A2F3A; color: inherit; }
+html.admin-dark .table thead th, html.admin-dark .table-light, html.admin-dark .table-light > * > *, html.admin-dark thead.table-light th { background-color: #1A1D24 !important; color: #A3ACBA !important; border-color: #2A2F3A !important; }
+html.admin-dark .table-active, html.admin-dark .table-active > * { --bs-table-accent-bg: #1E222B; background-color: #1E222B !important; }
+
+/* Forms */
+html.admin-dark .form-control, html.admin-dark .form-select, html.admin-dark textarea, html.admin-dark select, html.admin-dark input[type="text"], html.admin-dark input[type="email"],
+html.admin-dark input[type="number"], html.admin-dark input[type="search"], html.admin-dark input[type="date"], html.admin-dark input[type="time"], html.admin-dark input[type="datetime-local"],
+html.admin-dark input[type="tel"], html.admin-dark input[type="url"], html.admin-dark input[type="password"] { background-color: #12151B !important; color: #E5E7EB !important; border-color: #2A2F3A !important; }
+html.admin-dark .form-control::placeholder, html.admin-dark textarea::placeholder, html.admin-dark input::placeholder { color: #6B7483 !important; }
+html.admin-dark .form-control:focus, html.admin-dark .form-select:focus { border-color: #F1267B !important; box-shadow: 0 0 0 .2rem rgba(241, 38, 123, .2) !important; }
+html.admin-dark .form-control:disabled, html.admin-dark .form-control[readonly], html.admin-dark .form-select:disabled { background-color: #1A1D24 !important; color: #8E97A5 !important; }
+html.admin-dark .form-select { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23A3ACBA' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") !important; }
+html.admin-dark .input-group-text { background-color: #1E222B !important; color: #A3ACBA !important; border-color: #2A2F3A !important; }
+html.admin-dark .form-check-input { background-color: #12151B; border-color: #3B414D; }
+html.admin-dark .form-check-input:checked { background-color: #F1267B; border-color: #F1267B; }
+html.admin-dark .form-switch .form-check-input:not(:checked) { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%236B7483'/%3e%3c/svg%3e"); }
+html.admin-dark .form-range::-webkit-slider-runnable-track { background-color: #2A2F3A; }
+
+/* Buttons that were white / light */
+html.admin-dark .btn-light, html.admin-dark .btn-white, html.admin-dark .btn-outline-light, html.admin-dark .btn-outline-secondary, html.admin-dark .btn-outline-dark {
+  background-color: #1E222B !important; color: #E5E7EB !important; border-color: #2E3340 !important; }
+html.admin-dark .btn-light:hover, html.admin-dark .btn-white:hover, html.admin-dark .btn-outline-light:hover, html.admin-dark .btn-outline-secondary:hover, html.admin-dark .btn-outline-dark:hover,
+html.admin-dark .btn-light.active, html.admin-dark .btn-check:checked + .btn-light, html.admin-dark .btn-check:checked + .btn-outline-secondary { background-color: #2A2F3A !important; color: #fff !important; border-color: #3B414D !important; }
+/* The ink primary button turns light in the dark theme, with dark text. */
+html.admin-dark .btn-primary, html.admin-dark .btn-dark { color: #111318 !important; }
+html.admin-dark .btn-primary i, html.admin-dark .btn-dark i { color: #111318 !important; }
+html.admin-dark .btn-primary:hover, html.admin-dark .btn-primary:focus, html.admin-dark .btn-dark:hover { background: #FFFFFF !important; color: #111318 !important; }
+html.admin-dark .btn-primary:disabled, html.admin-dark .btn-primary.disabled { opacity: .55; }
+html.admin-dark .btn-link { color: #F472B6; }
+
+/* Navigation */
+html.admin-dark .nav-tabs { border-color: #2A2F3A; }
+html.admin-dark .nav-tabs .nav-link { color: #A3ACBA; }
+html.admin-dark .nav-tabs .nav-link:hover { border-color: transparent; color: #E5E7EB; }
+html.admin-dark .nav-tabs .nav-link.active, html.admin-dark .nav-tabs .nav-item.show .nav-link { background-color: #171A21; color: #fff; border-color: #2A2F3A #2A2F3A #171A21; }
+html.admin-dark .nav-pills .nav-link:not(.active) { color: #A3ACBA; }
+html.admin-dark .page-link { background-color: #171A21; border-color: #2A2F3A; color: #CBD5E1; }
+html.admin-dark .page-link:hover { background-color: #1E222B; color: #fff; }
+html.admin-dark .page-item.active .page-link { background-color: #F1267B; border-color: #F1267B; color: #fff; }
+html.admin-dark .page-item.disabled .page-link { background-color: #14161B; color: #555C69; }
+html.admin-dark .breadcrumb-item, html.admin-dark .breadcrumb-item.active { color: #8E97A5; }
+
+/* Feedback */
+html.admin-dark .badge.bg-light, html.admin-dark .badge.text-bg-light { background-color: #2A2F3A !important; color: #E5E7EB !important; }
+html.admin-dark .progress { background-color: #2A2F3A; }
+html.admin-dark .alert-light, html.admin-dark .alert-secondary { background-color: #1E222B; color: #CBD5E1; border-color: #2A2F3A; }
+html.admin-dark .alert-info { background-color: rgba(59, 130, 246, .12); color: #93C5FD; border-color: rgba(59, 130, 246, .3); }
+html.admin-dark .alert-success { background-color: rgba(16, 185, 129, .12); color: #6EE7B7; border-color: rgba(16, 185, 129, .3); }
+html.admin-dark .alert-warning { background-color: rgba(245, 158, 11, .12); color: #FCD34D; border-color: rgba(245, 158, 11, .3); }
+html.admin-dark .alert-danger { background-color: rgba(225, 29, 72, .12); color: #FDA4AF; border-color: rgba(225, 29, 72, .3); }
+html.admin-dark .tooltip-inner { background-color: #E5E7EB; color: #111318; }
+
+/* select2 (Bootstrap 5 theme) */
+html.admin-dark .select2-container--bootstrap-5 .select2-selection, html.admin-dark .select2-container--default .select2-selection--single,
+html.admin-dark .select2-container--default .select2-selection--multiple { background-color: #12151B !important; border-color: #2A2F3A !important; color: #E5E7EB !important; }
+html.admin-dark .select2-container .select2-selection__rendered { color: #E5E7EB !important; }
+html.admin-dark .select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__rendered .select2-selection__choice,
+html.admin-dark .select2-container--default .select2-selection--multiple .select2-selection__choice { background-color: #1E222B !important; border-color: #2E3340 !important; color: #E5E7EB !important; }
+html.admin-dark .select2-dropdown, html.admin-dark .select2-container--bootstrap-5 .select2-dropdown { background-color: #171A21 !important; border-color: #2A2F3A !important; color: #CBD5E1; }
+html.admin-dark .select2-search__field { background-color: #12151B !important; color: #E5E7EB !important; border-color: #2A2F3A !important; }
+html.admin-dark .select2-results__option { color: #CBD5E1; }
+html.admin-dark .select2-results__option--highlighted, html.admin-dark .select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option.select2-results__option--highlighted { background-color: #2A2F3A !important; color: #fff !important; }
+html.admin-dark .select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option.select2-results__option--selected { background-color: #F1267B !important; color: #fff !important; }
+
+/* Dropzone, editors, calendars */
+html.admin-dark .dropzone { background: #12151B !important; border-color: #2E3340 !important; color: #A3ACBA; }
+html.admin-dark .note-editor, html.admin-dark .note-toolbar, html.admin-dark .ql-toolbar, html.admin-dark .ql-container { background-color: #12151B !important; border-color: #2A2F3A !important; color: #E5E7EB; }
+html.admin-dark .ql-snow .ql-stroke { stroke: #CBD5E1; } html.admin-dark .ql-snow .ql-fill { fill: #CBD5E1; } html.admin-dark .ql-snow .ql-picker { color: #CBD5E1; }
+html.admin-dark .fc, html.admin-dark .fc-theme-standard td, html.admin-dark .fc-theme-standard th, html.admin-dark .fc-theme-standard .fc-scrollgrid { border-color: #2A2F3A !important; }
+html.admin-dark .fc .fc-daygrid-day.fc-day-today { background-color: rgba(241, 38, 123, .08); }
+
+/* Scrollbars */
+html.admin-dark * { scrollbar-color: #343A46 transparent; }
+html.admin-dark ::-webkit-scrollbar-thumb { background-color: #343A46; border-radius: 8px; }
+html.admin-dark ::-webkit-scrollbar-track { background: transparent; }
+
+/* Images and maps keep their own colours; white logos on cards get a soft plate */
+html.admin-dark img { color-scheme: normal; }
+
+/* The theme switch in the top bar */
+.admin-theme-toggle .ri-sun-line { display: none; }
+html.admin-dark .admin-theme-toggle .ri-sun-line { display: inline-block; }
+html.admin-dark .admin-theme-toggle .ri-moon-line { display: none; }
+.admin-theme-menu .admin-theme-check { visibility: hidden; color: #F1267B; }
+html[data-admin-theme="light"] .admin-theme-menu [data-admin-theme-choice="light"] .admin-theme-check,
+html[data-admin-theme="dark"] .admin-theme-menu [data-admin-theme-choice="dark"] .admin-theme-check,
+html[data-admin-theme="system"] .admin-theme-menu [data-admin-theme-choice="system"] .admin-theme-check { visibility: visible; }
+#page-topbar .admin-theme-toggle[aria-expanded="true"] { background: rgba(127, 127, 127, .14) !important; }

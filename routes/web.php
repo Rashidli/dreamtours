@@ -129,6 +129,7 @@ Route::prefix('admin')->group(function () {
             Route::get('{dashboard}/versions', 'versions')->whereNumber('dashboard')->name('versions');
             Route::post('{dashboard}/versions/{version}/restore', 'restoreVersion')->whereNumber(['dashboard', 'version'])->name('versions.restore');
         });
+        Route::post('appearance', [\App\Http\Controllers\Admin\AppearanceController::class, 'update'])->middleware('throttle:30,1')->name('admin.appearance');
         Route::get('security', [\App\Http\Controllers\Admin\TwoFactorController::class, 'manage'])->name('security.manage');
         Route::post('security/recovery-codes', [\App\Http\Controllers\Admin\TwoFactorController::class, 'newCodes'])->name('security.codes');
         Route::post('security/disable', [\App\Http\Controllers\Admin\TwoFactorController::class, 'disable'])->name('security.disable');

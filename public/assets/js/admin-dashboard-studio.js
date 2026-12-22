@@ -61,7 +61,7 @@
       checking: false,
       dragRef: null, dropRef: null, dropSection: null,
       seq: 0, timer: null, refreshTimer: null, controller: null, systemDark: false,
-      undoStack: [], undoLast: null, undoAt: 0, undoing: false,
+      undoStack: [], undoLast: null, undoAt: 0, undoing: false, adminTheme: 'light', adminDark: false,
       versions: null, versionsLoading: false,
 
       init() {
@@ -90,10 +90,10 @@
         let rt;
         window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { this.vw++; }, 120); });
         this.$watch('dash.settings.hide_money', () => this.query(true));
-        // The top bar and the page behind the dashboard follow its light / dark appearance.
-        const paintBody = () => document.body.classList.toggle('ds-body-dark', this.dark);
-        paintBody();
-        this.$watch('dark', paintBody);
+        // Appearance is each person's admin-wide choice (top bar switch); the dashboard follows it.
+        this.adminTheme = window.adminTheme ? window.adminTheme.get() : 'light';
+        this.adminDark = window.adminTheme ? window.adminTheme.isDark() : false;
+        document.addEventListener('admin-theme', (e) => { this.adminTheme = e.detail.theme; this.adminDark = e.detail.dark; setTimeout(() => { this.vw++; }, 50); });
         // Undo: every change to the layout is remembered (quick typing counts as one step).
         this.undoLast = JSON.stringify(this.dash);
         this.$watch('dash', () => this.trackUndo());
@@ -154,7 +154,8 @@
       // ── State helpers ─────────────────────────────────────────────────────────────────────
       get s() { return this.dash.settings; },
       get dirty() { return JSON.stringify(this.dash) !== this.savedJson; },
-      get dark() { return this.s.appearance === 'dark' || (this.s.appearance === 'system' && this.systemDark); },
+      get dark() { return this.adminDark; },
+      setTheme(theme) { if (window.adminTheme) window.adminTheme.set(theme); },
       get rootClass() { return { 'ds-dark': this.dark, 'ds-compact': this.s.compact, 'settings-open': this.ui.panel, 'is-editing': this.ui.edit }; },
       get locked() { return !!this.s.layout_locked; },
       get canEdit() { return !!this.dash.editable && !this.boot.preview; },
