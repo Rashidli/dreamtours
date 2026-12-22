@@ -430,3 +430,7 @@ Brief: "Tour settings and website registration" (7 kateqoriya, otellər, otaq tu
 - Instalment: `App\Support\InstalmentPlan` (server) = `app.js instalmentPlan` (brauzer), eyni hesab; submit-də imza (`payment_plan_seen`) yoxlanır. `payment_choice` = `instalment`. Plan emaili `App\Mail\InstalmentPlan`, `BookingMail::confirmed()` → bir dəfə. Email preview: `instalment-plan`.
 - Tur səhifəsi: "Your cruise" və "Hotels & flights" bölmələri (`front.partials.tour-stay-and-travel`).
 - Testlər: `tests/Feature/TourSettingsBriefTest.php` (brief-in qəbul yoxlamaları), tam dəst 12 baseline uğursuzluq (yeni yox).
+
+## 10. Fərdiləşdirilən dashboard (sənədlər 2026-12-22) — YALNIZ SAXLANILIB, iş başlamayıb
+
+Sahibkarın iki dizayn sənədi: `docs/Customizable-Dashboard-Implementation-Guide.md` (əsas mənbə: 8 tablı Settings Studio, 96 widget, layout, 17 alert qaydası, 18 quick action, 12 qrafik şablonu, 9 hazır dashboard, 5 rol × 10 sahə icazə matrisi) və `docs/Customizable-Dashboard-Starter-Code.md` (yalnız nümunə kod; Node/React/PostgreSQL üçündür, bizim Laravel/MySQL/Blade-ə köçürülmür, yenidən yazılır). Hər iki faylın əvvəlində developer qeydləri var: starter kodda xətalar, iki sənəd arasındakı ziddiyyətlər (guide üstündür), sahibkara suallar. Google Sites-dakı interaktiv nümunə `docs/dashboard-prototype/` qovluğunda (HTML + skrinşotlar). İstifadəçi "başla" deməyincə işə başlanmır.
