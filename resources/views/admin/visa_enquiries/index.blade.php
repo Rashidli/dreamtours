@@ -35,7 +35,7 @@
         <tr>
           <td>
             <a href="{{ route('visa-enquiries.show', $e) }}" class="fw-semibold text-body">{{ $e->full_name }}</a>
-            <div class="cat-sub">{{ $e->reference }} · {{ $e->created_at->format('M j, Y g:i A') }}</div>
+            <div class="cat-sub">{{ $e->reference }} · {{ $e->created_at->timezone(\App\Support\TripTime::tz())->format('M j, Y g:i A') }}</div>
           </td>
           <td>
             <div class="cat-contact">
@@ -72,7 +72,7 @@
 
 @foreach($enquiries as $e)
   <div class="modal fade" id="visa-enquiry-{{ $e->id }}" tabindex="-1" aria-labelledby="visa-enquiry-{{ $e->id }}-title" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"><div class="modal-content">
-    <div class="modal-header"><div><h5 class="modal-title" id="visa-enquiry-{{ $e->id }}-title">{{ $e->full_name }} <span class="badge bg-{{ $tones[$e->status] ?? 'secondary' }} bg-opacity-10 text-{{ $tones[$e->status] ?? 'secondary' }} align-middle ms-1">{{ \App\Models\VisaEnquiry::STATUSES[$e->status] ?? $e->status }}</span></h5><div class="cat-sub">{{ $e->reference }} · received {{ $e->created_at->format('D, M j, Y g:i A') }}</div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-header"><div><h5 class="modal-title" id="visa-enquiry-{{ $e->id }}-title">{{ $e->full_name }} <span class="badge bg-{{ $tones[$e->status] ?? 'secondary' }} bg-opacity-10 text-{{ $tones[$e->status] ?? 'secondary' }} align-middle ms-1">{{ \App\Models\VisaEnquiry::STATUSES[$e->status] ?? $e->status }}</span></h5><div class="cat-sub">{{ $e->reference }} · received {{ $e->created_at->timezone(\App\Support\TripTime::tz())->format('D, M j, Y g:i A') }}</div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
     <div class="modal-body">
       <div class="cat-quick mb-3">
         @if($e->phone)<a class="btn btn-light" href="tel:{{ $tel($e->phone) }}"><i class="ri-phone-line"></i> Call</a><a class="btn btn-light" href="https://wa.me/{{ $wa($e->phone) }}" target="_blank" rel="noopener"><i class="ri-whatsapp-line cat-wa"></i> WhatsApp</a>@endif

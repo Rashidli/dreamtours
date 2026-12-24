@@ -15,7 +15,7 @@
         <td>@if($doc->is_published)<span class="badge bg-success">Published</span>@else<span class="badge bg-secondary">Hidden</span>@endif</td>
         <td class="d-none d-md-table-cell">{{ $doc->show_on_tours ? 'Shown' : '—' }}</td>
         <td class="d-none d-md-table-cell">{{ $doc->require_acceptance ? 'Must accept' : '—' }}</td>
-        <td class="d-none d-lg-table-cell text-nowrap">v{{ $doc->currentVersion?->version ?? 1 }}<span class="cms-sub">{{ $doc->updated_at->format('M j, Y') }}</span></td>
+        <td class="d-none d-lg-table-cell text-nowrap">v{{ $doc->currentVersion?->version ?? 1 }}<span class="cms-sub">{{ $doc->updated_at->timezone(\App\Support\TripTime::tz())->format('M j, Y') }}</span></td>
         <td class="d-none d-lg-table-cell">{{ $acceptances[$doc->id] ?? 0 }}</td>
         <td class="cms-actions">@can('edit-legal-documents')<a class="btn btn-sm btn-primary" title="Edit" aria-label="Edit {{ $doc->title }}" href="{{ route('legal-documents.edit', $doc) }}"><i class="ri-pencil-line"></i></a>@endcan</td>
       </tr>

@@ -36,7 +36,7 @@
       <ul class="list-group list-group-flush cms-list-group">
         @foreach($document->versions as $v)
           <li class="list-group-item align-items-start">
-            <div><a href="{{ route('legal-documents.version', $v) }}" class="fw-semibold">Version {{ $v->version }}</a>@if($loop->first) <span class="badge bg-success">Current</span>@endif<span class="cms-sub text-muted">{{ $v->created_at?->format('M j, Y g:i A') }}{{ $v->author ? ' · '.$v->author->name : '' }}</span></div>
+            <div><a href="{{ route('legal-documents.version', $v) }}" class="fw-semibold">Version {{ $v->version }}</a>@if($loop->first) <span class="badge bg-success">Current</span>@endif<span class="cms-sub text-muted">{{ $v->created_at?->timezone(\App\Support\TripTime::tz())->format('M j, Y g:i A') }}{{ $v->author ? ' · '.$v->author->name : '' }}</span></div>
             <span class="badge bg-light flex-shrink-0" title="Bookings that accepted this version">{{ $v->bookings_count }} {{ Str::plural('booking', $v->bookings_count) }}</span>
           </li>
         @endforeach

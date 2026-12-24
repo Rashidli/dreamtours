@@ -25,7 +25,7 @@
           <td><a class="fw-semibold text-body" href="{{ route('guides.edit', $g) }}">{{ $g->title }}</a><span class="sub">{{ \Illuminate\Support\Str::limit($g->summary, 90) }}{{ $g->files_count ? ' · '.$g->files_count.' '.str('file')->plural($g->files_count) : '' }}</span></td>
           <td><i class="{{ \App\Models\Guide::AUDIENCES[$g->audience][1] }} me-1"></i>{{ \App\Models\Guide::AUDIENCES[$g->audience][0] }}@if($g->audience === 'guests')<span class="sub">{{ $g->is_published ? 'On the website' : 'Draft' }}</span>@endif</td>
           <td>{{ $g->destination?->name ?? '—' }}@if($g->tours_count)<span class="sub">+ {{ $g->tours_count }} {{ str('tour')->plural($g->tours_count) }}</span>@endif</td>
-          <td class="text-nowrap">{{ $g->updated_at->format('M j, Y') }}<span class="sub">{{ $g->updatedBy?->name }}</span></td>
+          <td class="text-nowrap">{{ $g->updated_at->timezone(\App\Support\TripTime::tz())->format('M j, Y') }}<span class="sub">{{ $g->updatedBy?->name }}</span></td>
           <td class="text-end">@if($g->publicUrl())<a class="btn btn-light btn-sm" href="{{ $g->publicUrl() }}" target="_blank" rel="noopener" title="Open on the website"><i class="ri-external-link-line"></i></a>@endif @can('edit-guides')<a class="btn btn-light btn-sm" href="{{ route('guides.edit', $g) }}">Edit</a>@endcan</td>
         </tr>
       @endforeach</tbody>

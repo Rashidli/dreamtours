@@ -16,7 +16,7 @@
           <span class="badge bg-{{ $statusColors[$booking->status] ?? 'secondary' }}">{{ \App\Models\Booking::STATUSES[$booking->status] ?? $booking->status }}</span>
           <span class="badge bg-{{ $paymentColors[$booking->payment_status] ?? 'secondary' }}">{{ \App\Models\Booking::PAYMENT_STATUSES[$booking->payment_status] ?? $booking->payment_status }}</span>
         </div>
-        <div class="bk-meta">{{ str($booking->type)->replace('_', ' ')->ucfirst() }} · submitted {{ $booking->created_at?->format('M j, Y g:i A') }}@if($booking->updatedBy) · last updated {{ $booking->updated_at->format('M j, Y g:i A') }} by {{ $booking->updatedBy->name }}@endif</div>
+        <div class="bk-meta">{{ str($booking->type)->replace('_', ' ')->ucfirst() }} · submitted {{ $booking->created_at?->timezone(\App\Support\TripTime::tz())->format('M j, Y g:i A') }}@if($booking->updatedBy) · last updated {{ $booking->updated_at->timezone(\App\Support\TripTime::tz())->format('M j, Y g:i A') }} by {{ $booking->updatedBy->name }}@endif</div>
       </div>
     </div>
     <div class="bk-header-actions">
@@ -85,7 +85,7 @@
       {{-- Passengers & seats --}}
       <div class="card bk-card"><div class="card-body">
         <div class="tf-head"><span class="tf-icon"><i class="ri-group-line"></i></span><div><h5>Passengers & seats</h5><p>Fares, rooms, pickup points and seat numbers.</p></div>
-          @if($booking->seat_notice_sent_at)<span class="badge bg-success ms-auto">Seat numbers sent {{ $booking->seat_notice_sent_at->format('M j, H:i') }}</span>@endif
+          @if($booking->seat_notice_sent_at)<span class="badge bg-success ms-auto">Seat numbers sent {{ $booking->seat_notice_sent_at->timezone(\App\Support\TripTime::tz())->format('M j, H:i') }}</span>@endif
         </div>
         @php($hasBuses = $booking->departure && $booking->departure->vehicles()->exists())
         <form method="post" action="{{ route('bookings.seats', $booking) }}">@csrf @method('PUT')
@@ -248,14 +248,14 @@
       <div class="card"><div class="card-body">
         <h5 class="card-title mb-3">Agreements</h5>
         <ul class="bk-checks">
-          <li>@if($booking->terms_accepted_at)<i class="ri-checkbox-circle-fill bk-yes"></i><span>Terms accepted <span class="text-muted">{{ $booking->terms_accepted_at->format('M j, Y g:i A') }}</span></span>@else<i class="ri-indeterminate-circle-line bk-no"></i><span class="text-muted">Terms not recorded</span>@endif</li>
-          <li>@if($booking->privacy_accepted_at)<i class="ri-checkbox-circle-fill bk-yes"></i><span>Privacy policy read <span class="text-muted">{{ $booking->privacy_accepted_at->format('M j, Y g:i A') }}</span></span>@else<i class="ri-indeterminate-circle-line bk-no"></i><span class="text-muted">Privacy not recorded</span>@endif</li>
+          <li>@if($booking->terms_accepted_at)<i class="ri-checkbox-circle-fill bk-yes"></i><span>Terms accepted <span class="text-muted">{{ $booking->terms_accepted_at->timezone(\App\Support\TripTime::tz())->format('M j, Y g:i A') }}</span></span>@else<i class="ri-indeterminate-circle-line bk-no"></i><span class="text-muted">Terms not recorded</span>@endif</li>
+          <li>@if($booking->privacy_accepted_at)<i class="ri-checkbox-circle-fill bk-yes"></i><span>Privacy policy read <span class="text-muted">{{ $booking->privacy_accepted_at->timezone(\App\Support\TripTime::tz())->format('M j, Y g:i A') }}</span></span>@else<i class="ri-indeterminate-circle-line bk-no"></i><span class="text-muted">Privacy not recorded</span>@endif</li>
           <li>@if($booking->marketing_consent)<i class="ri-checkbox-circle-fill bk-yes"></i><span>Agreed to news & promotions</span>@else<i class="ri-close-circle-line bk-no"></i><span class="text-muted">No marketing consent</span>@endif</li>
           @foreach($booking->legalAcceptances as $accepted)
-            <li><i class="ri-checkbox-circle-fill bk-yes"></i><span>{{ $accepted->document->title }} <a href="{{ route('legal-documents.version', $accepted) }}" title="Open the exact wording accepted">version {{ $accepted->version }}</a> <span class="text-muted">{{ \Illuminate\Support\Carbon::parse($accepted->pivot->accepted_at)->format('M j, Y g:i A') }}</span></span></li>
+            <li><i class="ri-checkbox-circle-fill bk-yes"></i><span>{{ $accepted->document->title }} <a href="{{ route('legal-documents.version', $accepted) }}" title="Open the exact wording accepted">version {{ $accepted->version }}</a> <span class="text-muted">{{ \Illuminate\Support\Carbon::parse($accepted->pivot->accepted_at)->timezone(\App\Support\TripTime::tz())->format('M j, Y g:i A') }}</span></span></li>
           @endforeach
-          @if($booking->waiver_accepted_at && $booking->waiver_text)<li><i class="ri-checkbox-circle-fill bk-yes"></i><div class="min-w-0">Trip waiver accepted <span class="text-muted">{{ $booking->waiver_accepted_at->format('M j, Y g:i A') }}</span><details><summary>Trip waiver text agreed to</summary><div class="bk-waiver">{!! nl2br(e(strip_tags($booking->waiver_text))) !!}</div></details></div></li>@endif
-          @if($booking->confirmation_sent_at)<li><i class="ri-mail-send-line bk-no"></i><span class="text-muted">Confirmation email sent {{ $booking->confirmation_sent_at->format('M j, Y g:i A') }}</span></li>@endif
+          @if($booking->waiver_accepted_at && $booking->waiver_text)<li><i class="ri-checkbox-circle-fill bk-yes"></i><div class="min-w-0">Trip waiver accepted <span class="text-muted">{{ $booking->waiver_accepted_at->timezone(\App\Support\TripTime::tz())->format('M j, Y g:i A') }}</span><details><summary>Trip waiver text agreed to</summary><div class="bk-waiver">{!! nl2br(e(strip_tags($booking->waiver_text))) !!}</div></details></div></li>@endif
+          @if($booking->confirmation_sent_at)<li><i class="ri-mail-send-line bk-no"></i><span class="text-muted">Confirmation email sent {{ $booking->confirmation_sent_at->timezone(\App\Support\TripTime::tz())->format('M j, Y g:i A') }}</span></li>@endif
         </ul>
       </div></div>
     </div>

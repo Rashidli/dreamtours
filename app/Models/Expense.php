@@ -12,6 +12,11 @@ class Expense extends Model
 {
     use \App\Models\Concerns\RecordsActivity;
 
+    protected static function booted(): void
+    {
+        static::saved(fn () => \App\Support\DashboardStudio\Studio::dataChanged());
+    }
+
     public const SCOPES = ['departure' => 'One trip date', 'shared' => 'Shared by several dates', 'overhead' => 'Business overhead'];
 
     public const ALLOCATIONS = ['equal' => 'Equally', 'passengers' => 'By passengers'];

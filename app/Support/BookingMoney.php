@@ -84,8 +84,17 @@ class BookingMoney
         $booking->forceFill($values)->syncOriginalAttributes(array_keys($values));
         // Partner commission follows every money or status change (§17).
         Commissions::sync($booking);
+        DashboardStudio\Studio::dataChanged();
 
         return $s;
+    }
+
+    /** Money a booking holds above what it costs (all of it when cancelled), from its stored figures. */
+    public static function credit(Booking $booking): string
+    {
+        $due = $booking->status === 'cancelled' ? '0' : Money::sub($booking->total_amount, $booking->discount_amount);
+
+        return $booking->tour_departure_id ? Money::max0(Money::sub($booking->amount_paid, $due)) : '0.00';
     }
 
     public static function status(Booking $booking, array $s): string

@@ -59,7 +59,7 @@
 <div class="table-responsive"><table class="table table-hover align-middle tl-table bk-list"><thead><tr><th>Booking</th><th class="d-none d-sm-table-cell">Customer</th><th class="d-none d-md-table-cell">Trip / date</th><th class="d-none d-md-table-cell">People</th>@if($canMoney)<th class="text-end d-none d-sm-table-cell">Total</th>@endif<th class="d-none d-md-table-cell">Payment</th><th class="d-none d-sm-table-cell">Status</th><th class="text-end">Actions</th></tr></thead><tbody>
 @forelse($bookings as $b)
  <tr>
-  <td><a class="bk-ref" href="{{route('bookings.show',$b)}}">{{$b->reference}}</a><div class="bk-sub">{{ $typeLabel($b->type) }} · {{$b->created_at?->format('M j, Y')}}</div><div class="d-sm-none mt-1">{{$b->first_name}} {{$b->last_name}} <span class="badge bg-{{ $statusColors[$b->status] ?? 'secondary' }}">{{\App\Models\Booking::STATUSES[$b->status]??$b->status}}</span></div></td>
+  <td><a class="bk-ref" href="{{route('bookings.show',$b)}}">{{$b->reference}}</a><div class="bk-sub">{{ $typeLabel($b->type) }} · {{$b->created_at?->timezone(\App\Support\TripTime::tz())->format('M j, Y')}}</div><div class="d-sm-none mt-1">{{$b->first_name}} {{$b->last_name}} <span class="badge bg-{{ $statusColors[$b->status] ?? 'secondary' }}">{{\App\Models\Booking::STATUSES[$b->status]??$b->status}}</span></div></td>
   <td class="d-none d-sm-table-cell"><div class="fw-semibold">{{$b->first_name}} {{$b->last_name}}</div><div class="bk-sub">{{$b->phone ?: $b->email}}</div></td>
   <td class="d-none d-md-table-cell">{{$b->tour?->name?:'—'}}@if($b->departure)<div class="bk-sub">{{$b->departure->departs_at->format('M j, Y')}}</div>@endif</td>
   <td class="d-none d-md-table-cell">{{$b->participant_count}}@if($b->seat_count !== $b->participant_count)<div class="bk-sub">{{$b->seat_count}} {{ Str::plural('seat', $b->seat_count) }}</div>@endif</td>
@@ -101,7 +101,7 @@
     <dt>Trip</dt><dd>{{ $b->tour?->name ?: '—' }}</dd>
     <dt>Date</dt><dd>{{ $b->departure ? $b->departure->departs_at->format('D, M j, Y g:i A') : '—' }}</dd>
     <dt>People</dt><dd>{{ $b->participant_count }}@if($b->seat_count !== $b->participant_count) · {{ $b->seat_count }} {{ Str::plural('seat', $b->seat_count) }}@endif</dd>
-    <dt>Submitted</dt><dd>{{ $b->created_at?->format('M j, Y g:i A') }}</dd>
+    <dt>Submitted</dt><dd>{{ $b->created_at?->timezone(\App\Support\TripTime::tz())->format('M j, Y g:i A') }}</dd>
     @if($b->comments)<dt>Comments</dt><dd>{{ Str::limit($b->comments, 300) }}</dd>@endif
    </dl>
   </div>

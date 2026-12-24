@@ -591,7 +591,7 @@ Hesabat: `/root/uploads/qa-report.pdf`.
 
 
 ### Maliyyə əlaqələrinin tutuşdurulması (2026-12-24, staging)
-- **Test:** `tests/Feature/MoneyReconciliationTest.php` (16 test). Bir müştərinin yolu (sifariş → depozit → endirim → sərnişinin ləğvi → artıq ödəniş → refund → komissiya → xərc → səfər bitdi) hər addımda sifariş, müştəri, Payments, səfər maliyyəsi, Finance və dashboard-da eyni rəqəmi verməlidir. Eyni yol Chrome-da test bazası ilə də keçildi.
+- **Test:** `tests/Feature/MoneyReconciliationTest.php` (19 test). Bir müştərinin yolu (sifariş → depozit → endirim → sərnişinin ləğvi → artıq ödəniş → refund → komissiya → xərc → səfər bitdi) hər addımda sifariş, müştəri, Payments, səfər maliyyəsi, Finance və dashboard-da eyni rəqəmi verməlidir. Eyni yol Chrome-da test bazası ilə də keçildi.
 - **Düzəldilənlər:**
   - Finance: istiqamət filtri daxil olan pula da tətbiq olunur; həcm bonusları səfərin xərcinə daxildir. Dashboard: tur filtri ilə komissiyalar itmir.
   - Taksit planı: qiymət dəyişəndə fərq son ödənişlərə düşür (`InstalmentPlan::current/fit`), qəbul edilmiş plan bazada dəyişmir. Tarix dəyişəndə plan yeni tarixə görə qurulur (`forNewDate`).
@@ -599,3 +599,9 @@ Hesabat: `/root/uploads/qa-report.pdf`.
   - Endirim qiymətdən çox ola bilməz (satış mənfi çıxmır). Sərnişin silinəndə komissiya dərhal yenilənir.
   - Ödəniş/refund tarixi, qəbz ili və "overdue" Toronto gününə görədir. Səfər tarixi filtrləri (Payments, Leads) divar saatı ilə işləyir.
   - Pul qeydi olan sifariş silinmir, izah göstərilir. Eyni ödəniş iki dəfə təsdiqlənə bilməz.
+- **Brauzer hesabatı (`/root/uploads/odenis-testi-hesabati.pdf`, 5 xəta) düzəldildi:**
+  - Dashboard: sifariş, ödəniş, komissiya və ya xərc dəyişəndə 45 saniyəlik cache dərhal köhnəlir (`Studio::dataChanged()`).
+  - Müştəri səhifəsi: artıq ödəniş / ləğv edilmiş sifarişdəki pul "Credit" kimi görünür (`BookingMoney::credit()`).
+  - Finance: mobil tarix xanaları sığır. Admin səhifələrində sistem saatları Toronto vaxtı ilədir. "1 passenger" yazılışı düzəldi.
+  - Booking tarixçəsində ödəniş, refund və endirimlər də var (yalnız `view-financial-info` icazəsi ilə).
+  - Açıq sual: "New bookings" sayı ayrılan (split) sifarişləri də sayır.

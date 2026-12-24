@@ -14,6 +14,9 @@
 @php($initials = mb_strtoupper(mb_substr($customer->first_name ?? '', 0, 1).mb_substr($customer->last_name ?? '', 0, 1)) ?: '?')
 @php($upcoming = $customer->bookings->filter(fn ($b) => $b->status !== 'cancelled' && $b->departure?->departs_at?->isFuture())->sortBy(fn ($b) => $b->departure->departs_at)->values())
 @php($owing = $fin ? $customer->bookings->filter(fn ($b) => $b->tour_departure_id && $b->status !== 'cancelled' && (float) $b->outstanding_amount > 0)->sortByDesc(fn ($b) => (float) $b->outstanding_amount)->values() : collect())
+{{-- Overpaid or cancelled bookings hold money that can pay another booking or be refunded: say so next to what is owed. --}}
+@php($credits = $fin ? $customer->bookings->mapWithKeys(fn ($b) => [$b->id => \App\Support\BookingMoney::credit($b)])->filter(fn ($v) => \App\Support\Money::cmp($v, 0) > 0) : collect())
+@php($creditTotal = \App\Support\Money::add('0', ...$credits->values()->all()))
 @php($leads = $customer->relationLoaded('leads') ? $customer->leads : collect())
 {{-- Tour names typed in ALL CAPS read as shouting: show them in title case (same rule as the dashboard). --}}
 @php($niceName = fn (?string $n) => $n !== null && $n === mb_strtoupper($n) ? mb_convert_case(mb_strtolower($n), MB_CASE_TITLE) : $n)
@@ -60,7 +63,7 @@
   @if($fin)
   <div class="cs-stat"><p class="cs-stat-label">Lifetime spend</p><p class="cs-stat-value">{{ money($stats->total_paid) }}</p><p class="cd-stat-sub">Paid so far</p></div>
   <div class="cs-stat"><p class="cs-stat-label">Outstanding</p><p class="cs-stat-value {{ $stats->outstanding > 0 ? 'text-danger' : '' }}">{{ money($stats->outstanding) }}</p>
-    <p class="cd-stat-sub">@if($stats->outstanding > 0)@can('list-payments')<a href="{{ route('payments.index', ['tab' => 'outstanding']) }}">See payments <i class="ri-arrow-right-s-line"></i></a>@else on {{ $owing->count() }} {{ str('booking')->plural($owing->count()) }}@endcan @else Nothing owed @endif</p></div>
+    <p class="cd-stat-sub">@if($stats->outstanding > 0)@can('list-payments')<a href="{{ route('payments.index', ['tab' => 'outstanding']) }}">See payments <i class="ri-arrow-right-s-line"></i></a>@else on {{ $owing->count() }} {{ str('booking')->plural($owing->count()) }}@endcan @else Nothing owed @endif</p>@if($credits->isNotEmpty())<p class="cd-stat-sub text-success fw-semibold">{{ money($creditTotal) }} credit</p>@endif</div>
   @endif
   <div class="cs-stat"><p class="cs-stat-label">{{ $upcoming->isNotEmpty() ? 'Next trip' : 'Last trip' }}</p>
     @if($upcoming->isNotEmpty())<p class="cs-stat-value cd-stat-date">{{ $upcoming->first()->departure->departs_at->format('M j, Y') }}</p><p class="cd-stat-sub">{{ $upcoming->first()->departure->departs_at->diffForHumans() }}</p>
@@ -82,14 +85,21 @@
 @endcan
 
 {{-- ========== What to do next ========== --}}
-@if($live && ($owing->isNotEmpty() || $upcoming->isNotEmpty() || $openLeads->isNotEmpty() || (!$customer->phone && !$customer->email)))
+@if($live && ($owing->isNotEmpty() || $credits->isNotEmpty() || $upcoming->isNotEmpty() || $openLeads->isNotEmpty() || (!$customer->phone && !$customer->email)))
 <div class="card cd-next"><div class="card-body">
   <h5 class="cd-card-title"><i class="ri-flag-line"></i>Needs attention</h5>
   <div class="cd-next-list">
+    @foreach($customer->bookings->whereIn('id', $credits->keys())->take(3) as $b)
+      <a class="cd-next-item" href="{{ auth()->user()->can('list-bookings') ? route('bookings.show', $b) : '#' }}">
+        <span class="cd-next-icon tone-info"><i class="ri-refund-2-line"></i></span>
+        <span class="min-w-0"><b>Credit {{ money($credits[$b->id]) }}</b> on {{ $b->reference }}<span class="cs-sub">{{ $b->status === 'cancelled' ? 'Paid on a cancelled booking' : 'Paid more than this booking costs' }} · {{ $owing->isNotEmpty() ? 'settle this before collecting more' : 'refund it or keep it for the next trip' }}</span></span>
+        <i class="ri-arrow-right-s-line cd-next-go"></i>
+      </a>
+    @endforeach
     @foreach($owing->take(3) as $b)
       <a class="cd-next-item" href="{{ auth()->user()->can('list-bookings') ? route('bookings.show', $b) : '#' }}">
         <span class="cd-next-icon tone-danger"><i class="ri-wallet-3-line"></i></span>
-        <span class="min-w-0"><b>Collect {{ money($b->outstanding_amount) }}</b> on {{ $b->reference }}<span class="cs-sub">{{ $niceName($b->tour?->name) }}@if($b->departure) · departs {{ $b->departure->departs_at->format('M j') }}@endif @if($b->balance_due_date) · @if($b->balance_due_date->isPast() && !$b->balance_due_date->isToday())<b class="text-danger">overdue since {{ $b->balance_due_date->format('M j') }}</b>@else due {{ $b->balance_due_date->format('M j') }}@endif @endif</span></span>
+        <span class="min-w-0"><b>Collect {{ money($b->outstanding_amount) }}</b> on {{ $b->reference }}<span class="cs-sub">{{ $niceName($b->tour?->name) }}@if($b->departure) · departs {{ $b->departure->departs_at->format('M j') }}@endif @if($b->balance_due_date) · @if($b->balance_due_date->toDateString() < \App\Support\TripTime::today())<b class="text-danger">overdue since {{ $b->balance_due_date->format('M j') }}</b>@else due {{ $b->balance_due_date->format('M j') }}@endif @endif</span></span>
         <i class="ri-arrow-right-s-line cd-next-go"></i>
       </a>
     @endforeach
@@ -150,7 +160,7 @@
             @if($booking->tour_departure_id)
               <div class="cd-bk-total">{{ money($due) }}</div>
               <div class="cd-paybar" title="{{ $paidPct }}% paid"><span style="width: {{ $paidPct }}%"></span></div>
-              <div class="cs-sub">{{ money($booking->amount_paid) }} paid @if($balance > 0) · <b class="text-danger">{{ money($balance) }} due</b>@endif</div>
+              <div class="cs-sub">{{ money($booking->amount_paid) }} paid @if($balance > 0) · <b class="text-danger">{{ money($balance) }} due</b>@elseif(isset($credits[$booking->id])) · <b class="text-success">{{ money($credits[$booking->id]) }} credit</b>@endif</div>
             @else
               <div class="cs-sub">Enquiry · no price yet</div>
             @endif

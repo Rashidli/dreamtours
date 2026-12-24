@@ -84,8 +84,8 @@
           </div>
           <ul class="tm-facts">
             <li><span>Role</span><span>{{ $user->roles->pluck('name')->implode(', ') ?: '—' }}</span></li>
-            <li><span>Added</span><span>{{ $user->created_at?->format('M j, Y') ?? '—' }}</span></li>
-            <li><span>Last updated</span><span>{{ $user->updated_at?->format('M j, Y') ?? '—' }}</span></li>
+            <li><span>Added</span><span>{{ $user->created_at?->timezone(\App\Support\TripTime::tz())->format('M j, Y') ?? '—' }}</span></li>
+            <li><span>Last updated</span><span>{{ $user->updated_at?->timezone(\App\Support\TripTime::tz())->format('M j, Y') ?? '—' }}</span></li>
           </ul>
         @else
           <h5 class="fs-6 fw-semibold mb-1">New staff account</h5>

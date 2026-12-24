@@ -19,12 +19,12 @@
       <tr>
         <td>@unless($contact->is_read)<span class="cms-unread-dot" title="Unread"></span>@endunless<a class="cms-title" href="{{ route('contacts.show', $contact) }}">{{ $contact->name }}</a><span class="cms-sub">{{ $contact->phone }}</span></td>
         <td class="d-none d-md-table-cell"><span class="cms-clip text-muted">{{ str($contact->message)->limit(90) }}</span></td>
-        <td class="d-none d-sm-table-cell text-nowrap text-muted">{{ $contact->created_at->format('M j, Y g:i A') }}</td>
+        <td class="d-none d-sm-table-cell text-nowrap text-muted">{{ $contact->created_at->timezone(\App\Support\TripTime::tz())->format('M j, Y g:i A') }}</td>
         <td class="cms-actions">
           <button type="button" class="btn btn-sm btn-light btn-details" data-bs-toggle="modal" data-bs-target="#cms-details" data-details="#cms-d-{{ $contact->id }}">Details</button>
           <form method="post" action="{{ route('contacts.destroy', $contact) }}">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger" title="Delete" aria-label="Delete the request from {{ $contact->name }}" onclick="return confirm('Delete this contact request? This cannot be undone.')"><i class="ri-delete-bin-line"></i></button></form>
           <template id="cms-d-{{ $contact->id }}" data-title="{{ $contact->name }}" data-edit="{{ route('contacts.show', $contact) }}" data-edit-label="Open and mark as read">
-            <dl><dt>Phone</dt><dd><a href="tel:{{ $contact->phone }}">{{ $contact->phone }}</a></dd><dt>Received</dt><dd>{{ $contact->created_at->format('D, M j, Y g:i A') }}</dd><dt>Status</dt><dd>{{ $contact->is_read ? 'Read' : 'Unread' }}</dd></dl>
+            <dl><dt>Phone</dt><dd><a href="tel:{{ $contact->phone }}">{{ $contact->phone }}</a></dd><dt>Received</dt><dd>{{ $contact->created_at->timezone(\App\Support\TripTime::tz())->format('D, M j, Y g:i A') }}</dd><dt>Status</dt><dd>{{ $contact->is_read ? 'Read' : 'Unread' }}</dd></dl>
             <div class="cms-details-text">{!! nl2br(e($contact->message)) !!}</div>
           </template>
         </td>

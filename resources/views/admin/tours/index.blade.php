@@ -164,7 +164,7 @@
           @endif
         </td>
         <td><span class="badge bg-{{ $statusColors[$tour->status] ?? 'secondary' }} bg-opacity-10 text-{{ $statusColors[$tour->status] ?? 'secondary' }}">{{ $statusLabels[$tour->status] ?? $tour->status }}</span></td>
-        <td class="text-nowrap text-muted">{{ $tour->created_at?->format('M j, Y') }}</td>
+        <td class="text-nowrap text-muted">{{ $tour->created_at?->timezone(\App\Support\TripTime::tz())->format('M j, Y') }}</td>
         <td class="text-nowrap text-end">@can('edit-tours')<a class="btn btn-sm btn-primary" title="Edit" aria-label="Edit {{ $tour->name }}" href="{{route('tours.edit',$tour)}}"><i class="ri-pencil-line"></i></a>@endcan @can('create-tours')<button type="button" class="btn btn-sm btn-outline-secondary" title="Duplicate" aria-label="Duplicate {{ $tour->name }}" data-bs-toggle="modal" data-bs-target="#tour-duplicate" data-duplicate-url="{{ route('tours.duplicate', $tour) }}" data-duplicate-name="{{ $tour->name }}" data-duplicate-days="{{ $tour->itinerary_days_count }}" data-duplicate-items="{{ $tour->content_items_count }}" data-duplicate-dates="{{ $tour->departures->filter(fn ($d) => $d->departs_at?->isFuture())->count() }}"><i class="ri-file-copy-line"></i></button>@endcan @can('delete-tours')<form class="d-inline" method="post" action="{{route('tours.destroy',$tour)}}">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger" title="Delete" aria-label="Delete {{ $tour->name }}" onclick="return confirm('Delete tour?')"><i class="ri-delete-bin-line"></i></button></form>@endcan</td>
       </tr>
     @empty

@@ -139,12 +139,12 @@ class DashboardQaTest extends TestCase
     /** QA 7: one request for all figures of a dashboard; a second load comes from the short cache. */
     public function test_all_figures_arrive_in_one_batch_and_are_cached(): void
     {
-        $this->booking($this->niagara, '250.00');
+        $b = $this->booking($this->niagara, '250.00');
         $widgets = array_map(fn ($w) => ['ref' => $w['key'], 'type_key' => $w['key']], array_slice(Catalog::all(), 0, 40));
 
         $first = $this->figures($this->owner, $widgets);
         $this->assertCount(40, $first);
-        $this->booking($this->niagara, '999.00');
+        DB::table('bookings')->where('id', $b->id)->update(['total_amount' => '1249.00']); // behind the app's back: only Refresh can see it
         $again = $this->figures($this->owner, $widgets);
         $this->assertSame($first['fin_total_sales_value'] ?? null, $again['fin_total_sales_value'] ?? null, 'served from the cache');
 

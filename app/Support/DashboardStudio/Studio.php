@@ -47,6 +47,15 @@ class Studio
     /** Seconds a computed widget is reused for the same person, filters and settings. */
     public const CACHE_SECONDS = 45;
 
+    private const DATA_VERSION = 'dashboard.data.version';
+
+    /** Bookings, payments, commissions or expenses changed: figures kept from before are no longer used. */
+    public static function dataChanged(): void
+    {
+        // After the commit, so a dashboard opened meanwhile cannot keep the old figures under the new version.
+        DB::afterCommit(fn () => Cache::forever(self::DATA_VERSION, (string) \Illuminate\Support\Str::uuid()));
+    }
+
     /**
      * The nine purpose-built dashboards (guide §5 step 7). section title => [[widget key, width, options], …].
      */
@@ -523,6 +532,7 @@ class Studio
         $mask = !empty($global['mask']);
         $compare = array_key_exists((string) ($global['compare'] ?? ''), Context::COMPARE) ? $global['compare'] : 'previous_month';
         $out = [];
+        $dataVersion = Cache::get(self::DATA_VERSION, '0');
         foreach (array_slice($specs, 0, 120) as $spec) {
             $ref = mb_substr((string) ($spec['ref'] ?? ''), 0, 40);
             $def = Catalog::get((string) ($spec['type_key'] ?? ''));
@@ -540,7 +550,7 @@ class Studio
                 $filters['basis'] = $spec['date_basis'];
             }
             $cmp = !($spec['show_comparison'] ?? true) ? 'off' : (($spec['comparison_period'] ?? '') === 'previous_year' ? 'previous_year' : $compare);
-            $key = 'dash:'.$user->id.':'.md5(json_encode([$def['key'], $range, $global['from'] ?? null, $global['to'] ?? null, $filters, $cmp, Access::level($user, $def['domain']), Access::previewing()]));
+            $key = 'dash:'.$user->id.':'.md5(json_encode([$dataVersion, $def['key'], $range, $global['from'] ?? null, $global['to'] ?? null, $filters, $cmp, Access::level($user, $def['domain']), Access::previewing()]));
             $compute = function () use ($user, $def, $range, $global, $filters, $cmp) {
                 $c = (new Context($user, $range, $global['from'] ?? null, $global['to'] ?? null, $filters))->withComparison($cmp);
                 try {

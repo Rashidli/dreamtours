@@ -25,7 +25,7 @@
   <div class="row">
     <div class="col-lg-8">
       <div class="card"><div class="card-body">
-        <div class="tf-head"><span class="tf-icon"><i class="ri-user-line"></i></span><div class="flex-grow-1"><h5>Contact</h5><p>Received {{ $enquiry->created_at->format('D, M j, Y g:i A') }} ({{ $enquiry->created_at->diffForHumans() }}).</p></div></div>
+        <div class="tf-head"><span class="tf-icon"><i class="ri-user-line"></i></span><div class="flex-grow-1"><h5>Contact</h5><p>Received {{ $enquiry->created_at->timezone(\App\Support\TripTime::tz())->format('D, M j, Y g:i A') }} ({{ $enquiry->created_at->diffForHumans() }}).</p></div></div>
         <div class="cat-quick mb-3">
           @if($enquiry->phone)<a class="btn btn-light" href="tel:{{ $tel }}"><i class="ri-phone-line"></i> Call</a><a class="btn btn-light" href="https://wa.me/{{ $wa }}" target="_blank" rel="noopener"><i class="ri-whatsapp-line cat-wa"></i> WhatsApp</a>@endif
           @if($enquiry->email)<a class="btn btn-light" href="mailto:{{ $enquiry->email }}?subject={{ rawurlencode('Your visa enquiry '.$enquiry->reference) }}"><i class="ri-mail-line"></i> Email</a>@endif

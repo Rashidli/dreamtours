@@ -27,7 +27,7 @@
         <div class="crm-empty py-5"><i class="ri-forbid-line"></i>{{ $q ? 'Not on the list.' : 'Nobody on the list.' }}</div>
       @else
       <div class="table-responsive"><table class="table tl-table align-middle mb-0 msg-table"><tbody>
-        @foreach($rows as $r)<tr><td><span class="fw-semibold">{{ $r->value }}</span><span class="sub">{{ $r->kind === 'email' ? 'Email' : 'Phone' }}{{ $r->reason ? ' · '.$r->reason : '' }} · {{ $r->creator?->name ?? 'unsubscribe' }}, {{ $r->created_at->format('M j, Y') }}</span></td>
+        @foreach($rows as $r)<tr><td><span class="fw-semibold">{{ $r->value }}</span><span class="sub">{{ $r->kind === 'email' ? 'Email' : 'Phone' }}{{ $r->reason ? ' · '.$r->reason : '' }} · {{ $r->creator?->name ?? 'unsubscribe' }}, {{ $r->created_at->timezone(\App\Support\TripTime::tz())->format('M j, Y') }}</span></td>
           <td class="text-end"><form method="post" action="{{ route('suppressions.destroy', $r) }}" data-confirm="Remove {{ $r->value }} from do-not-contact? They still get no promotions unless they opt in." data-confirm-button="Remove">@csrf @method('DELETE')<button class="btn btn-light btn-sm">Remove</button></form></td></tr>@endforeach
       </tbody></table></div>
       <div class="p-3">{{ $rows->links() }}</div>

@@ -361,6 +361,41 @@ class MoneyReconciliationTest extends TestCase
         $this->assertSame(1, BookingPayment::count());
     }
 
+    /** Browser test report 2026-12-24: the dashboard kept old amounts for up to 45 seconds after a change. */
+    public function test_the_dashboard_shows_a_money_change_at_once(): void
+    {
+        $b = $this->book(['Maria' => 'adult']);
+        Cache::flush();
+        $read = fn () => array_map(fn ($w) => number_format((float) $w['value'], 2, '.', ''), $this->postJson(route('dashboard-studio.query'), ['widgets' => array_map(fn ($k) => ['ref' => $k, 'type_key' => $k], ['fin_total_sales_value', 'fin_payments_received', 'fin_outstanding_balances', 'fin_total_expenses']), 'global' => ['date_range' => 'all_time']])->assertOk()->json('results'));
+        $this->assertSame(['200.50', '0.00', '200.50', '0.00'], array_values($read()));
+        $this->post(route('booking-adjustments.store', $b), ['kind' => 'discount', 'amount' => '20.50', 'reason' => 'Promo']);
+        $this->assertSame(['180.00', '0.00', '180.00', '0.00'], array_values($read()), 'discount');
+        $this->pay($b, '100.00');
+        Expense::create(['spent_on' => '2026-12-10', 'payee' => 'Coach', 'expense_category_id' => ExpenseCategory::where('key', 'vehicle')->value('id'), 'amount' => '30.00', 'method' => 'card', 'status' => 'approved', 'scope' => 'overhead']);
+        $this->assertSame(['180.00', '100.00', '80.00', '30.00'], array_values($read()), 'payment and expense');
+    }
+
+    public function test_the_customer_page_shows_credit_beside_what_is_owed(): void
+    {
+        $b = $this->book(['Maria' => 'adult', 'Leo' => 'child']);
+        $this->pay($b, '320.50');
+        $this->post(route('booking-passengers.move', [$b, $this->passenger($b, 'Leo')]), ['tour_departure_id' => $this->b->id, 'reason' => 'School'])->assertSessionHasNoErrors();
+        $this->get(route('customers.show', $b->customer_id))->assertOk()
+            ->assertSeeInOrder(['Outstanding', 'CA$130', 'CA$120 credit', 'Credit CA$120', $b->reference, 'settle this before collecting more', 'Collect CA$130'], false);
+    }
+
+    public function test_the_booking_history_lists_payments_and_discounts_in_toronto_time(): void
+    {
+        $b = $this->book(['Maria' => 'adult']);
+        $this->post(route('booking-adjustments.store', $b), ['kind' => 'discount', 'amount' => '20.50', 'reason' => 'Promo']);
+        $this->pay($b, '100.00');
+        $page = $this->get(route('bookings.show', $b))->assertOk()->assertSee('submitted Dec 10, 2026 12:00 PM')->assertDontSee('5:00 PM');
+        $labels = $page->viewData('activity')->pluck('subject_label')->implode('|');
+        $this->assertStringContainsString('Payment R-2026-00001', $labels);
+        $this->assertStringContainsString('Discount', $labels);
+        $this->get(route('departures.finance', $this->a))->assertOk()->assertSee('1 passenger in 1 booking')->assertDontSee('1 passengers');
+    }
+
     public function test_confirming_the_same_payment_twice_counts_once(): void
     {
         $b = $this->book(['Maria' => 'adult']);

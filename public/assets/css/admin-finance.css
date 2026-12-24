@@ -35,3 +35,4 @@ a.fin-kpi:hover, a.fin-kpi:focus-visible { background: #f6f6f6; }
 
 @media (max-width: 1399.98px) { .fin-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 575.98px) { .fin-groups { grid-template-columns: 1fr; } .fin-filters .form-select, .fin-filters .form-control { flex: 1 1 100%; } }
+@media (max-width: 575.98px) { .fin-custom { flex: 1 1 100%; min-width: 0; } .fin-filters .fin-custom .form-control { flex: 1 1 0; min-width: 0; padding-inline: 8px; } }

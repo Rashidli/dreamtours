@@ -41,8 +41,8 @@
   </div>
   <div class="table-responsive"><table class="table align-middle tl-table cs-merge-table mb-0">
     <thead><tr><th style="width:18%">Field</th>
-      <th><span class="cs-merge-role cs-merge-keep">Stays</span> <a href="{{ route('customers.show', $keep) }}" target="_blank" class="text-body">{{ $keep->full_name }}</a> <span class="text-muted fw-normal">#{{ $keep->id }}</span><span class="cs-sub fw-normal">{{ $keep->bookings_count }} bookings · {{ $keep->visa_enquiries_count }} visa · since {{ $keep->created_at?->format('M j, Y') }}</span></th>
-      <th><span class="cs-merge-role cs-merge-other">Merged in</span> <a href="{{ route('customers.show', $other) }}" target="_blank" class="text-body">{{ $other->full_name }}</a> <span class="text-muted fw-normal">#{{ $other->id }}</span><span class="cs-sub fw-normal">{{ $other->bookings_count }} bookings · {{ $other->visa_enquiries_count }} visa · since {{ $other->created_at?->format('M j, Y') }}</span></th>
+      <th><span class="cs-merge-role cs-merge-keep">Stays</span> <a href="{{ route('customers.show', $keep) }}" target="_blank" class="text-body">{{ $keep->full_name }}</a> <span class="text-muted fw-normal">#{{ $keep->id }}</span><span class="cs-sub fw-normal">{{ $keep->bookings_count }} bookings · {{ $keep->visa_enquiries_count }} visa · since {{ $keep->created_at?->timezone(\App\Support\TripTime::tz())->format('M j, Y') }}</span></th>
+      <th><span class="cs-merge-role cs-merge-other">Merged in</span> <a href="{{ route('customers.show', $other) }}" target="_blank" class="text-body">{{ $other->full_name }}</a> <span class="text-muted fw-normal">#{{ $other->id }}</span><span class="cs-sub fw-normal">{{ $other->bookings_count }} bookings · {{ $other->visa_enquiries_count }} visa · since {{ $other->created_at?->timezone(\App\Support\TripTime::tz())->format('M j, Y') }}</span></th>
     </tr></thead>
     <tbody>
     @foreach($fields as $field => $label)

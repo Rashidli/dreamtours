@@ -105,7 +105,7 @@ class BookingController extends Controller
             ->when($r->date('booked_to'), fn ($q, $d) => $q->where('created_at', '<=', Carbon::parse($d->toDateString(), ActivityLogController::DISPLAY_TIMEZONE)->endOfDay()->utc()));
     }
 
-    public function show(Booking $booking): View
+    public function show(Request $r, Booking $booking): View
     {
         $booking->load(['tour.translations', 'departure.pickupPoints.translations', 'departure.tour.pickupPoints.translations', 'pickupPoint.translations', 'passengers.pickupPoint.translations', 'passengers.departureVehicle', 'updatedBy', 'legalAcceptances', 'payments.refundOf', 'payments.recorder', 'payments.confirmer', 'adjustments.passenger', 'adjustments.creator']);
 
@@ -117,7 +117,11 @@ class BookingController extends Controller
             'moneySummary' => \App\Support\BookingMoney::summary($booking),
             // This booking's own history, including its passengers (their labels end with the booking reference).
             'activity' => \App\Models\ActivityLog::where(fn ($q) => $q->where(['subject_type' => Booking::class, 'subject_id' => $booking->id])
-                ->orWhere(fn ($x) => $x->where('subject_type', \App\Models\BookingPassenger::class)->where('subject_label', 'like', '% · '.$booking->reference)))
+                ->orWhere(fn ($x) => $x->where('subject_type', \App\Models\BookingPassenger::class)->where('subject_label', 'like', '% · '.$booking->reference))
+                // Payments, refunds and discounts too, for staff who may see money.
+                ->when($r->user()->can('view-financial-info'), fn ($m) => $m
+                    ->orWhere(fn ($x) => $x->where('subject_type', \App\Models\BookingPayment::class)->whereIn('subject_id', $booking->payments->pluck('id')))
+                    ->orWhere(fn ($x) => $x->where('subject_type', \App\Models\BookingAdjustment::class)->whereIn('subject_id', $booking->adjustments->pluck('id')))))
                 ->latest('id')->limit(100)->get(),
         ]);
     }

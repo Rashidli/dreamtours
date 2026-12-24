@@ -16,7 +16,7 @@
       <div class="cms-details-body"><dl>
         <dt>Name</dt><dd>{{ $contact->name }}</dd>
         <dt>Phone</dt><dd><a href="tel:{{ $contact->phone }}">{{ $contact->phone }}</a></dd>
-        <dt>Received</dt><dd>{{ $contact->created_at?->format('D, M j, Y g:i A') }}</dd>
+        <dt>Received</dt><dd>{{ $contact->created_at?->timezone(\App\Support\TripTime::tz())->format('D, M j, Y g:i A') }}</dd>
       </dl></div>
       <div class="d-grid gap-2 mt-3">
         @if($contact->phone)<a class="btn btn-primary" href="tel:{{ $contact->phone }}"><i class="ri-phone-line align-middle me-1"></i> Call {{ $contact->phone }}</a>@endif
