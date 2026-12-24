@@ -34,9 +34,21 @@ class BookingSplit
             if ($booking->passengers()->count() === 1) {
                 // The whole booking moves; its price follows the new date's fare.
                 self::clearTripState($passenger);
-                $booking->forceFill(['tour_id' => $to->tour_id, 'tour_departure_id' => $to->id, 'total_amount' => $newPrice, 'balance_due_date' => null, 'updated_by' => $by->id])->save();
+                $oldDate = (int) $booking->tour_departure_id;
+                $deposit = self::isStandardDeposit($booking) ? BookingMoney::depositFor($to->tour, $newPrice, self::paying(collect([$newPrice]))) : Money::min($booking->deposit_amount, $newPrice);
+                $plan = $booking->payment_plan;
+                if (!empty($plan['items'])) {
+                    // The monthly plan follows to the new date; null when no payment fits any more (the balance is then due on the due date).
+                    $due = Money::max0(Money::sub($newPrice, Money::add('0', ...$booking->adjustments()->where('status', 'active')->pluck('amount')->all())));
+                    $plan = InstalmentPlan::forNewDate($plan, $to->tour, $to, $due, Money::min($deposit, $due));
+                }
                 $passenger->forceFill(['price' => $newPrice])->saveQuietly();
+                $booking->unsetRelation('departure')->unsetRelation('tour'); // the new due date counts from the new date
+                $booking->forceFill(['tour_id' => $to->tour_id, 'tour_departure_id' => $to->id, 'total_amount' => $newPrice, 'deposit_amount' => $deposit, 'payment_plan' => $plan, 'balance_due_date' => null, 'updated_by' => $by->id])->save();
                 BookingMoney::sync($booking->fresh());
+                if ($booking->partner_id) {
+                    Commissions::syncBooster((int) $booking->partner_id, $oldDate); // its passengers no longer count there
+                }
                 Activity::record('booking_moved', $booking, ['departure' => [$from, $to->activityLabel()], 'total' => [null, money($newPrice, $booking->currency)]], reason: $reason);
 
                 return $booking->fresh();
@@ -82,8 +94,10 @@ class BookingSplit
     private static function splitOff(Booking $from, BookingPassenger $p, TourDeparture $to, string $status, string $price, User $by, string $note): Booking
     {
         $oldPrice = self::fare($p, $from->departure, keepPrice: true);
+        $standardDeposit = self::isStandardDeposit($from);
         $copy = collect($from->only(['first_name', 'last_name', 'email', 'phone', 'whatsapp', 'emergency_contact_name', 'emergency_contact_phone', 'currency', 'tax_included']))->all();
-        $new = Booking::create($copy + [
+        $new = new Booking($copy + [
+            'sold_by' => $from->sold_by,
             'customer_id' => $from->customer_id,
             'tour_id' => $to->tour_id,
             'tour_departure_id' => $to->id,
@@ -94,21 +108,28 @@ class BookingSplit
             'seat_count' => self::needsSeat($p, $to) ? 1 : 0,
             'source' => 'split',
             'total_amount' => $price,
-            'deposit_amount' => $status === 'cancelled' ? '0.00' : BookingMoney::defaultDeposit($price),
+            'deposit_amount' => $status === 'cancelled' ? '0.00' : BookingMoney::depositFor($to->tour, $price, self::paying(collect([$price]))),
             'internal_notes' => $note,
             'updated_by' => $by->id,
         ]);
-        $new->forceFill(['split_from_booking_id' => $from->id])->saveQuietly();
+        $new->forceFill(['split_from_booking_id' => $from->id, 'partner_id' => $from->partner_id])->save();
+        if ($new->partner_id !== $from->partner_id) {
+            $new->forceFill(['partner_id' => $from->partner_id])->saveQuietly(); // the original's partner (or none) counts, not the customer's
+        }
 
         self::clearTripState($p);
         $p->forceFill(['booking_id' => $new->id, 'price' => $price])->saveQuietly();
+        // A discount or free seat given to this passenger goes with them.
+        $from->adjustments()->where('booking_passenger_id', $p->id)->get()->each(fn ($a) => $a->update(['booking_id' => $new->id]));
 
         $left = $from->passengers()->get();
         $lapInfants = $from->departure->tour?->infant_needs_seat ? 0 : $left->where('category', 'infant')->count();
+        $total = Money::max0(Money::sub((string) $from->total_amount, $oldPrice));
         $from->forceFill([
+            'deposit_amount' => $standardDeposit ? BookingMoney::depositFor($from->departure->tour, $total, self::paying($left->pluck('price'))) : Money::min($from->deposit_amount, $total),
             'participant_count' => $left->count(),
             'seat_count' => $left->count() - $lapInfants,
-            'total_amount' => Money::max0(Money::sub((string) $from->total_amount, $oldPrice)),
+            'total_amount' => $total,
             'pickup_point_id' => $left->first()?->pickup_point_id ?? $from->pickup_point_id,
             'updated_by' => $by->id,
         ])->save();
@@ -116,6 +137,18 @@ class BookingSplit
         BookingMoney::sync($new->fresh());
 
         return $new->fresh();
+    }
+
+    /** Passengers on a fare above zero; unknown prices count as paying. */
+    private static function paying(\Illuminate\Support\Collection $prices): int
+    {
+        return $prices->filter(fn ($price) => $price === null || Money::cmp($price, 0) > 0)->count();
+    }
+
+    /** False when staff set a deposit of their own on this booking: that one is kept. */
+    private static function isStandardDeposit(Booking $b): bool
+    {
+        return Money::cmp($b->deposit_amount, BookingMoney::depositFor($b->departure?->tour, (string) $b->total_amount, self::paying($b->passengers()->pluck('price')))) === 0;
     }
 
     /** What the passenger pays on a date: their own price when staying, else that date's fare for their fare code. */

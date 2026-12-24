@@ -66,7 +66,7 @@ class BookingMail
     /** Bookings with monthly instalments: the plan accepted at registration, once, when confirmed (tour settings brief §7). */
     public static function instalmentPlan(Booking $booking): void
     {
-        if ($booking->status !== 'confirmed' || empty($booking->payment_plan['items']) || $booking->payment_plan_sent_at) {
+        if ($booking->status !== 'confirmed' || empty(InstalmentPlan::current($booking)['items']) || $booking->payment_plan_sent_at) {
             return;
         }
         $booking->loadMissing(['tour.translations', 'departure']);

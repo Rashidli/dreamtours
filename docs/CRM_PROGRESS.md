@@ -589,3 +589,13 @@ Hesabat: `/root/uploads/qa-report.pdf`.
   - Hadisələrdəki məbləğlər də seçilmiş valyutaya çevrilir.
 - **Testlər.** `DashboardRatesFiltersCalendarTest` (6 test).
 
+
+### Maliyyə əlaqələrinin tutuşdurulması (2026-12-24, staging)
+- **Test:** `tests/Feature/MoneyReconciliationTest.php` (16 test). Bir müştərinin yolu (sifariş → depozit → endirim → sərnişinin ləğvi → artıq ödəniş → refund → komissiya → xərc → səfər bitdi) hər addımda sifariş, müştəri, Payments, səfər maliyyəsi, Finance və dashboard-da eyni rəqəmi verməlidir. Eyni yol Chrome-da test bazası ilə də keçildi.
+- **Düzəldilənlər:**
+  - Finance: istiqamət filtri daxil olan pula da tətbiq olunur; həcm bonusları səfərin xərcinə daxildir. Dashboard: tur filtri ilə komissiyalar itmir.
+  - Taksit planı: qiymət dəyişəndə fərq son ödənişlərə düşür (`InstalmentPlan::current/fit`), qəbul edilmiş plan bazada dəyişmir. Tarix dəyişəndə plan yeni tarixə görə qurulur (`forNewDate`).
+  - Sərnişin ayrılanda / tarix dəyişəndə: depozit turun qaydası ilə hesablanır (əl ilə qoyulan saxlanır), sərnişinin öz güzəşti, partnyor və satıcı onunla gedir, balans tarixi yeni səfərdən sayılır, köhnə tarixin bonusu geri alınır.
+  - Endirim qiymətdən çox ola bilməz (satış mənfi çıxmır). Sərnişin silinəndə komissiya dərhal yenilənir.
+  - Ödəniş/refund tarixi, qəbz ili və "overdue" Toronto gününə görədir. Səfər tarixi filtrləri (Payments, Leads) divar saatı ilə işləyir.
+  - Pul qeydi olan sifariş silinmir, izah göstərilir. Eyni ödəniş iki dəfə təsdiqlənə bilməz.

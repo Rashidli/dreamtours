@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Booking;
 use App\Models\BookingAdjustment;
 use App\Models\BookingPayment;
+use App\Models\Tour;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,7 @@ class BookingMoney
         $sum = fn ($rows) => Money::add(...$rows->pluck('amount')->all());
 
         $price = Money::of($booking->total_amount);
-        $discounts = $sum($adjustments);
+        $discounts = Money::min($sum($adjustments), $price); // a discount never takes more off than the price
         $due = Money::max0(Money::sub($price, $discounts));
         $paid = $sum($payments->where('kind', 'payment')->where('status', 'confirmed'));
         $refunds = $sum($payments->where('kind', 'refund')->where('status', 'confirmed'));
@@ -59,7 +60,7 @@ class BookingMoney
             'deposit' => $deposit,
             'deposit_outstanding' => $cancelled ? '0.00' : Money::max0(Money::sub($deposit, $net)),
             'due_date' => $booking->balance_due_date,
-            'overdue' => !$cancelled && Money::cmp($outstanding, 0) > 0 && $booking->balance_due_date && $booking->balance_due_date->endOfDay()->isPast(),
+            'overdue' => !$cancelled && Money::cmp($outstanding, 0) > 0 && $booking->balance_due_date && $booking->balance_due_date->toDateString() < TripTime::today(),
             'has_complimentary' => $adjustments->contains('kind', 'complimentary'),
         ];
     }
@@ -110,7 +111,7 @@ class BookingMoney
         }
         $days = (int) ($booking->tour?->balance_due_days ?? setting('balance_due_days', 7));
         $due = $departs->copy()->startOfDay()->subDays($days);
-        $made = ($booking->created_at ?? now())->copy()->startOfDay();
+        $made = ($booking->created_at ?? now())->copy()->timezone(TripTime::tz())->startOfDay();
 
         return $due->lt($made) ? $made : $due;
     }
@@ -119,6 +120,12 @@ class BookingMoney
     public static function defaultDeposit(string|float $price): string
     {
         return Money::mul($price, bcdiv((string) min(100, max(0, (int) setting('default_deposit_percent', 50))), '100', 4));
+    }
+
+    /** Deposit for a tour: its amount per paying passenger, else the default percentage. */
+    public static function depositFor(?Tour $tour, string $price, int $paying): string
+    {
+        return $tour?->deposit_per_person ? Money::min($price, Money::mul($tour->deposit_per_person, $paying)) : self::defaultDeposit($price);
     }
 
     /** Record money received. Staff who may confirm can record it as already confirmed. */
@@ -132,7 +139,7 @@ class BookingMoney
                 'currency' => $booking->currency ?: 'CAD',
                 'method' => $data['method'],
                 'reference' => $data['reference'] ?? null,
-                'paid_on' => $data['paid_on'] ?? now()->toDateString(),
+                'paid_on' => $data['paid_on'] ?? TripTime::today(),
                 'status' => $confirmed ? 'confirmed' : 'pending',
                 'proof_path' => $data['proof_path'] ?? null,
                 'note' => $data['note'] ?? null,
@@ -149,8 +156,9 @@ class BookingMoney
 
     public static function confirm(BookingPayment $payment, User $by): void
     {
-        abort_unless($payment->status === 'pending' && !$payment->isRefund(), 422, 'Only pending payments can be confirmed.');
         DB::transaction(function () use ($payment, $by) {
+            self::lock($payment);
+            abort_unless($payment->status === 'pending' && !$payment->isRefund(), 422, 'Only pending payments can be confirmed.');
             $payment->update(['status' => 'confirmed', 'confirmed_by' => $by->id, 'confirmed_at' => now(), 'receipt_number' => self::nextNumber('R')]);
             self::sync($payment->booking);
         });
@@ -158,9 +166,12 @@ class BookingMoney
 
     public static function reject(BookingPayment $payment, string $reason): void
     {
-        abort_unless($payment->status === 'pending', 422, 'Only pending payments can be rejected.');
-        $payment->update(['status' => 'rejected', 'reason' => $reason]);
-        self::sync($payment->booking);
+        DB::transaction(function () use ($payment, $reason) {
+            self::lock($payment);
+            abort_unless($payment->status === 'pending', 422, 'Only pending payments can be rejected.');
+            $payment->update(['status' => 'rejected', 'reason' => $reason]);
+            self::sync($payment->booking);
+        });
     }
 
     /** Money back on a confirmed payment, up to what is left of it. */
@@ -172,7 +183,7 @@ class BookingMoney
             abort_if(Money::cmp($amount, 0) <= 0 || Money::cmp($amount, $payment->refundable()) > 0, 422, 'The refund must be more than zero and at most '.money($payment->refundable(), $payment->currency).'.');
             $refund = BookingPayment::create([
                 'booking_id' => $payment->booking_id, 'kind' => 'refund', 'refund_of_id' => $payment->id, 'amount' => Money::of($amount),
-                'currency' => $payment->currency, 'method' => $method, 'paid_on' => now()->toDateString(), 'status' => 'confirmed', 'reason' => $reason,
+                'currency' => $payment->currency, 'method' => $method, 'paid_on' => TripTime::today(), 'status' => 'confirmed', 'reason' => $reason,
                 'recorded_by' => $by->id, 'confirmed_by' => $by->id, 'confirmed_at' => now(), 'receipt_number' => self::nextNumber('RF'),
             ]);
             self::sync($payment->booking);
@@ -184,10 +195,20 @@ class BookingMoney
     /** Cancel a row entered by mistake: it stays in the ledger, crossed out, with the reason. */
     public static function void(BookingPayment $row, string $reason): void
     {
-        abort_unless(in_array($row->status, ['pending', 'confirmed'], true), 422, 'This entry is already closed.');
-        abort_if(!$row->isRefund() && $row->refunds()->where('status', 'confirmed')->exists(), 422, 'Void its refunds first.');
-        $row->update(['status' => 'voided', 'reason' => $reason]);
-        self::sync($row->booking);
+        DB::transaction(function () use ($row, $reason) {
+            self::lock($row);
+            abort_unless(in_array($row->status, ['pending', 'confirmed'], true), 422, 'This entry is already closed.');
+            abort_if(!$row->isRefund() && $row->refunds()->where('status', 'confirmed')->exists(), 422, 'Void its refunds first.');
+            $row->update(['status' => 'voided', 'reason' => $reason]);
+            self::sync($row->booking);
+        });
+    }
+
+    /** Hold the ledger row and re-read it, so two people clicking at once cannot both act on it. */
+    private static function lock(BookingPayment $row): void
+    {
+        BookingPayment::whereKey($row->id)->lockForUpdate()->firstOrFail();
+        $row->refresh();
     }
 
     public static function adjust(Booking $booking, string $kind, string|float $amount, string $reason, ?int $passengerId, User $by): BookingAdjustment
@@ -208,7 +229,7 @@ class BookingMoney
     /** Next receipt number for the year: R-2026-00001, RF-2026-00001 (refunds). Call inside a transaction. */
     private static function nextNumber(string $prefix): string
     {
-        $base = $prefix.'-'.now()->year.'-';
+        $base = $prefix.'-'.now(TripTime::tz())->year.'-';
         $last = BookingPayment::where('receipt_number', 'like', $base.'%')->lockForUpdate()->orderByDesc('receipt_number')->value('receipt_number');
 
         return $base.str_pad((string) ((int) substr((string) $last, strlen($base)) + 1), 5, '0', STR_PAD_LEFT);

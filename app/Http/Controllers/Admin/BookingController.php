@@ -267,6 +267,10 @@ class BookingController extends Controller
 
     public function destroy(Booking $booking): RedirectResponse
     {
+        // Money records are never erased: a booking that has any is cancelled instead.
+        if ($booking->payments()->exists() || $booking->adjustments()->exists() || $booking->commissions()->where('status', '!=', 'reversed')->exists()) {
+            return back()->withErrors(['booking' => "Booking {$booking->reference} has payments, discounts or partner commission on record, so it cannot be deleted. Set its status to Cancelled instead."]);
+        }
         $booking->delete();
 
         return redirect()->route('bookings.index')->with('message', 'Booking deleted.');

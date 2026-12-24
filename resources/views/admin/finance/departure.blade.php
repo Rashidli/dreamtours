@@ -76,7 +76,7 @@
       @if($commissions->isNotEmpty())
         <div class="p-3 pb-0"><h5>Partner commissions</h5></div>
         <div class="table-responsive"><table class="table tl-table align-middle mb-0 msg-table"><tbody>
-          @foreach($commissions as $c)<tr><td>{{ $c->partner?->name }}<span class="sub">{{ $c->booking?->reference }} · {{ \App\Models\PartnerCommission::STATUSES[$c->status][0] }}</span></td><td class="text-end">{{ money($c->amount) }}</td></tr>@endforeach
+          @foreach($commissions as $c)<tr><td>{{ $c->partner?->name }}<span class="sub">{{ $c->booking?->reference ?? 'Volume bonus' }} · {{ \App\Models\PartnerCommission::STATUSES[$c->status][0] }}</span></td><td class="text-end">{{ money($c->amount) }}</td></tr>@endforeach
         </tbody></table></div>
       @endif
     </div></div></div>

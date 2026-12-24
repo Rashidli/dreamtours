@@ -76,7 +76,7 @@ class Customer extends Model
             'trips_count' => $trips('count(*)'),
             'total_paid' => $trips('coalesce(sum(amount_paid), 0)'),
             'outstanding' => $trips('coalesce(sum(outstanding_amount), 0)'), // from the payment ledger (BookingMoney)
-            'last_trip_at' => $trips('max(tour_departures.departs_at)')->join('tour_departures', 'tour_departures.id', '=', 'bookings.tour_departure_id')->where('tour_departures.departs_at', '<', DB::raw('now()')),
+            'last_trip_at' => $trips('max(tour_departures.departs_at)')->join('tour_departures', 'tour_departures.id', '=', 'bookings.tour_departure_id')->where('tour_departures.departs_at', '<', \App\Support\TripTime::now()),
         ]);
     }
     public function partner() { return $this->belongsTo(Partner::class); }

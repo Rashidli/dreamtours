@@ -79,6 +79,50 @@ class InstalmentPlan
         ];
     }
 
+    /**
+     * The plan as it stands now. The accepted plan is kept as it was; when the price has changed since (discount,
+     * passenger cancelled, new price) the difference is taken off, or added to, the last payments, so earlier
+     * instalments never change and the payments always add up to what the booking costs.
+     */
+    public static function current(\App\Models\Booking $booking): ?array
+    {
+        $plan = $booking->payment_plan;
+
+        return empty($plan['items']) ? null : self::fit($plan, BookingMoney::summary($booking)['due']);
+    }
+
+    /** Make a plan's payments add up to $total. */
+    public static function fit(array $plan, string $total): array
+    {
+        $deposit = Money::of($plan['deposit'] ?? 0);
+        $items = array_values($plan['items']);
+        $diff = Money::sub($total, Money::add($deposit, ...array_column($items, 'amount')));
+        if (Money::isZero($diff)) {
+            return $plan;
+        }
+        if (Money::cmp($diff, 0) > 0) {
+            $last = count($items) - 1;
+            $items[$last]['amount'] = Money::add($items[$last]['amount'], $diff);
+        } else {
+            $off = Money::sub(0, $diff);
+            for ($i = count($items) - 1; $i >= 0 && Money::cmp($off, 0) > 0; $i--) {
+                $take = Money::min($off, $items[$i]['amount']);
+                $items[$i]['amount'] = Money::sub($items[$i]['amount'], $take);
+                $off = Money::sub($off, $take);
+            }
+            $deposit = Money::max0(Money::sub($deposit, $off));
+            $items = array_values(array_filter($items, fn ($item) => !Money::isZero($item['amount'])));
+        }
+
+        return ['total' => Money::of($total), 'deposit' => $deposit, 'balance' => Money::sub($total, $deposit), 'count' => count($items), 'items' => $items, 'changed' => true] + $plan;
+    }
+
+    /** The plan for a booking moved to another date: same registration day, the new date's price and deadline. */
+    public static function forNewDate(array $plan, Tour $tour, TourDeparture $to, string $total, string $deposit): ?array
+    {
+        return self::calculate($total, $deposit, self::departureDate($to), self::deadlineDays($tour), Carbon::parse($plan['registered_on'] ?? self::today()));
+    }
+
     public static function deadlineDays(Tour $tour): int
     {
         return \App\Http\Controllers\BookingPageController::balanceDueDays($tour);

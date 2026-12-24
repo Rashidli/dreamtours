@@ -449,6 +449,8 @@ class Metrics
 
             return $date < $today ? ['overdue' => $outstanding, 'due' => [], 'since' => $date] : ['overdue' => 0.0, 'due' => [[$date, $outstanding]], 'since' => null];
         }
+        // A price change after the plan was accepted moves the last payments (InstalmentPlan::fit), so the steps add up to what is owed.
+        $plan = \App\Support\InstalmentPlan::fit($plan, \App\Support\Money::add($b->amount_paid, $b->outstanding_amount));
         $steps = [[(string) ($plan['registered_on'] ?? $today), (float) ($plan['deposit'] ?? 0)]];
         foreach ($plan['items'] as $item) {
             $steps[] = [(string) $item['due_date'], (float) $item['amount']];
@@ -649,7 +651,8 @@ class Metrics
     {
         $tours = self::tourIds($c);
         $q = DB::table('partner_commissions')->where('status', '!=', 'reversed')->whereBetween('created_at', [$c->fromUtc(), $c->toUtc()])
-            ->when($tours !== null, fn ($q) => $q->whereIn('tour_departure_id', TourDeparture::whereIn('tour_id', $tours)->pluck('id')));
+            ->when($tours !== null, fn ($q) => $q->where(fn ($w) => $w->whereIn('tour_departure_id', TourDeparture::whereIn('tour_id', $tours)->pluck('id')) // volume bonuses
+                ->orWhereIn('booking_id', DB::table('bookings')->whereIn('tour_id', $tours)->select('id'))));
 
         return ['value' => self::money((clone $q)->sum('amount')), 'note' => (clone $q)->count().' commissions', 'url' => self::url('partners.index')];
     }

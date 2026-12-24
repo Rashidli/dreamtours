@@ -33,10 +33,11 @@
   @endif
 
   {{-- The monthly plan the customer accepted at registration (tour settings brief §6–7); calculated, never typed. --}}
-  @if($plan = $booking->payment_plan)
+  @if($plan = \App\Support\InstalmentPlan::current($booking))
     <div class="border rounded mt-3">
       <div class="d-flex justify-content-between align-items-center px-3 py-2 bg-light"><span class="fw-semibold"><i class="ri-calendar-schedule-line"></i> Instalment plan</span>
         <span class="small {{ $booking->payment_plan_sent_at ? 'text-success' : 'text-muted' }}">{{ $booking->payment_plan_sent_at ? 'Emailed '.$booking->payment_plan_sent_at->timezone(\App\Http\Controllers\Admin\ActivityLogController::DISPLAY_TIMEZONE)->format('M j') : 'Emailed when confirmed' }}</span></div>
+      @if(!empty($plan['changed']))<div class="px-3 py-2 small text-muted"><i class="ri-information-line"></i> The price changed after the guest accepted the plan ({{ $fmt($booking->payment_plan['total'] ?? 0) }}). The difference is on the last payments.</div>@endif
       <table class="table table-sm mb-0">
         <tr><td>Deposit at registration</td><td class="text-end">{{ $fmt($plan['deposit']) }}</td></tr>
         @foreach($plan['items'] as $item)

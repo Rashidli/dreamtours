@@ -245,8 +245,8 @@ class LeadController extends Controller
             ->when($d['tour'] ?? null, fn ($q, $id) => $q->where('tour_id', $id))
             ->when($d['from'] ?? null, fn ($q, $date) => $q->where('created_at', '>=', $day($date)))
             ->when($d['to'] ?? null, fn ($q, $date) => $q->where('created_at', '<=', $day($date, true)))
-            ->when($d['trip_from'] ?? null, fn ($q, $date) => $q->whereHas('departure', fn ($x) => $x->where('departs_at', '>=', $day($date))))
-            ->when($d['trip_to'] ?? null, fn ($q, $date) => $q->whereHas('departure', fn ($x) => $x->where('departs_at', '<=', $day($date, true))))
+            ->when($d['trip_from'] ?? null, fn ($q, $date) => $q->whereHas('departure', fn ($x) => $x->where('departs_at', '>=', Carbon::parse($date)->format('Y-m-d 00:00:00')) /* wall-clock, see TripTime */))
+            ->when($d['trip_to'] ?? null, fn ($q, $date) => $q->whereHas('departure', fn ($x) => $x->where('departs_at', '<=', Carbon::parse($date)->format('Y-m-d 23:59:59'))))
             ->when($d['contacted_from'] ?? null, fn ($q, $date) => $q->where('last_contacted_at', '>=', $day($date)))
             ->when($d['contacted_to'] ?? null, fn ($q, $date) => $q->where('last_contacted_at', '<=', $day($date, true)))
             ->when($r->boolean('due'), fn ($q) => $q->followUpDue());

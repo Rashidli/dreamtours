@@ -42,9 +42,11 @@ class Finance
         $shared = DB::table('expense_allocations')->join('expenses', 'expenses.id', '=', 'expense_allocations.expense_id')
             ->whereIn('expense_allocations.tour_departure_id', $ids)->where('expenses.status', 'approved')
             ->groupBy('expense_allocations.tour_departure_id')->selectRaw('expense_allocations.tour_departure_id id, sum(expense_allocations.amount) total')->pluck('total', 'id');
-        $commissions = DB::table('partner_commissions')->join('bookings', 'bookings.id', '=', 'partner_commissions.booking_id')
-            ->whereIn('bookings.tour_departure_id', $ids)->where('partner_commissions.status', '!=', 'reversed')
-            ->groupBy('bookings.tour_departure_id')->selectRaw('bookings.tour_departure_id id, sum(partner_commissions.amount) total')->pluck('total', 'id');
+        // Commissions belong to their booking's date; volume bonuses have no booking and carry the date themselves.
+        $date = 'coalesce(bookings.tour_departure_id, partner_commissions.tour_departure_id)';
+        $commissions = DB::table('partner_commissions')->leftJoin('bookings', 'bookings.id', '=', 'partner_commissions.booking_id')
+            ->whereIn(DB::raw($date), $ids)->where('partner_commissions.status', '!=', 'reversed')
+            ->groupByRaw($date)->selectRaw("{$date} id, sum(partner_commissions.amount) total")->pluck('total', 'id');
 
         $out = [];
         foreach ($ids as $id) {
@@ -179,7 +181,9 @@ class Finance
         $payments = DB::table('booking_payments')->join('bookings', 'bookings.id', '=', 'booking_payments.booking_id')
             ->where('booking_payments.status', 'confirmed')->whereBetween('booking_payments.paid_on', [$f['from'], $f['to']])
             ->when($f['method'] ?? null, fn ($q, $m) => $q->where('booking_payments.method', $m))
-            ->when($f['tour'] ?? null, fn ($q, $t) => $q->where('bookings.tour_id', $t));
+            ->when($f['tour'] ?? null, fn ($q, $t) => $q->where('bookings.tour_id', $t))
+            ->when($f['destination'] ?? null, fn ($q, $dest) => $q->whereIn('bookings.tour_id', DB::table('tours')->leftJoin('destinations', 'destinations.id', '=', 'tours.destination_id')
+                ->where(fn ($w) => $w->where('tours.destination_id', (int) $dest)->orWhere('destinations.parent_id', (int) $dest))->select('tours.id')));
         $paid = Money::of((clone $payments)->where('booking_payments.kind', 'payment')->sum('booking_payments.amount'));
         $refunded = Money::of((clone $payments)->where('booking_payments.kind', 'refund')->sum('booking_payments.amount'));
 

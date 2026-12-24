@@ -1,8 +1,8 @@
 {{-- The exact monthly plan accepted at registration (tour settings brief §7). Amounts and dates come from
-     bookings.payment_plan, never recalculated, so the email always matches what the customer saw. --}}
+     bookings.payment_plan, so the email matches what the customer saw; only a price change since then moves the last payments. --}}
 @extends('emails.layout')
 @php
-  $plan = $booking->payment_plan;
+  $plan = \App\Support\InstalmentPlan::current($booking);
   $currency = $booking->currency ?: ($booking->departure?->currency ?: 'CAD');
   $date = fn ($d) => \Illuminate\Support\Carbon::parse($d)->format('D, M j, Y');
   $rows = ['Deposit (paid at registration)' => money($plan['deposit'], $currency)];

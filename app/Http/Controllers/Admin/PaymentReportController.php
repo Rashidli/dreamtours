@@ -100,8 +100,8 @@ class PaymentReportController extends Controller
             ->where('bookings.outstanding_amount', '>', 0)
             ->when($f['tour'] ?? null, fn ($q, $tour) => $q->where('bookings.tour_id', $tour))
             ->tap(fn ($q) => \App\Support\ListScope::apply($q, request())) // trip category / departure point (dashboard links)
-            ->when($f['trip_from'] ?? null, fn ($q, $date) => $q->where('tour_departures.departs_at', '>=', Carbon::parse($date, ActivityLogController::DISPLAY_TIMEZONE)->startOfDay()->utc()))
-            ->when($f['trip_to'] ?? null, fn ($q, $date) => $q->where('tour_departures.departs_at', '<=', Carbon::parse($date, ActivityLogController::DISPLAY_TIMEZONE)->endOfDay()->utc()))
+            ->when($f['trip_from'] ?? null, fn ($q, $date) => $q->where('tour_departures.departs_at', '>=', Carbon::parse($date)->format('Y-m-d 00:00:00')))
+            ->when($f['trip_to'] ?? null, fn ($q, $date) => $q->where('tour_departures.departs_at', '<=', Carbon::parse($date)->format('Y-m-d 23:59:59')))
             ->when($f['due_from'] ?? null, fn ($q, $date) => $q->where('bookings.balance_due_date', '>=', $date))
             ->when($f['due_to'] ?? null, fn ($q, $date) => $q->where('bookings.balance_due_date', '<=', $date))
             // Overdue: the balance due date has passed, or an instalment of the booking's plan is late.
