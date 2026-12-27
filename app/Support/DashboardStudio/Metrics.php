@@ -55,6 +55,42 @@ class Metrics
         return $out;
     }
 
+    /**
+     * The same figure day by day (weeks / months for longer periods), for the Line chart display. Each point is the
+     * widget's own calculation over that slice, so filters, permissions and definitions match the number above it.
+     */
+    public static function trend(string $key, Context $c): array
+    {
+        $w = Catalog::get($key);
+        [$from, $to] = [$c->from->copy(), $c->to->copy()];
+        $now = now($from->getTimezone());
+        if ($from->diffInMonths($to) > 24) { // "All time" and very long ranges: the latest 24 months
+            $to = $to->min($now)->copy()->endOfMonth();
+            $from = $to->copy()->subMonthsNoOverflow(23)->startOfMonth();
+        }
+        $days = (int) ceil($from->diffInDays($to));
+        $step = $days <= 31 ? 'day' : ($days <= 186 ? 'week' : 'month');
+        $labels = $data = $future = [];
+        for ($start = $from->copy(); $start->lte($to); $start = $end->copy()->addSecond()->startOfDay()) {
+            $end = (match ($step) { 'day' => $start->copy()->endOfDay(), 'week' => $start->copy()->endOfWeek(), default => $start->copy()->endOfMonth() })->min($to)->copy();
+            $slice = clone $c;
+            [$slice->from, $slice->to, $slice->previous] = [$start->copy(), $end->copy(), null];
+            $value = self::{'m_'.$key}($slice)['value'] ?? null;
+            $labels[] = $start->format($step === 'month' ? 'M Y' : 'M j');
+            $data[] = $value === null ? null : (float) $value;
+            $future[] = $start->gt($now);
+        }
+        // Days still to come stay off the line unless they already hold something (e.g. trips leaving later).
+        while (count($data) > 1 && end($future) && !end($data)) {
+            array_pop($labels);
+            array_pop($data);
+            array_pop($future);
+        }
+
+        return ['type' => 'line', 'unit' => $w['unit'], 'labels' => $labels, 'show_legend' => false, 'threshold' => null,
+            'series' => [['key' => $key, 'label' => $w['label'], 'unit' => $w['unit'], 'data' => $data]]];
+    }
+
     protected static function m_custom_chart(Context $c): array
     {
         return ChartStudio::build($c);

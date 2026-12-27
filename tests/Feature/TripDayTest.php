@@ -157,4 +157,19 @@ class TripDayTest extends TestCase
         $this->actingAs($this->admin)->post(route('trip-plan.alerts', $this->trip))->assertRedirect();
         $this->assertTrue($this->trip->fresh()->trip_alerts_on);
     }
+
+    public function test_a_new_departure_time_is_told_to_the_tour_leader(): void
+    {
+        $this->trip->forceFill(['departs_at' => '2026-12-20 07:30:00'])->save();
+        $form = ['price' => 150, 'currency' => 'CAD', 'capacity' => 50, 'status' => 'available'];
+        $url = route('tour-departures.update', [$this->tour, $this->trip]);
+        $this->actingAs($this->admin)->put($url, $form + ['departs_at' => '2026-12-20T07:30'])->assertSessionHasNoErrors();
+        $this->assertSame(0, \App\Models\Message::where('source', 'trip_plan_team')->count(), 'saving without a new time is silent');
+
+        $this->put($url, $form + ['departs_at' => '2026-12-20T08:15'])->assertSessionHasNoErrors();
+        $m = \App\Models\Message::where('source', 'trip_plan_team')->sole(); // the admin made the change, so only the leader hears
+        $this->assertSame($this->leader->email, $m->recipient);
+        $this->assertStringStartsWith('Trip time changed', $m->subject);
+        $this->assertStringContainsString('7:30 AM → Sun, Dec 20, 2026 8:15 AM', $m->body);
+    }
 }

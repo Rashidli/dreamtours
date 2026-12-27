@@ -605,3 +605,13 @@ Hesabat: `/root/uploads/qa-report.pdf`.
   - Finance: mobil tarix xanaları sığır. Admin səhifələrində sistem saatları Toronto vaxtı ilədir. "1 passenger" yazılışı düzəldi.
   - Booking tarixçəsində ödəniş, refund və endirimlər də var (yalnız `view-financial-info` icazəsi ilə).
   - Açıq sual: "New bookings" sayı ayrılan (split) sifarişləri də sayır.
+
+## 11. Abunə düzəlişləri, yarımçıq işlər və cron (2026-12-27)
+
+- **Abunədən çıxmaq möhkəmləndirildi.** `Consent::stop()` bütün ünvanı dayandırır (eyni email-li bütün müştərilər + birləşdirilmiş qeyd). Birləşdirmədə son cavab üstündür: "unsubscribe" itmir. Import "yes" ilə çıxmış şəxsi qaytarmır (`Consent::withdrewEmail`). Arxivlənmiş müştərinin köhnə unsubscribe linki işləyir (`withTrashed`).
+- **Abunə təsdiqi (double opt-in):** forma yalnız məktub göndərir, razılıq məktubdakı düymədən sonra yazılır (`front.newsletter.confirm`, imzalı, 7 gün).
+- **Gediş/qayıdış vaxtı dəyişəndə** tour leader + superadmin məktub və alert alır (`TourDepartureController@update`).
+- **Line chart görünüşü** dövr üzrə hesablanan bütün tək rəqəmli widget-lərdə (`Metrics::trend`): hər nöqtə widget-in öz hesabıdır, cəmi yuxarıdakı rəqəmə bərabərdir. 31 günə qədər gün, 6 aya qədər həftə, sonra ay; ən çoxu son 24 ay.
+- **Hər tarix üçün ayrıca auto-draft edilmədi:** keçmiş tarix onsuz da saytda görünmür və satılmır (`TourDeparture::scopeVisible`), yəni nəticə eynidir. Tur səviyyəsindəki açar qalır.
+- Testlər: `CustomerImportMergeTest`, `SprintSiteTest`, `TripDayTest`, `DashboardRatesFiltersCalendarTest`.
+- **Diqqət:** staging-də `artisan optimize`-dən sonra test işlətmək üçün əvvəl `config:clear` (testlər staging bazasında başlamaqdan özləri imtina edir).

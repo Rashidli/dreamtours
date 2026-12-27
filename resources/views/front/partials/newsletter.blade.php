@@ -8,7 +8,7 @@
         <p class="mt-2 text-sm text-ink-600">New dates, seasonal trips and member offers — a few emails a month. Unsubscribe any time with one click.</p>
       </div>
       @if(session('newsletter_done'))
-        <p class="rounded-2xl bg-brand-50 px-5 py-4 text-sm font-semibold text-brand-700" role="status">Thank you — you're subscribed. Watch your inbox for our next trips.</p>
+        <p class="rounded-2xl bg-brand-50 px-5 py-4 text-sm font-semibold text-brand-700" role="status">Almost done — check your inbox and press the button in our email to confirm. If it is not there, look in Spam.</p>
       @else
         <form method="post" action="{{ route('front.newsletter.store') }}" class="w-full max-w-lg">
           @csrf

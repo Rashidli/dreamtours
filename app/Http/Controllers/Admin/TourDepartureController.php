@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Tour;
 use App\Models\TourDeparture;
+use App\Support\TripDay;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -38,9 +39,19 @@ class TourDepartureController extends Controller
         if ($data['capacity'] < $booked + ($data['held_seats'] ?? 0)) {
             throw ValidationException::withMessages(["capacity.{$departure->id}" => "Capacity cannot be below the {$booked} booked passengers plus seats held offline."]);
         }
+        $before = ['Departure' => $departure->departs_at?->copy(), 'Return' => $departure->returns_at?->copy()];
         $departure->update(collect($data)->except('pickup_point_ids')->all() + ['held_seats' => $data['held_seats'] ?? 0]);
         $departure->pickupPoints()->sync(self::pickupSync($data['pickup_point_ids'] ?? []));
         $departure->recountSeats();
+        // Sprint note 37: the tour leader(s) and super admins hear about a new departure or return time.
+        $departure->refresh();
+        $time = fn ($d) => $d?->format('D, M j, Y g:i A') ?? 'not set';
+        $changes = collect(['Departure' => $departure->departs_at, 'Return' => $departure->returns_at])
+            ->filter(fn ($now, $label) => $time($now) !== $time($before[$label]))
+            ->map(fn ($now, $label) => $label.' '.$time($before[$label]).' → '.$time($now));
+        if ($changes->isNotEmpty() && !in_array($departure->status, ['cancelled'], true)) {
+            TripDay::tellTeam($departure, $changes->implode('; '), $request->user(), 'Trip time changed');
+        }
 
         return redirect()->to(route('tours.edit', $tour).'#departure-'.$departure->id)->with('message', 'Date '.$departure->departs_at->format('M j, Y').' updated.');
     }

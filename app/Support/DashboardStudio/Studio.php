@@ -550,11 +550,15 @@ class Studio
                 $filters['basis'] = $spec['date_basis'];
             }
             $cmp = !($spec['show_comparison'] ?? true) ? 'off' : (($spec['comparison_period'] ?? '') === 'previous_year' ? 'previous_year' : $compare);
-            $key = 'dash:'.$user->id.':'.md5(json_encode([$dataVersion, $def['key'], $range, $global['from'] ?? null, $global['to'] ?? null, $filters, $cmp, Access::level($user, $def['domain']), Access::previewing()]));
-            $compute = function () use ($user, $def, $range, $global, $filters, $cmp) {
+            $line = ($spec['display'] ?? '') === 'line_chart' && in_array('line_chart', $def['displays'], true);
+            $key = 'dash:'.$user->id.':'.md5(json_encode([$line, $dataVersion, $def['key'], $range, $global['from'] ?? null, $global['to'] ?? null, $filters, $cmp, Access::level($user, $def['domain']), Access::previewing()]));
+            $compute = function () use ($user, $def, $range, $global, $filters, $cmp, $line) {
                 $c = (new Context($user, $range, $global['from'] ?? null, $global['to'] ?? null, $filters))->withComparison($cmp);
                 try {
                     $r = Metrics::compute($def['key'], $c);
+                    if ($line && !isset($r['unavailable'])) {
+                        $r['chart'] = Metrics::trend($def['key'], $c);
+                    }
                     if (isset($r['note']) && is_string($r['note'])) {
                         // "1 payments" → "1 payment".
                         $r['note'] = preg_replace('/(?<![\d.,])1 (payment|booking|lead|customer|trip|expense|seat|passenger|departure|hold|message|refund|enquiry|visit)s\b/', '1 $1', $r['note']);

@@ -160,4 +160,27 @@ class DashboardRatesFiltersCalendarTest extends TestCase
 
         $this->actingAs($this->owner)->get(route('home'))->assertOk()->assertSee('More filters')->assertSee('calendarHtml', false);
     }
+
+    public function test_a_figure_can_be_shown_as_a_line_that_adds_up_to_it(): void
+    {
+        $tour = $this->tour('Niagara');
+        foreach ([0, 0, 2, 5] as $daysAgo) {
+            $this->booking($tour, '100.00')->forceFill(['created_at' => now()->subDays($daysAgo)])->saveQuietly();
+        }
+        $w = fn (string $key, array $extra = []) => $extra + ['ref' => $key, 'type_key' => $key, 'display' => 'line_chart'];
+        $r = $this->figures([$w('sales_total_bookings'), $w('fin_total_sales_value')], ['date_range' => 'last_7_days']);
+        foreach (['sales_total_bookings' => 4, 'fin_total_sales_value' => 400] as $key => $total) {
+            $line = $r[$key]['chart'];
+            $this->assertEquals([$total, $total], [$r[$key]['value'], array_sum($line['series'][0]['data'])], $key);
+            $this->assertCount(7, $line['labels']);
+        }
+        $this->assertEquals([0, 1, 0, 0, 1, 0, 2], $r['sales_total_bookings']['chart']['series'][0]['data']);
+        // Hidden amounts stay hidden, all time stays readable, and a figure without a period has no line.
+        $masked = $this->figures([$w('fin_total_sales_value')], ['date_range' => 'last_7_days', 'mask' => true])['fin_total_sales_value']['chart'];
+        $this->assertSame([null], array_values(array_unique($masked['series'][0]['data'], SORT_REGULAR)));
+        $all = $this->figures([$w('sales_total_bookings')])['sales_total_bookings']['chart'];
+        $this->assertCount(24, $all['labels']);
+        $this->assertArrayNotHasKey('chart', $this->figures([$w('sales_pending_bookings')])['sales_pending_bookings']);
+        $this->assertContains('line_chart', \App\Support\DashboardStudio\Catalog::get('sales_total_bookings')['displays']);
+    }
 }

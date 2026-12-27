@@ -112,7 +112,7 @@ class TripDay
      * Sprint note 34: any change to the day plan is told to the tour leader(s) of the date and to the super
      * admins (not to whoever made it). Only for dates that have not ended. Returns how many people were emailed.
      */
-    public static function tellTeam(TourDeparture $departure, string $what, User $by): int
+    public static function tellTeam(TourDeparture $departure, string $what, User $by, string $title = 'Day plan changed'): int
     {
         $departure->loadMissing('tour.translations');
         if (TripTime::instant($departure->returns_at ?? $departure->departs_at)->endOfDay()->isPast()) {
@@ -127,12 +127,12 @@ class TripDay
         $people = $leaders->merge($admins)->unique('id')->reject(fn (User $u) => $u->id === $by->id || blank($u->email));
         $trip = trim(($departure->tour?->name ?? 'Trip').' — '.$departure->departs_at->format('D, M j, Y'));
         $key = 'plan-change:'.$departure->id.':'.md5($what.microtime());
-        Alerts::raise('trip_plan_changed', $key, 'Day plan changed: '.$trip, mb_substr($what, 0, 200).' · by '.$by->name, route('trip-plan.show', $departure), $departure);
+        Alerts::raise('trip_plan_changed', $key, $title.': '.$trip, mb_substr($what, 0, 200).' · by '.$by->name, route('trip-plan.show', $departure), $departure);
         $site = (string) setting('site_name', 'DreamTour');
         foreach ($people as $u) {
-            $body = "Hello {$u->name},\n\nThe day plan of a trip you lead or oversee has changed.\n\nTrip: {$trip}\nChange: {$what}\nChanged by: {$by->name}\n\n"
+            $body = "Hello {$u->name},\n\nA trip you lead or oversee has changed.\n\nTrip: {$trip}\nChange: {$what}\nChanged by: {$by->name}\n\n"
                 ."Open the day plan: ".route('trip-plan.show', $departure)."\n\nThank you,\n{$site}";
-            Messages::queueTo($u->email, $u->name, 'Day plan changed — '.$trip, $body, 'trip_plan_team', $by, null, $key.':'.$u->id);
+            Messages::queueTo($u->email, $u->name, $title.' — '.$trip, $body, 'trip_plan_team', $by, null, $key.':'.$u->id);
         }
 
         return $people->count();

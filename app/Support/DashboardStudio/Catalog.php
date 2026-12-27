@@ -167,6 +167,10 @@ class Catalog
 
         $out = [];
         foreach ($rows as $key => [$label, $about, $module, $domain, $unit, $displays, $kind, $width]) {
+            // Guide: "Line chart" for any single figure counted over a period (its own trend; see Metrics::trend).
+            if ($kind === 'range' && in_array($unit, ['count', 'money', 'percent'], true)) {
+                $displays = array_merge($displays, ['line_chart']);
+            }
             $out[$key] = compact('key', 'label', 'about', 'module', 'domain', 'unit', 'displays', 'kind', 'width');
         }
 

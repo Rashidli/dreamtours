@@ -10,7 +10,7 @@
     'ops_cancelled_trips', 'ops_low_occupancy', 'ops_below_min_pax', 'ops_unassigned_vehicles', 'ops_unassigned_drivers', 'ops_unassigned_leaders', 'ops_missing_passenger_info',
     'ops_unassigned_seats', 'mkt_dnc_requests', 'mkt_privacy_requests', 'web_draft_tours', 'web_expired_tours', 'web_seo_issues', 'web_missing_tour_info', 'web_failed_emails', 'web_pending_emails', 'web_pending_admin_tasks', 'sales_contact_requests', 'sales_visa_enquiries'];
   const SLOTS = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--series-4)', 'var(--series-5)', 'var(--series-6)', 'var(--series-7)'];
-  const VALUE_KEYS = ['type_key', 'date_range', 'date_basis', 'filters', 'show_comparison', 'comparison_period'];
+  const VALUE_KEYS = ['type_key', 'display', 'date_range', 'date_basis', 'filters', 'show_comparison', 'comparison_period'];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
@@ -235,7 +235,7 @@
       // ── Querying (one batch for every widget on the dashboard) ───────────────────────────
       specs(only) {
         return this.dash.widgets.filter((w) => w.enabled && (!only || only.includes(w.ref))).map((w) => ({
-          ref: w.ref, type_key: w.type_key, date_range: w.date_range, date_basis: w.date_basis, filters: w.filters,
+          ref: w.ref, type_key: w.type_key, display: w.display, date_range: w.date_range, date_basis: w.date_basis, filters: w.filters,
           show_comparison: w.show_comparison, comparison_period: w.comparison_period,
         }));
       },
@@ -679,7 +679,7 @@
         this.dash.sections.forEach((sec) => this.visibleWidgets(sec).forEach((w) => {
           const r = this.results[w.ref];
           if (!r || r.restricted || r.unavailable) return;
-          if (r.chart) {
+          if (r.chart && w.display !== 'line_chart') {
             r.chart.labels.forEach((l, i) => r.chart.series.forEach((sr) => lines.push([sec.title, this.title(w) + ' · ' + sr.label, l, money(sr.data[i] == null ? '' : sr.data[i], sr.unit || r.chart.unit), ''].map(cell).join(','))));
             return;
           }

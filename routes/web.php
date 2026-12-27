@@ -78,6 +78,7 @@ Route::get('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeControlle
 Route::post('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'store'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe.store')->withTrashed();
 // Personal-data requests: copy / correction / deletion (CRM §24).
 Route::post('subscribe', [\App\Http\Controllers\NewsletterController::class, 'store'])->middleware(['throttle:5,1', 'form.guard'])->name('front.newsletter.store');
+Route::get('subscribe/confirm/{customer}', [\App\Http\Controllers\NewsletterController::class, 'confirm'])->middleware(['signed', 'throttle:30,1'])->name('front.newsletter.confirm');
 Route::get('hold/{hold}', [\App\Http\Controllers\SeatHoldPageController::class, 'show'])->middleware(['signed', 'throttle:30,1'])->name('front.hold');
 Route::post('hold/{hold}', [\App\Http\Controllers\SeatHoldPageController::class, 'proof'])->middleware(['signed', 'throttle:10,1'])->name('front.hold.proof');
 Route::get('privacy-request', [\App\Http\Controllers\PrivacyRequestController::class, 'show'])->middleware('frontend.copy')->name('front.privacy-request');

@@ -164,6 +164,7 @@
                         </div>
                       </div>
                     </template>
+                    <template x-if="w.display === 'line_chart'"><div x-html="chartHtml(w)"></div></template>
                     <template x-if="w.type_key === 'custom_chart' && w.display !== 'table'"><div x-html="chartHtml(w)"></div></template>
                     <template x-if="w.type_key === 'custom_chart' && w.display === 'table'"><div x-html="chartTableHtml(w)"></div></template>
                     <template x-if="w.type_key === 'custom_chart' && noteText(w)"><div class="ds-note" x-text="noteText(w)"></div></template>

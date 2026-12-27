@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Models\Message;
+use App\Support\Consent;
 use App\Models\Social;
 use App\Models\Tour;
 use App\Models\TourDeparture;
@@ -67,8 +69,28 @@ class SprintSiteTest extends TestCase
         $this->from('/visa-support')->post(route('front.newsletter.store'), ['newsletter_email' => 'Ana@Example.com', 'newsletter_page' => 'visa'])
             ->assertRedirect('/visa-support#newsletter')->assertSessionHas('newsletter_done');
         $customer = Customer::where('email', 'ana@example.com')->sole();
-        $this->assertTrue((bool) $customer->marketing_opt_in);
-        $this->assertDatabaseHas('marketing_consents', ['customer_id' => $customer->id, 'channel' => 'email', 'status' => 'granted', 'source' => 'Newsletter sign-up (visa page)']);
+        $this->assertFalse((bool) $customer->marketing_opt_in, 'nobody is subscribed before the button in the email');
+        $mail = Message::where('source', 'newsletter_confirm')->sole();
+        $this->assertSame('ana@example.com', $mail->recipient);
+        preg_match('~https?://\S+~', $mail->body, $url);
+        $this->get(str_replace('page=visa', 'page=home', $url[0]))->assertForbidden();
+        $this->get($url[0])->assertOk()->assertSee('You are subscribed.');
+        $this->assertTrue((bool) $customer->fresh()->marketing_opt_in);
+        $this->assertDatabaseHas('marketing_consents', ['customer_id' => $customer->id, 'channel' => 'email', 'status' => 'granted', 'source' => 'Newsletter sign-up (visa page), confirmed by email']);
+
+        // Unsubscribing later beats the old button; a new sign-up gets a new email, at most one per 10 minutes.
+        $this->travel(5)->minutes();
+        Consent::stop($customer->fresh(), 'email', 'Unsubscribe link');
+        $this->get($url[0])->assertOk()->assertSee('no longer valid');
+        $this->assertFalse((bool) $customer->fresh()->marketing_opt_in);
+        $this->post(route('front.newsletter.store'), ['newsletter_email' => 'ana@example.com', 'newsletter_page' => 'home']);
+        $this->assertSame(1, Message::where('source', 'newsletter_confirm')->count());
+        $this->travel(6)->minutes();
+        $this->post(route('front.newsletter.store'), ['newsletter_email' => 'ana@example.com', 'newsletter_page' => 'about']);
+        $this->assertSame(2, Message::where('source', 'newsletter_confirm')->count());
+        $this->travel(8)->days();
+        preg_match('~https?://\S+~', Message::where('source', 'newsletter_confirm')->latest('id')->first()->body, $old);
+        $this->get($old[0])->assertForbidden();
 
         $this->post(route('front.newsletter.store'), ['newsletter_email' => 'ana@example.com']);
         $this->assertSame(1, Customer::count(), 'signing up twice does not duplicate the customer');

@@ -123,6 +123,9 @@ Son yenilənmə: 4 dekabr 2026.
 | 12.3 | Natamam qeydiyyat (30 dəq sonra) | — | `BookingAttempts::followUp()` | Formanı 3-cü addımda yarımçıq burax | Məktub **getmir** — lead + staff alert yaranır |
 | 12.4 | Yer saxlaması → ödəniş ekran görüntüsü | — | `SeatHolds::submitProof()` | 12.1 linkindən şəkil yüklə | Məktub getmir — "Payment to verify" alert-i yaranır |
 
+| 12.5 | Tur tarixinin **gediş və ya qayıdış vaxtı** dəyişəndə (tur forması › Dates) | Tarixin tour leader-i və superadmin-lər (dəyişikliyi edən xaric) | `TourDepartureController@update` → `TripDay::tellTeam()` (source `trip_plan_team`) | Test tarixinə leader təyin et, vaxtı dəyiş | Mövzu "Trip time changed — …"; köhnə → yeni vaxt. Vaxt dəyişmədən saxlayanda məktub getmir |
+| 12.6 | Saytda **abunə forması** (ana səhifə, About us, Visa) | Yazılan ünvan | `NewsletterController@store` → `Messages::queueTo` (source `newsletter_confirm`) | Öz ünvanını yaz, məktubdakı düyməni bas | "Please confirm your DreamTour subscription"; düyməyə basana qədər abunə yazılmır; link 7 gün işləyir; eyni ünvana 10 dəqiqədə ən çoxu bir məktub |
+
 ## 13. Dashboard xəbərdarlıqları (fərdiləşdirilən dashboard, Faza 2 — 22 dekabr 2026)
 
 İşçilərə gedir, müştəriyə yox. Default olaraq **hamısı söndürülüb**: Dashboard Settings › Alerts › qaydanı aç › "Email notification" yandırılmalıdır.
