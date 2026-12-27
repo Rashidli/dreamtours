@@ -1,5 +1,7 @@
 # DreamTour CRM: iş jurnalı və davam etmək üçün qeydlər
 
+> **Vəziyyət (2026-12-27):** production = staging (`8ebc73c`): dashboard, qaranlıq rejim, pul düzəlişləri, abunə düzəlişləri production-dadır. Production-da cron QOŞULUB (`/etc/cron.d/dreamtour-production`, `schedule:run`). Aşağıdakı köhnə "yalnız staging-də" və "cron yoxdur" qeydləri keçmişə aiddir. Backup: `/root/backups/*before-dashboard-release-*20261227*`. Balans xatırlatma qaydası sönülüdür; e-poçt siyahısı üzrə test sahibkarın qərarı ilə sonraya saxlanılıb.
+
 Son yenilənmə: **28 noyabr 2026**. Production = staging (`develop`): **`94e71be`**, hər şey canlıdadır (modullar 7–9, waitlist, admin redizaynı).
 
 Bu sənəd yeni sessiyada (və ya yeni developer üçün) işi qaldığı yerdən davam etdirmək üçündür. Hər modul bitəndə yenilənir.

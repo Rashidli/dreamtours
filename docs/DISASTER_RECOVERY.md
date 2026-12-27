@@ -31,9 +31,9 @@ Important: the app dump is on the same server. If the whole server is lost, the 
 
 Shows: scheduler running, each scheduled job's last success/failure, queue worker check-in and waiting jobs, failed jobs, email sending mode, errors in the last 24 h, last database backup, last restore test, disk space, debug mode. Every reported error is listed once with its count; a new error (or one that comes back after "Mark fixed") raises a staff alert for people with `view-system-health` (superadmin always).
 
-**Required on the server (not installed yet — waiting for approval):**
+**Installed on production 2026-12-27 (`/etc/cron.d/dreamtour-production`, runs as www-data):**
 ```
-* * * * * cd /var/www/dreamtourpa && php artisan schedule:run >> /dev/null 2>&1      (crontab of www-data)
+* * * * * cd /var/www/dreamtourpa && php artisan schedule:run >> /dev/null 2>&1      (same command)
 ```
 Without it: no reminders, seat notices, scheduled campaigns, trip-day alerts or app backups — System health shows "Scheduler: Problem".
 
