@@ -73,9 +73,9 @@ Route::get('trip/{id}', [\App\Http\Controllers\GuestTripController::class, 'show
 // Campaign landing pages (CRM §20).
 Route::get('lp/{slug}', [\App\Http\Controllers\LandingPageController::class, 'show'])->name('front.landing.show');
 Route::post('lp/{slug}', [\App\Http\Controllers\LandingPageController::class, 'request'])->middleware(['throttle:6,1', 'form.guard'])->name('front.landing.request');
-// Unsubscribe from promotions (signed link in every marketing email).
-Route::get('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'show'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe');
-Route::post('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'store'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe.store');
+// Unsubscribe from promotions (signed link in every marketing email). Links of merged (archived) customers keep working.
+Route::get('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'show'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe')->withTrashed();
+Route::post('unsubscribe/{customer}', [\App\Http\Controllers\UnsubscribeController::class, 'store'])->middleware(['signed', 'throttle:30,1'])->name('front.unsubscribe.store')->withTrashed();
 // Personal-data requests: copy / correction / deletion (CRM §24).
 Route::post('subscribe', [\App\Http\Controllers\NewsletterController::class, 'store'])->middleware(['throttle:5,1', 'form.guard'])->name('front.newsletter.store');
 Route::get('hold/{hold}', [\App\Http\Controllers\SeatHoldPageController::class, 'show'])->middleware(['signed', 'throttle:30,1'])->name('front.hold');

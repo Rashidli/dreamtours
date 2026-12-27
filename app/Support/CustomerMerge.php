@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Booking;
 use App\Models\Customer;
+use App\Models\MarketingConsent;
 use App\Models\VisaEnquiry;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -113,14 +114,22 @@ class CustomerMerge
             if ($note !== '') {
                 $keep->notes = trim(($keep->notes ? $keep->notes."\n\n" : '')."— Merged from {$other->full_name} (#{$other->id}) —\n".$note);
             }
-            // Earliest consent record wins; consent is never switched off by a merge.
-            if ($other->marketing_opt_in && (!$keep->marketing_opt_in || $other->marketing_opt_in_at?->lt($keep->marketing_opt_in_at))) {
+            // The person's latest answer wins: if that was "unsubscribe" on either record, a merge never undoes it.
+            // Otherwise the earliest consent record is kept.
+            $unsubscribed = MarketingConsent::whereIn('customer_id', [$keep->id, $other->id])->where('channel', 'email')->latest('id')->value('status') === 'withdrawn';
+            $consentFrom = !$unsubscribed && !$keep->marketing_opt_in && $other->marketing_opt_in ? $other->marketing_opt_in_source : null;
+            if (!$unsubscribed && $other->marketing_opt_in && (!$keep->marketing_opt_in || $other->marketing_opt_in_at?->lt($keep->marketing_opt_in_at))) {
                 $keep->forceFill($other->only(['marketing_opt_in', 'marketing_opt_in_at', 'marketing_opt_in_source']));
             }
             $keep->last_activity_at = collect([$keep->last_activity_at, $other->last_activity_at])->filter()->max();
             $keep->created_at = collect([$keep->created_at, $other->created_at])->filter()->min(); // customer since first contact
 
             $keep->save();
+            if ($unsubscribed) {
+                Consent::stop($keep, 'email', "Merged with #{$other->id}: unsubscribed");
+            } elseif ($consentFrom !== null) {
+                MarketingConsent::create(['customer_id' => $keep->id, 'channel' => 'email', 'status' => 'granted', 'purpose' => 'promotions', 'source' => mb_substr("Merged from #{$other->id}: {$consentFrom}", 0, 190)]);
+            }
 
             $bookings = Booking::where('customer_id', $other->id)->pluck('reference');
             $enquiries = VisaEnquiry::where('customer_id', $other->id)->pluck('reference');

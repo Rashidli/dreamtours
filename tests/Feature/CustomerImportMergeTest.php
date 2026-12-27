@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\VisaEnquiry;
 use App\Support\Consent;
 use App\Support\CustomerMerge;
+use App\Support\Segments;
 use Database\Seeders\CmsPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -183,6 +184,47 @@ class CustomerImportMergeTest extends TestCase
         $this->post(route('customer-merge.dismiss'), ['a' => $b->id, 'b' => $a->id])->assertRedirect();
         $this->assertCount(1, CustomerMerge::suggestions());
         $this->assertTrue(ActivityLog::where('action', 'duplicate_dismissed')->exists());
+    }
+
+    public function test_unsubscribing_stops_the_whole_address_and_a_merge_never_undoes_it(): void
+    {
+        $audience = fn () => Segments::eligibleQuery([], 'all')->pluck('customers.id')->sort()->values()->all();
+        $a = $this->customer('Ana', 'Silva', 'home@example.com', '416-555-0201');
+        $b = $this->customer('Zed', 'Kaya', 'home@example.com', '416-555-0202');
+        $c = $this->customer('Cara', 'Other', 'cara@example.com', '416-555-0203');
+        foreach ([$a, $b, $c] as $x) {
+            Consent::set($x, 'email', true, 'Test');
+        }
+        $this->post(Consent::unsubscribeUrl($a))->assertOk();
+        $this->assertSame([$c->id], $audience(), 'the other record with the address stops too');
+
+        // Merging the unsubscribed person with an opted-in record, in either direction, keeps them out.
+        $other = $this->customer('Ana', 'Silva', 'ana.work@example.com', '416-555-0204');
+        Consent::set($other, 'email', true, 'Old list');
+        MarketingConsent::where('customer_id', $other->id)->update(['id' => 0]); // given before the unsubscribe
+        CustomerMerge::merge($a->fresh(), $other->fresh(), []);
+        $this->assertFalse($a->fresh()->marketing_opt_in);
+        $keep = $this->customer('Zed', 'Kaya', 'zed.work@example.com', '416-555-0205', ['marketing_opt_in' => true]);
+        CustomerMerge::merge($keep->fresh(), $b->fresh(), []);
+        $this->assertFalse($keep->fresh()->marketing_opt_in);
+
+        // An opt-in given after the unsubscribe is the latest answer and is kept, with its history.
+        $later = $this->customer('Zed', 'Kaya', 'zed.new@example.com', '416-555-0206');
+        Consent::set($later, 'email', true, 'Newsletter');
+        CustomerMerge::merge($keep->fresh(), $later->fresh(), []);
+        $this->assertTrue($keep->fresh()->marketing_opt_in);
+        $this->assertSame('granted', MarketingConsent::where('customer_id', $keep->id)->latest('id')->value('status'));
+
+        // The link in an old email of a merged (archived) record still works and stops the kept record.
+        $url = Consent::unsubscribeUrl($later);
+        $this->get($url)->assertOk();
+        $this->post($url)->assertOk()->assertSee('You are unsubscribed.');
+        $this->assertSame([$c->id], $audience());
+
+        // Saving a customer who never opted in does not touch anyone else.
+        $twin = $this->customer('Tom', 'Twin', 'twin@example.com', '416-555-0207');
+        $this->put(route('customers.update', $twin), ['first_name' => 'Tom', 'last_name' => 'Twin', 'email' => 'twin@example.com', 'phone' => '416-555-0207'])->assertSessionHasNoErrors();
+        $this->assertSame([$c->id], $audience());
     }
 
     public function test_merge_moves_everything_and_keeps_the_archived_record(): void

@@ -24,7 +24,7 @@ class UnsubscribeController extends Controller
     {
         $channels = $request->boolean('all') ? array_keys(MarketingConsent::CHANNELS) : ['email'];
         foreach ($channels as $channel) {
-            Consent::set($customer, $channel, false, 'Unsubscribe link', ip: $request->ip());
+            Consent::stop($customer, $channel, 'Unsubscribe link', ip: $request->ip());
         }
 
         return $this->page($customer->fresh(), true);

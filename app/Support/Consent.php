@@ -43,6 +43,30 @@ class Consent
         return true;
     }
 
+    /**
+     * The person asked for promotions to stop. Email is stopped for the whole address: every customer record that uses
+     * it, and the record this one was merged into. (Someone else may later opt in again on their own form.)
+     * Returns true if anything changed.
+     */
+    public static function stop(Customer $customer, string $channel, string $source, ?User $by = null, ?string $ip = null): bool
+    {
+        $records = collect([$customer]);
+        for ($next = $customer; $next?->merged_into_id && $records->count() < 10;) {
+            $next = Customer::withoutGlobalScopes()->find($next->merged_into_id);
+            $records->push($next);
+        }
+        $records = $records->filter();
+        if ($channel === 'email' && ($emails = $records->pluck('email')->filter()->map(fn ($e) => mb_strtolower(trim($e)))->unique()->values())->isNotEmpty()) {
+            $records = $records->concat(Customer::withoutGlobalScopes()->whereIn('email', $emails)->get());
+        }
+        $changed = false;
+        foreach ($records->unique('id') as $record) {
+            $changed = self::set($record, $channel, false, $source, $by, $ip) || $changed;
+        }
+
+        return $changed;
+    }
+
     public static function normalize(string $value): array
     {
         $value = trim($value);

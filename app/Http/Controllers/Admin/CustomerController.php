@@ -158,7 +158,11 @@ class CustomerController extends Controller
             $d['source'] = ($d['source'] ?? null) ?: 'manual';
         }
         $customer->fill(collect($d)->except('tag_ids')->all())->save();
-        \App\Support\Consent::set($customer, 'email', $optIn, ($optIn ? 'Recorded by ' : 'Withdrawn by ').$r->user()->name, $r->user(), $r->ip());
+        if ($optIn) {
+            \App\Support\Consent::set($customer, 'email', true, 'Recorded by '.$r->user()->name, $r->user(), $r->ip());
+        } elseif ($customer->marketing_opt_in) { // switched off here: stops the whole address
+            \App\Support\Consent::stop($customer, 'email', 'Withdrawn by '.$r->user()->name, $r->user(), $r->ip());
+        }
 
         $before = $customer->tags()->pluck('name')->all();
         $customer->tags()->sync($d['tag_ids'] ?? []);

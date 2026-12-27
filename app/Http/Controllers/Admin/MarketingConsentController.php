@@ -25,7 +25,9 @@ class MarketingConsentController extends Controller
             'granted' => ['required', 'boolean'],
             'how' => ['required', 'string', 'max:150'],
         ], ['how.required' => 'Say how the customer gave or withdrew consent (e.g. "asked by phone on Dec 3").']);
-        $changed = Consent::set($customer, $data['channel'], (bool) $data['granted'], ($data['granted'] ? 'Recorded by ' : 'Withdrawn by ').$request->user()->name.': '.$data['how'], $request->user(), $request->ip());
+        $changed = $data['granted']
+            ? Consent::set($customer, $data['channel'], true, 'Recorded by '.$request->user()->name.': '.$data['how'], $request->user(), $request->ip())
+            : Consent::stop($customer, $data['channel'], 'Withdrawn by '.$request->user()->name.': '.$data['how'], $request->user(), $request->ip());
 
         return back()->with($changed ? 'message' : 'info', $changed ? MarketingConsent::CHANNELS[$data['channel']].' marketing '.($data['granted'] ? 'allowed' : 'stopped').'.' : 'Nothing changed.');
     }

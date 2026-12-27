@@ -58,7 +58,7 @@
       </tr>
     @endforeach
       <tr><th class="fw-normal text-muted">Tags</th><td colspan="2">{{ $keep->tags->merge($other->tags)->unique('id')->pluck('name')->implode(', ') ?: '—' }} <span class="text-muted">(combined)</span></td></tr>
-      <tr><th class="fw-normal text-muted">Marketing consent</th><td colspan="2">{{ $keep->marketing_opt_in || $other->marketing_opt_in ? 'Kept — the earliest consent record is used' : 'None' }}</td></tr>
+      <tr><th class="fw-normal text-muted">Marketing consent</th><td colspan="2">{{ $keep->marketing_opt_in || $other->marketing_opt_in ? 'Kept, unless they unsubscribed since on either record' : 'None' }}</td></tr>
     </tbody>
   </table></div>
   <div class="cs-merge-foot">
