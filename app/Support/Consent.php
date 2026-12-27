@@ -57,6 +57,22 @@ class Consent
         return $values && MarketingSuppression::whereIn('value', $values)->exists();
     }
 
+    /**
+     * This person took their email permission back (or is on the do-not-contact list) and has not opted in again
+     * since. Looks at every record with the address, archived ones too: a list import must never undo it.
+     */
+    public static function withdrewEmail(?string $email, ?Customer $customer = null): bool
+    {
+        $email = mb_strtolower(trim((string) $email));
+        $ids = $email !== '' ? Customer::withoutGlobalScopes()->where('email', $email)->pluck('id') : collect();
+        if ($customer) {
+            $ids->push($customer->id);
+        }
+        $last = $ids->isEmpty() ? null : MarketingConsent::whereIn('customer_id', $ids->unique())->where('channel', 'email')->latest('id')->value('status');
+
+        return $last === 'withdrawn' || self::suppressed($email ?: $customer?->email);
+    }
+
     /** Why this customer cannot get promotions on this channel (null = they can). */
     public static function blocked(Customer $customer, string $channel = 'email'): ?string
     {

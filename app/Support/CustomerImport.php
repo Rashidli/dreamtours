@@ -156,6 +156,12 @@ class CustomerImport
                 }
             }
 
+            // "yes" in a list never brings back someone who unsubscribed; only they can opt in again.
+            if ($consent && $outcome !== 'error' && Consent::withdrewEmail($contact['email'] ?: $match?->email, $match)) {
+                $consent = false;
+                $messages[] = 'Unsubscribed earlier: stays unsubscribed.';
+            }
+
             $results[] = [
                 'line' => $n + 2, // the header is line 1
                 'contact' => $contact,

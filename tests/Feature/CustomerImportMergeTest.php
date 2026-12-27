@@ -8,8 +8,11 @@ use App\Models\Customer;
 use App\Models\CustomerImport;
 use App\Models\CustomerStatus;
 use App\Models\CustomerTag;
+use App\Models\MarketingConsent;
+use App\Models\MarketingSuppression;
 use App\Models\User;
 use App\Models\VisaEnquiry;
+use App\Support\Consent;
 use App\Support\CustomerMerge;
 use Database\Seeders\CmsPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -100,6 +103,33 @@ class CustomerImportMergeTest extends TestCase
         $this->assertSame(['Lopez', '111-222-3333', 'Ottawa'], [$maria->last_name, $maria->phone, $maria->city]);
         $this->assertTrue($maria->tags->contains($batch));
         $this->assertSame(1, $import->fresh()->summary['updated']);
+    }
+
+    public function test_an_import_never_resubscribes_someone_who_unsubscribed(): void
+    {
+        $make = fn (string $name, array $extra = []) => Customer::create(['first_name' => $name, 'last_name' => 'Test', 'email' => strtolower($name).'@example.com'] + $extra);
+        $left = $make('Left', ['phone' => '416-555-0011']);
+        Consent::set($left, 'email', true, 'Newsletter');
+        Consent::set($left, 'email', false, 'Unsubscribe link');
+        $archived = $make('Archived');
+        Consent::set($archived, 'email', true, 'Newsletter');
+        Consent::set($archived, 'email', false, 'Unsubscribe link');
+        $archived->delete();
+        $back = $make('Back'); // unsubscribed, then signed up again personally
+        Consent::set($back, 'email', true, 'Newsletter');
+        Consent::set($back, 'email', false, 'Unsubscribe link');
+        Consent::set($back, 'email', true, 'Newsletter');
+        $never = $make('Never'); // no answer yet: the list may opt them in
+        MarketingSuppression::create(['value' => 'blocked@example.com', 'kind' => 'email']);
+
+        $import = $this->upload('news.csv', "First name,Last name,Email,Phone,Newsletter\nLeft,Test,LEFT@example.com,,yes\nArchived,Test,archived@example.com,,yes\nBack,Test,back@example.com,,yes\nNever,Test,never@example.com,,yes\nBlocked,Test,blocked@example.com,,yes\nNew,Test,new@example.com,,yes\n");
+        $this->put(route('customer-imports.update', $import), ['mapping' => $import->mapping, 'duplicates' => 'update']);
+        $this->get(route('customer-imports.show', $import))->assertOk()->assertSee('Unsubscribed earlier: stays unsubscribed.');
+        $this->post(route('customer-imports.commit', $import))->assertRedirect();
+
+        $optIn = fn (string $email) => Customer::where('email', $email)->sole()->marketing_opt_in;
+        $this->assertSame([false, false, true, true, false, true], array_map($optIn, ['left@example.com', 'archived@example.com', 'back@example.com', 'never@example.com', 'blocked@example.com', 'new@example.com']));
+        $this->assertSame('withdrawn', MarketingConsent::where('customer_id', $left->id)->latest('id')->value('status'));
     }
 
     public function test_excel_and_semicolon_windows_csv_files_are_read(): void
