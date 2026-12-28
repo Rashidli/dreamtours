@@ -48,6 +48,7 @@ class Message extends Model
             'campaign_test' => 'Campaign test: '.(Campaign::whereKey((int) $rest)->value('name') ?? '#'.$rest),
             'stop_change' => 'Trip time change',
             'reminder' => 'Trip reminder',
+            'invoice' => 'Invoice sent by '.($this->creator?->name ?? 'staff'),
             default => $this->source,
         };
     }

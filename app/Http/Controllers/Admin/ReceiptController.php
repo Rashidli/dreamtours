@@ -7,8 +7,7 @@ use App\Models\Booking;
 use App\Models\BookingPayment;
 use App\Support\Activity;
 use App\Support\BookingMoney;
-use Dompdf\Dompdf;
-use Dompdf\Options;
+use App\Support\PdfDocument;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -47,15 +46,9 @@ class ReceiptController extends Controller
         if (!$r->boolean('pdf')) {
             return response($html);
         }
-        $options = new Options();
-        $options->set('defaultFont', 'DejaVu Sans'); // covers – · é and other non-ASCII characters
-        $options->set('isRemoteEnabled', false);
-        $pdf = new Dompdf($options);
-        $pdf->loadHtml($html);
-        $pdf->setPaper('letter');
-        $pdf->render();
+        $pdf = PdfDocument::fromHtml($html);
         Activity::record('pdf_downloaded', $data['booking'], ['document' => $name]);
 
-        return response($pdf->output(), 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$name.'.pdf"']);
+        return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$name.'.pdf"']);
     }
 }

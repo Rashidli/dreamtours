@@ -179,6 +179,10 @@ Route::prefix('admin')->group(function () {
         Route::get('payments', [\App\Http\Controllers\Admin\PaymentReportController::class, 'index'])->name('payments.index');
         Route::get('bookings/{booking}/statement', [\App\Http\Controllers\Admin\ReceiptController::class, 'statement'])->name('receipts.statement');
         Route::get('bookings/{booking}/payments/{payment}/receipt', [\App\Http\Controllers\Admin\ReceiptController::class, 'payment'])->name('receipts.payment');
+        Route::post('bookings/{booking}/invoices', [\App\Http\Controllers\Admin\InvoiceController::class, 'store'])->name('invoices.store');
+        Route::get('bookings/{booking}/invoices/{invoice}', [\App\Http\Controllers\Admin\InvoiceController::class, 'show'])->name('invoices.show');
+        Route::post('bookings/{booking}/invoices/{invoice}/email', [\App\Http\Controllers\Admin\InvoiceController::class, 'email'])->name('invoices.email');
+        Route::post('bookings/{booking}/invoices/{invoice}/void', [\App\Http\Controllers\Admin\InvoiceController::class, 'void'])->name('invoices.void');
         Route::post('bookings/{booking}/payments', [\App\Http\Controllers\Admin\BookingPaymentController::class, 'store'])->name('booking-payments.store');
         Route::post('bookings/{booking}/payments/{payment}/confirm', [\App\Http\Controllers\Admin\BookingPaymentController::class, 'confirm'])->name('booking-payments.confirm');
         Route::post('bookings/{booking}/payments/{payment}/reject', [\App\Http\Controllers\Admin\BookingPaymentController::class, 'reject'])->name('booking-payments.reject');

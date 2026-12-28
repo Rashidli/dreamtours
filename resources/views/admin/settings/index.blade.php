@@ -10,6 +10,7 @@
     'Contact' => ['ri-phone-line', 'How visitors reach you, and where the website sends its emails.'],
     'Staff alerts' => ['ri-notification-3-line', 'When the admin warns staff about nearly full trips, unpaid balances and upcoming departures.'],
     'Booking & payments' => ['ri-bank-card-line', 'Defaults for deposits, balance due dates and how customers pay.'],
+    'Invoice' => ['ri-bill-line', 'What is printed on new invoices. Invoices already issued keep the wording they were issued with.'],
     'Analytics & cookies' => ['ri-bar-chart-line', 'Tracking codes. They load only after a visitor accepts cookies.'],
     'Navigation buttons' => ['ri-links-line', 'Where the buttons in the website header link to.'],
 ])

@@ -357,7 +357,7 @@ Commit-lər: 8f476e2 (sayt), booking form, a64af1e (müştəri/partnyor), 97ddf3
   cd /var/www/staging.dreamtourpa
   sudo -u www-data php artisan config:clear && sudo -u www-data php artisan test
   ```
-- **Əvvəldən uğursuz olan 3 köhnə test** (bizim işə aid deyil, meyar: "yeni uğursuz test olmasın"):
+- **Əvvəldən uğursuz olan 12 köhnə test** (2026-12-28-də dəyişikliksiz kodla müqayisə edilib; meyar: "yeni uğursuz test olmasın"), o cümlədən:
   - `booking rejects more seats than available`;
   - `tour detail exposes booking anchor and posts its form`;
   - `departure and itinerary nested cruds validate relations`.
@@ -617,3 +617,19 @@ Hesabat: `/root/uploads/qa-report.pdf`.
 - **Hər tarix üçün ayrıca auto-draft edilmədi:** keçmiş tarix onsuz da saytda görünmür və satılmır (`TourDeparture::scopeVisible`), yəni nəticə eynidir. Tur səviyyəsindəki açar qalır.
 - Testlər: `CustomerImportMergeTest`, `SprintSiteTest`, `TripDayTest`, `DashboardRatesFiltersCalendarTest`.
 - **Diqqət:** staging-də `artisan optimize`-dən sonra test işlətmək üçün əvvəl `config:clear` (testlər staging bazasında başlamaqdan özləri imtina edir).
+
+## 12. İstifadəçinin qərarları və faktura (2026-12-28)
+
+**Qərarlar:**
+- Yer saxlama: skrinşot göndərilibsə, yer admin özü boşaldana qədər dolu qalır. Kod artıq belədir (`SeatHolds::expireDue` skrinşotu olan hold-a toxunmur; sayt bronları avtomatik ləğv olunmur).
+- Booster qaydası indiki kimi qalır. "New bookings" split bronları da sayır (indiki kimi). Ski & Winter / City Break lazım deyil.
+- Sorğu bildirişləri: production `notification_email` = jenn@ + istifadəçinin verdiyi ikinci ünvan.
+- Hüquqi sənədləri hüquqşünaslar yoxlayıb; e-poçt testləri edilib (istifadəçinin sözü).
+- Gözləyir: ümumi waiver mətni (production-da hələ "final wording is being prepared"; 4 turda nümunə mətn), balans xatırlatması qoşulsunmu, WhatsApp nömrəsi, §21 metrikaları, ödəniş provayderi, marketinq detalları.
+
+**Faktura (yalnız STAGING, migration `2026_12_28_000001`):**
+- Bron səhifəsi › Payment ledger › "Create invoice": kimə, ünvan, tarix, son tarix, qeyd, istəyə görə e-poçt. Məbləğlər `BookingMoney`-dən gəlir, əllə yazılmır. Nömrə `INV-2026-00001`.
+- `App\Support\Invoices`; çap olunan hər şey `invoices.snapshot`-da dondurulur, şablon və ya bron dəyişəndə köhnə faktura dəyişmir. Səhv faktura silinmir, səbəblə "void" edilir. Fakturası olan bron silinmir.
+- Şablon: Global settings › Invoice (`invoice_*`). GST/HST nömrəsi və ünvan sahibkardan gözlənilir.
+- E-poçt `Messages::queueTo` ilə gedir (`source = invoice:ID`), PDF `TemplatedMessage::attachments()`-də əlavə olunur (resend də daxil).
+- İcazələr: baxmaq `view-financial-info`, yaratmaq/göndərmək/void `record-payments`. Testlər: `InvoiceTest`.

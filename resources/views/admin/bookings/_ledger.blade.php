@@ -9,6 +9,7 @@
   <div class="tf-head flex-wrap"><span class="tf-icon"><i class="ri-wallet-3-line"></i></span><div><h5>Payment ledger</h5><p>Payments and refunds, with discounts and complimentary seats.</p></div>
     <div class="d-flex flex-wrap gap-2 ms-auto">
       <a class="btn btn-light" href="{{ route('receipts.statement', $booking) }}" target="_blank"><i class="ri-file-list-3-line"></i> Statement</a>
+      @can('record-payments')@if($booking->status !== 'cancelled')<button class="btn btn-light" data-bs-toggle="modal" data-bs-target="#createInvoice"><i class="ri-bill-line"></i> Create invoice</button>@endif @endcan
       @can('record-payments')<button class="btn btn-light" data-bs-toggle="modal" data-bs-target="#recordPayment"><i class="ri-add-line"></i> Record payment</button>@endcan
     </div>
   </div>
@@ -50,6 +51,26 @@
     </tbody>
   </table></div>
 
+  @if($booking->invoices->isNotEmpty())
+    <h6 class="bk-subhead">Invoices</h6>
+    <div class="table-responsive"><table class="table align-middle mb-0"><tbody>
+      @foreach($booking->invoices as $inv)
+        <tr class="{{ $inv->isVoided() ? 'text-muted' : '' }}">
+          <td class="text-nowrap">{{ $inv->issued_on->format('M j, Y') }}</td>
+          <td><a href="{{ route('invoices.show', [$booking, $inv]) }}" target="_blank">{{ $inv->number }}</a><div class="bk-sub">{{ $inv->due_on ? 'Due '.$inv->due_on->format('M j, Y') : 'No due date' }}{{ $inv->creator ? ' · '.$inv->creator->name : '' }}{{ $inv->isVoided() ? ' · Void: '.$inv->void_reason : '' }}</div></td>
+          <td class="text-end text-nowrap fw-semibold {{ $inv->isVoided() ? 'text-decoration-line-through' : '' }}">{{ money($inv->total, $inv->currency) }}</td>
+          <td class="text-end text-nowrap"><span class="bk-row-actions">
+            <a class="btn btn-sm btn-light" href="{{ route('invoices.show', [$booking, $inv, 'pdf' => 1]) }}" title="Download PDF"><i class="ri-file-download-line"></i></a>
+            @if(!$inv->isVoided())@can('record-payments')
+              @if($booking->email)<form class="d-inline" method="post" action="{{ route('invoices.email', [$booking, $inv]) }}" data-confirm="Email invoice {{ $inv->number }} to {{ $booking->email }}?" data-confirm-button="Send">@csrf<button class="btn btn-sm btn-light" title="Email to customer"><i class="ri-mail-send-line"></i></button></form>@endif
+              <button class="btn btn-sm btn-light text-muted" data-reason-action="{{ route('invoices.void', [$booking, $inv]) }}" data-reason-title="Void invoice {{ $inv->number }}?" data-reason-button="Void" title="Void"><i class="ri-delete-back-2-line"></i></button>
+            @endcan @endif
+          </span></td>
+        </tr>
+      @endforeach
+    </tbody></table></div>
+  @endif
+
   @if($booking->adjustments->isNotEmpty())
     <h6 class="bk-subhead">Discounts & complimentary seats</h6>
     <div class="table-responsive"><table class="table align-middle mb-0"><tbody>
@@ -66,6 +87,25 @@
 </div></div>
 
 {{-- Dialogs --}}
+@can('record-payments')
+<div class="modal fade" id="createInvoice" tabindex="-1" aria-labelledby="createInvoiceTitle" aria-hidden="true"><div class="modal-dialog"><form class="modal-content" method="post" action="{{ route('invoices.store', $booking) }}">@csrf
+  @php($today = \App\Support\TripTime::today())
+  <div class="modal-header"><h5 class="modal-title" id="createInvoiceTitle">Create an invoice</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body">
+    <p class="text-muted">Total {{ $fmt($m['due']) }}, balance to pay {{ $fmt($m['outstanding']) }}. The charges and payments come from this booking.</p>
+    <div class="row g-2">
+      <div class="col-12"><label class="form-label" for="inv-to">Bill to</label><input class="form-control" id="inv-to" name="bill_to" value="{{ old('bill_to', trim($booking->first_name.' '.$booking->last_name)) }}" maxlength="160" required></div>
+      <div class="col-12"><label class="form-label" for="inv-address">Billing address <span class="text-muted fw-normal">(optional)</span></label><textarea class="form-control" id="inv-address" name="bill_address" rows="2" maxlength="500">{{ old('bill_address', $booking->address) }}</textarea></div>
+      <div class="col-6"><label class="form-label" for="inv-date">Invoice date</label><input class="form-control" id="inv-date" type="date" name="issued_on" value="{{ old('issued_on', $today) }}" required></div>
+      <div class="col-6"><label class="form-label" for="inv-due">Due date <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" id="inv-due" type="date" name="due_on" value="{{ old('due_on', \App\Support\Money::cmp($m['outstanding'], 0) > 0 && $booking->balance_due_date ? max($today, $booking->balance_due_date->toDateString()) : '') }}"></div>
+      <div class="col-12"><label class="form-label" for="inv-note">Note on the invoice <span class="text-muted fw-normal">(optional)</span></label><textarea class="form-control" id="inv-note" name="note" rows="2" maxlength="1000">{{ old('note') }}</textarea></div>
+      @if($booking->email)<div class="col-12 mt-3"><div class="form-check"><input class="form-check-input" type="checkbox" name="send" value="1" id="inv-send" @checked(old('send'))><label class="form-check-label" for="inv-send">Also email the PDF to {{ $booking->email }}</label></div></div>@endif
+    </div>
+    @can('edit-settings')<p class="form-text mb-0 mt-3"><a href="{{ route('settings.index') }}#settings-invoice" target="_blank">Edit the invoice template</a></p>@endcan
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Create invoice</button></div>
+</form></div></div>
+@endcan
 @can('record-payments')
 <div class="modal fade" id="recordPayment" tabindex="-1" aria-labelledby="recordPaymentTitle" aria-hidden="true"><div class="modal-dialog"><form class="modal-content" method="post" action="{{ route('booking-payments.store', $booking) }}" enctype="multipart/form-data">@csrf
   <div class="modal-header"><h5 class="modal-title" id="recordPaymentTitle">Record a payment</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>

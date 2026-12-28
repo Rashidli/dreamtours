@@ -50,6 +50,7 @@ class Privacy
             'bookings' => $rows('bookings', 'id', $bookingIds->all(), ['submission_token', 'internal_notes', 'updated_by', 'trip_link_version', 'registration_link_id']),
             'passengers' => $rows('booking_passengers', 'booking_id', $bookingIds->all(), ['attendance_by']),
             'payments' => $rows('booking_payments', 'booking_id', $bookingIds->all(), ['recorded_by', 'confirmed_by', 'proof_path']),
+            'invoices' => $rows('invoices', 'booking_id', $bookingIds->all(), ['created_by']),
             'enquiries' => $rows('leads', 'customer_id', [$customer->id], ['assigned_user_id', 'lead_stage_id', 'partner_id']),
             'visa_enquiries' => $rows('visa_enquiries', 'customer_id', [$customer->id], ['internal_notes']),
             'waitlist' => $rows('waitlist_entries', 'customer_id', [$customer->id], ['created_by', 'offered_by']),
@@ -108,6 +109,11 @@ class Privacy
             ]);
             foreach ($passengerIds as $i => $id) {
                 DB::table('booking_passengers')->where('id', $id)->update(['first_name' => 'Passenger', 'last_name' => (string) ($i + 1), 'age' => null, 'date_of_birth' => null, 'phone' => null, 'email' => null, 'meal_selection' => null, 'notes' => null, 'attendance_note' => null, 'updated_at' => $now]);
+            }
+            // Invoices keep their numbers and amounts; who they were made out to goes.
+            foreach (DB::table('invoices')->whereIn('booking_id', $bookingIds)->get(['id', 'snapshot']) as $invoice) {
+                $s = ['customer' => ['name' => $label, 'address' => '', 'email' => '', 'phone' => ''], 'passengers' => [], 'note' => ''] + json_decode($invoice->snapshot, true);
+                DB::table('invoices')->where('id', $invoice->id)->update(['snapshot' => json_encode($s), 'updated_at' => $now]);
             }
             DB::table('passenger_attendance_events')->whereIn('booking_passenger_id', $passengerIds)->update(['note' => null]);
             DB::table('leads')->whereIn('id', $leadIds)->update(['first_name' => 'Deleted', 'last_name' => null, 'email' => null, 'phone' => null, 'whatsapp' => null, 'message' => null, 'follow_up_note' => null, 'updated_at' => $now]);

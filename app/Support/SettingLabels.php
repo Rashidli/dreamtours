@@ -45,6 +45,17 @@ class SettingLabels
             'price_tax_note' => ['Price tax note', 'Shown after the prices of tours whose taxes are added on top, e.g. “+ TAX”. Tours set to “Taxes included in the price” never show it. Leave empty to hide everywhere.'],
             'whatsapp_label' => ['WhatsApp button text', 'Text on the floating WhatsApp button, e.g. “Chat with Jenn on WhatsApp”.'],
         ],
+        'Invoice' => [
+            'invoice_title' => ['Document title', 'Printed at the top right, e.g. INVOICE or TAX INVOICE.'],
+            'invoice_business_name' => ['Business name', 'The legal name that issues the invoice.'],
+            'invoice_address' => ['Business address', 'Leave empty to use the Contact address.'],
+            'invoice_tax_number' => ['GST/HST number', 'Leave empty to leave the line out.'],
+            'invoice_intro' => ['Text above the charges', 'Optional.'],
+            'invoice_payment_instructions' => ['How to pay', 'Leave empty to use the Payment instructions above. Printed only when there is a balance to pay.'],
+            'invoice_footer' => ['Footer text', null],
+            'invoice_show_passengers' => ['List the passengers', null],
+            'invoice_show_payments' => ['List the payments received', null],
+        ],
         'Analytics & cookies' => [
             'google_analytics_id' => ['Google Analytics ID', 'e.g. G-XXXXXXX. Loaded only for visitors who accept analytics cookies. Leave empty for none.'],
             'google_tag_manager_id' => ['Google Tag Manager ID', 'e.g. GTM-XXXXXXX. Loaded only with analytics consent.'],
@@ -57,10 +68,10 @@ class SettingLabels
     ];
 
     /** Multi-line fields render as a textarea. */
-    public const LONG = ['footer_description', 'map_embed', 'address', 'payment_instructions'];
+    public const LONG = ['footer_description', 'map_embed', 'address', 'payment_instructions', 'invoice_address', 'invoice_intro', 'invoice_payment_instructions', 'invoice_footer'];
 
     /** On/off switches, stored as "1" / "0". */
-    public const TOGGLES = ['footer_show_destinations'];
+    public const TOGGLES = ['footer_show_destinations', 'invoice_show_passengers', 'invoice_show_payments'];
 
     /** Fields that accept a file upload as well as a pasted URL. */
     public const MEDIA = ['logo', 'favicon'];

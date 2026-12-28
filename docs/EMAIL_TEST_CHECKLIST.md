@@ -131,3 +131,7 @@ Son yenilənmə: 4 dekabr 2026.
 İşçilərə gedir, müştəriyə yox. Default olaraq **hamısı söndürülüb**: Dashboard Settings › Alerts › qaydanı aç › "Email notification" yandırılmalıdır.
 
 - [ ] 13.1 **Xəbərdarlıq xülasəsi** (`App\Mail\DashboardAlertsDigest`, view `emails/dashboard-alerts`). Kimə: qaydada seçilmiş rolların istifadəçiləri (default: superadmin), yalnız bu növ rəqəmi görməyə icazəsi olanlar. Nə vaxt: `php artisan dashboard:alerts` (scheduler hər 5 dəqiqə — **cron lazımdır**) və ya cron olmadan dashboard açılanda (ən çoxu 5 dəqiqədə bir). Bir yoxlamada bir nəfərə bir məktub; "Daily/Weekly" seçiləndə açıq xəbərdarlıq gündə/həftədə bir təkrarlanır, "Once" — yalnız ilk dəfə. Yoxlama: "No tour leader" qaydasında email-i yandır → rəhbəri olmayan 5 gün içində gedən tur → məktubda tur adı, link işləyir, "Open the dashboard" düyməsi. Test: `DashboardAlertsTest::test_email_digest_goes_to_recipients_with_access_once_per_repeat`.
+
+## 14. Faktura (28 dekabr 2026)
+
+- [ ] 14.1 **Faktura məktubu** (source `invoice:ID`, `Invoices::email()`). Kimə: bronun e-poçtu. Nə vaxt: bron › "Create invoice" + "Also email the PDF", və ya faktura sətrindəki göndər düyməsi. Gözlənilən: mövzu "Invoice INV-… — tur adı", məbləğ və balans, əlavədə açılan PDF; Messages › Resend də PDF-i əlavə edir. Test: `InvoiceTest`.

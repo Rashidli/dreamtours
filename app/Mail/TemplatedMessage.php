@@ -5,6 +5,7 @@ namespace App\Mail;
 use App\Models\Booking;
 use App\Models\Message;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Mail\Mailables\Headers;
@@ -36,6 +37,14 @@ class TemplatedMessage extends Mailable
         }
 
         return new Headers(text: $headers);
+    }
+
+    /** @return list<Attachment> */
+    public function attachments(): array
+    {
+        $invoice = \App\Support\Invoices::forMessage($this->record);
+
+        return $invoice ? [Attachment::fromData(fn () => \App\Support\Invoices::pdf($invoice), $invoice->number.'.pdf')->withMime('application/pdf')] : [];
     }
 
     public function content(): Content

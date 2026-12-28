@@ -107,7 +107,7 @@ class BookingController extends Controller
 
     public function show(Request $r, Booking $booking): View
     {
-        $booking->load(['tour.translations', 'departure.pickupPoints.translations', 'departure.tour.pickupPoints.translations', 'pickupPoint.translations', 'passengers.pickupPoint.translations', 'passengers.departureVehicle', 'updatedBy', 'legalAcceptances', 'payments.refundOf', 'payments.recorder', 'payments.confirmer', 'adjustments.passenger', 'adjustments.creator']);
+        $booking->load(['tour.translations', 'departure.pickupPoints.translations', 'departure.tour.pickupPoints.translations', 'pickupPoint.translations', 'passengers.pickupPoint.translations', 'passengers.departureVehicle', 'updatedBy', 'legalAcceptances', 'payments.refundOf', 'payments.recorder', 'payments.confirmer', 'adjustments.passenger', 'adjustments.creator', 'invoices.creator']);
 
         return view('admin.bookings.show', [
             'booking' => $booking,
@@ -121,6 +121,7 @@ class BookingController extends Controller
                 // Payments, refunds and discounts too, for staff who may see money.
                 ->when($r->user()->can('view-financial-info'), fn ($m) => $m
                     ->orWhere(fn ($x) => $x->where('subject_type', \App\Models\BookingPayment::class)->whereIn('subject_id', $booking->payments->pluck('id')))
+                    ->orWhere(fn ($x) => $x->where('subject_type', \App\Models\Invoice::class)->whereIn('subject_id', $booking->invoices->pluck('id')))
                     ->orWhere(fn ($x) => $x->where('subject_type', \App\Models\BookingAdjustment::class)->whereIn('subject_id', $booking->adjustments->pluck('id')))))
                 ->latest('id')->limit(100)->get(),
         ]);
@@ -272,8 +273,8 @@ class BookingController extends Controller
     public function destroy(Booking $booking): RedirectResponse
     {
         // Money records are never erased: a booking that has any is cancelled instead.
-        if ($booking->payments()->exists() || $booking->adjustments()->exists() || $booking->commissions()->where('status', '!=', 'reversed')->exists()) {
-            return back()->withErrors(['booking' => "Booking {$booking->reference} has payments, discounts or partner commission on record, so it cannot be deleted. Set its status to Cancelled instead."]);
+        if ($booking->payments()->exists() || $booking->invoices()->exists() || $booking->adjustments()->exists() || $booking->commissions()->where('status', '!=', 'reversed')->exists()) {
+            return back()->withErrors(['booking' => "Booking {$booking->reference} has payments, invoices, discounts or partner commission on record, so it cannot be deleted. Set its status to Cancelled instead."]);
         }
         $booking->delete();
 
