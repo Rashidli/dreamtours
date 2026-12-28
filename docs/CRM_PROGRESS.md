@@ -1,6 +1,6 @@
 # DreamTour CRM: iş jurnalı və davam etmək üçün qeydlər
 
-> **Vəziyyət (2026-12-27):** production = staging (`8ebc73c`): dashboard, qaranlıq rejim, pul düzəlişləri, abunə düzəlişləri production-dadır. Production-da cron QOŞULUB (`/etc/cron.d/dreamtour-production`, `schedule:run`). Aşağıdakı köhnə "yalnız staging-də" və "cron yoxdur" qeydləri keçmişə aiddir. Backup: `/root/backups/*before-dashboard-release-*20261227*`. Balans xatırlatma qaydası sönülüdür; e-poçt siyahısı üzrə test sahibkarın qərarı ilə sonraya saxlanılıb.
+> **Vəziyyət (2026-12-27):** production = staging (`8ebc73c`): dashboard, qaranlıq rejim, pul düzəlişləri, abunə düzəlişləri production-dadır. Production-da cron QOŞULUB (`/etc/cron.d/dreamtour-production`, `schedule:run`). Aşağıdakı köhnə "yalnız staging-də" və "cron yoxdur" qeydləri keçmişə aiddir. Backup: `/root/backups/*before-dashboard-release-*20261227*`. Balans xatırlatma qaydası 2026-12-28-də qoşulub (§12); e-poçt siyahısı üzrə test sahibkarın qərarı ilə sonraya saxlanılıb.
 
 Son yenilənmə: **28 noyabr 2026**. Production = staging (`develop`): **`94e71be`**, hər şey canlıdadır (modullar 7–9, waitlist, admin redizaynı).
 
@@ -625,7 +625,7 @@ Hesabat: `/root/uploads/qa-report.pdf`.
 - Booster qaydası indiki kimi qalır. "New bookings" split bronları da sayır (indiki kimi). Ski & Winter / City Break lazım deyil.
 - Sorğu bildirişləri: production `notification_email` = jenn@ + istifadəçinin verdiyi ikinci ünvan.
 - Hüquqi sənədləri hüquqşünaslar yoxlayıb; e-poçt testləri edilib (istifadəçinin sözü).
-- Gözləyir: ümumi waiver mətni (production-da hələ "final wording is being prepared"; 4 turda nümunə mətn), balans xatırlatması qoşulsunmu, WhatsApp nömrəsi, §21 metrikaları, ödəniş provayderi, marketinq detalları.
+- Gözləyir: ümumi waiver mətni (production-da hələ "final wording is being prepared"; 4 turda nümunə mətn), WhatsApp nömrəsi, §21 metrikaları, ödəniş provayderi, marketinq detalları.
 
 **Faktura (PRODUCTION-DA, e4fcf55, migration `2026_12_28_000001`, backup `*before-invoices-20261228-114923*`):**
 - Bron səhifəsi › Payment ledger › "Create invoice": kimə, ünvan, tarix, son tarix, qeyd, istəyə görə e-poçt. Məbləğlər `BookingMoney`-dən gəlir, əllə yazılmır. Nömrə `INV-2026-00001`.
@@ -634,7 +634,7 @@ Hesabat: `/root/uploads/qa-report.pdf`.
 - E-poçt `Messages::queueTo` ilə gedir (`source = invoice:ID`), PDF `TemplatedMessage::attachments()`-də əlavə olunur (resend də daxil).
 - İcazələr: baxmaq `view-financial-info`, yaratmaq/göndərmək/void `record-payments`. Testlər: `InvoiceTest`.
 
-**Balans xatırlatması düzəlişləri (STAGING, migration `2026_12_28_000002`; qayda hələ SÖNÜLÜDÜR):**
+**Balans xatırlatması düzəlişləri (PRODUCTION-DA, 506de47; backup `*before-reminders-20261228-115703*`; qayda production-da 2026-12-28-də istifadəçinin razılığı ilə QOŞULUB, staging-də sönülüdür):**
 - Təsdiq gözləyən ödənişi (skrinşot) olan brona qayda məktub göndərmir; ödəniş rədd edilsə, yenidən gedir.
 - Son ödəniş günü "7 gün qalmış" ilə eyni günə düşəndə bir məktub gedir.
 - Hissəli ödənişdə yalnız vaxtı çatmış məbləğ istənilir (`Messages::nextPayment`, hesab `Metrics::schedule`-dandır), hər hissənin öz günündə, yeni "Instalment reminder" şablonu ilə. Bütün qalıq vaxtı çatanda adi şablon gedir.
