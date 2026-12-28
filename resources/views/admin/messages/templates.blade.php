@@ -14,7 +14,7 @@
 
   {{-- Reminder rules first: they act on their own, so their state must be obvious. --}}
   <div class="card tl-card mb-3"><div class="card-body">
-    <div class="tf-head"><div class="tf-icon"><i class="ri-alarm-line"></i></div><div><h5>Automatic reminders</h5><p>Checked every morning at 9:00 (Toronto). Fully paid, cancelled, complimentary and paused bookings never get them, and nobody gets the same reminder twice.</p></div></div>
+    <div class="tf-head"><div class="tf-icon"><i class="ri-alarm-line"></i></div><div><h5>Automatic reminders</h5><p>Checked every morning at 9:00 (Toronto). Fully paid, cancelled, complimentary and paused bookings never get them, and neither do bookings with a payment waiting for verification. Bookings on a payment plan are asked only for the instalment that is due, on its date, with the “Instalment reminder” text. Nobody gets more than one a day.</p></div></div>
     @if($logOnly)<p class="text-warning mb-3"><i class="ri-alert-line me-1"></i>Email sending is not connected yet, so reminders would only be logged. Keep them off until email is set up.</p>@endif
     @foreach($rules as $rule)
       <form method="post" action="{{ route('message-rules.update', $rule) }}" class="msg-rule {{ $rule->is_active ? 'is-on' : '' }}">@csrf @method('PUT')
@@ -25,7 +25,7 @@
         <div class="row g-2 align-items-end mt-1">
           <div class="col-md-4"><label class="form-label" for="rule-{{ $rule->id }}-t">Template</label><select class="form-select" id="rule-{{ $rule->id }}-t" name="message_template_id" @disabled(!$canEdit)>@foreach($templates as $t)<option value="{{ $t->id }}" @selected($rule->message_template_id === $t->id)>{{ $t->name }}</option>@endforeach</select></div>
           <div class="col-md-3"><label class="form-label" for="rule-{{ $rule->id }}-d">Days before departure</label><input class="form-control" id="rule-{{ $rule->id }}-d" name="days_before" value="{{ implode(', ', $rule->days_before ?? []) }}" placeholder="14, 7, 3, 1" @disabled(!$canEdit)></div>
-          <div class="col-md-3"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="rule-{{ $rule->id }}-due" name="on_due_date" value="1" @checked($rule->on_due_date) @disabled(!$canEdit)><label class="form-check-label" for="rule-{{ $rule->id }}-due">Also on the balance due date</label></div></div>
+          <div class="col-md-3"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="rule-{{ $rule->id }}-due" name="on_due_date" value="1" @checked($rule->on_due_date) @disabled(!$canEdit)><label class="form-check-label" for="rule-{{ $rule->id }}-due">Also on the balance due date and instalment dates</label></div></div>
           @if($canEdit)<div class="col-md-2 d-flex gap-2 justify-content-md-end"><button class="btn btn-primary">Save</button></div>@endif
         </div>
       </form>

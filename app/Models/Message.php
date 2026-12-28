@@ -55,6 +55,6 @@ class Message extends Model
 
     private static function offsetLabel(string $offset): string
     {
-        return $offset === 'due' ? 'due date' : $offset.' '.\Illuminate\Support\Str::plural('day', (int) $offset).' before';
+        return str_starts_with($offset, 'instalment-') ? 'instalment date' : ($offset === 'due' ? 'due date' : $offset.' '.\Illuminate\Support\Str::plural('day', (int) $offset).' before');
     }
 }

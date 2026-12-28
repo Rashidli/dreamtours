@@ -627,9 +627,16 @@ Hesabat: `/root/uploads/qa-report.pdf`.
 - Hüquqi sənədləri hüquqşünaslar yoxlayıb; e-poçt testləri edilib (istifadəçinin sözü).
 - Gözləyir: ümumi waiver mətni (production-da hələ "final wording is being prepared"; 4 turda nümunə mətn), balans xatırlatması qoşulsunmu, WhatsApp nömrəsi, §21 metrikaları, ödəniş provayderi, marketinq detalları.
 
-**Faktura (yalnız STAGING, migration `2026_12_28_000001`):**
+**Faktura (PRODUCTION-DA, e4fcf55, migration `2026_12_28_000001`, backup `*before-invoices-20261228-114923*`):**
 - Bron səhifəsi › Payment ledger › "Create invoice": kimə, ünvan, tarix, son tarix, qeyd, istəyə görə e-poçt. Məbləğlər `BookingMoney`-dən gəlir, əllə yazılmır. Nömrə `INV-2026-00001`.
 - `App\Support\Invoices`; çap olunan hər şey `invoices.snapshot`-da dondurulur, şablon və ya bron dəyişəndə köhnə faktura dəyişmir. Səhv faktura silinmir, səbəblə "void" edilir. Fakturası olan bron silinmir.
 - Şablon: Global settings › Invoice (`invoice_*`). GST/HST nömrəsi və ünvan sahibkardan gözlənilir.
 - E-poçt `Messages::queueTo` ilə gedir (`source = invoice:ID`), PDF `TemplatedMessage::attachments()`-də əlavə olunur (resend də daxil).
 - İcazələr: baxmaq `view-financial-info`, yaratmaq/göndərmək/void `record-payments`. Testlər: `InvoiceTest`.
+
+**Balans xatırlatması düzəlişləri (STAGING, migration `2026_12_28_000002`; qayda hələ SÖNÜLÜDÜR):**
+- Təsdiq gözləyən ödənişi (skrinşot) olan brona qayda məktub göndərmir; ödəniş rədd edilsə, yenidən gedir.
+- Son ödəniş günü "7 gün qalmış" ilə eyni günə düşəndə bir məktub gedir.
+- Hissəli ödənişdə yalnız vaxtı çatmış məbləğ istənilir (`Messages::nextPayment`, hesab `Metrics::schedule`-dandır), hər hissənin öz günündə, yeni "Instalment reminder" şablonu ilə. Bütün qalıq vaxtı çatanda adi şablon gedir.
+- Yeni dəyişənlər: `{Instalment Amount}`, `{Instalment Due Date}`. Testlər: `MessageCentreTest`.
+- Deploy qeydi: `migrate --pretend` filtri `on delete set null`-a da ilişir, bu təhlükəsizdir; yoxlamanı `artisan down`-dan əvvəl et.

@@ -135,3 +135,7 @@ Son yenilənmə: 4 dekabr 2026.
 ## 14. Faktura (28 dekabr 2026)
 
 - [ ] 14.1 **Faktura məktubu** (source `invoice:ID`, `Invoices::email()`). Kimə: bronun e-poçtu. Nə vaxt: bron › "Create invoice" + "Also email the PDF", və ya faktura sətrindəki göndər düyməsi. Gözlənilən: mövzu "Invoice INV-… — tur adı", məbləğ və balans, əlavədə açılan PDF; Messages › Resend də PDF-i əlavə edir. Test: `InvoiceTest`.
+
+## 15. Hissəli ödəniş xatırlatması (28 dekabr 2026)
+
+- [ ] 15.1 **Instalment reminder** (şablon `instalment_due`, source `rule:payment_reminder:instalment-TARİX`). Kimə: hissəli ödəniş planı olan və həmin gün hissəsinin vaxtı çatan bronun e-poçtu. Nə vaxt: "Balance reminders" qaydası yanılıdırsa, hər gün 09:00 (Toronto). Gözlənilən: yalnız vaxtı çatmış məbləğ; təsdiq gözləyən ödəniş varsa məktub getmir. Test: `MessageCentreTest`.

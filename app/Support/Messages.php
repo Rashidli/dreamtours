@@ -37,6 +37,8 @@ class Messages
         'Amount Paid' => 'Confirmed payments less refunds',
         'Remaining Balance' => 'What is still owed',
         'Payment Deadline' => 'Balance due date',
+        'Instalment Amount' => 'What is due now on a payment plan (else the next instalment, or the whole balance without a plan)',
+        'Instalment Due Date' => 'When that amount is due',
         'Itinerary Link' => 'Tour page on the website',
         'Payment Instructions' => 'From Settings › Payment instructions',
         'Leader Name' => 'Tour leader on this date',
@@ -69,7 +71,7 @@ class Messages
     }
 
     /** Templates about money: never for bookings with nothing left to pay. */
-    public const PAYMENT_TEMPLATES = ['balance_due'];
+    public const PAYMENT_TEMPLATES = ['balance_due', 'instalment_due'];
 
     /** @return array<string, string> */
     public static function variables(Booking $booking): array
@@ -83,6 +85,7 @@ class Messages
         $leader = $departure?->staff->firstWhere('role', 'leader');
         $multiBus = ($departure?->vehicles->count() ?? 0) > 1;
         $seats = $booking->passengers->map(fn ($p) => Seating::label($p->departureVehicle, $p->seat_number, $multiBus))->filter()->implode(', ');
+        $next = self::nextPayment($booking);
         $pickup = $booking->pickupPoint ?? $booking->passengers->first()?->pickupPoint;
 
         return [
@@ -101,6 +104,8 @@ class Messages
             'Amount Paid' => money($money['net'], $currency),
             'Remaining Balance' => money($money['outstanding'], $currency),
             'Payment Deadline' => $booking->balance_due_date ? $booking->balance_due_date->format('F j, Y') : ($when ? $when->format('F j, Y') : ''),
+            'Instalment Amount' => money($next['amount'], $currency),
+            'Instalment Due Date' => $next['date'] ? Carbon::parse($next['date'])->format('F j, Y') : '',
             'Itinerary Link' => $booking->tour?->slug ? route('front.tours.show', $booking->tour->slug) : url('/'),
             'Payment Instructions' => trim((string) setting('payment_instructions')),
             'Leader Name' => (string) ($leader?->user?->name ?? ''),
@@ -212,14 +217,44 @@ class Messages
     }
 
     /**
-     * Bookings a reminder rule should message today (CRM §14 default 14/7/3/1 days before and on the due date).
+     * What a booking is asked to pay next, and by when. On a payment plan: everything due by today, else the next
+     * instalment. Without a plan: the whole balance on its due date. `now` is the part due by today (plans only).
      *
-     * @return Collection<int, array{booking: Booking, offset: string}>
+     * @return array{amount: string, date: ?string, now: string, today: bool}
+     */
+    public static function nextPayment(Booking $booking, ?string $today = null): array
+    {
+        $today ??= TripTime::today();
+        $balance = Money::of($booking->outstanding_amount ?? 0);
+        if (empty($booking->payment_plan['items'])) {
+            return ['amount' => $balance, 'date' => $booking->balance_due_date?->toDateString(), 'now' => $balance, 'today' => false];
+        }
+        $s = DashboardStudio\Metrics::schedule($booking, $today);
+        $dueToday = array_filter($s['due'], fn ($step) => $step[0] <= $today);
+        $now = Money::min($balance, Money::add($s['overdue'], ...array_column($dueToday, 1)));
+        $next = $s['due'][0] ?? null;
+
+        return [
+            'amount' => Money::cmp($now, 0) > 0 ? $now : Money::of($next[1] ?? $balance),
+            'date' => $s['since'] ?? $next[0] ?? $booking->balance_due_date?->toDateString(),
+            'now' => $now,
+            // An instalment falls on today (the deposit, due on the day of booking, is not one).
+            'today' => array_intersect(array_column($dueToday, 0), array_column($booking->payment_plan['items'], 'due_date')) !== [],
+        ];
+    }
+
+    /**
+     * Bookings a reminder rule should message today (CRM §14 default 14/7/3/1 days before and on the due date).
+     * Each booking is listed once, also when the due date falls on one of the "days before". A booking on a
+     * payment plan is asked only for what is due by now, and on the date of each instalment.
+     *
+     * @return Collection<int, array{booking: Booking, offset: string, instalment: bool}>
      */
     public static function dueForRule(MessageRule $rule, ?Carbon $today = null): Collection
     {
-        $tz = \App\Http\Controllers\Admin\ActivityLogController::DISPLAY_TIMEZONE;
-        $today = ($today ?? now())->copy()->timezone($tz)->startOfDay();
+        $today = ($today ?? now())->copy()->timezone(TripTime::tz())->startOfDay();
+        $date = $today->toDateString();
+        $upcoming = fn ($q) => $q->where('departs_at', '>', now(TripTime::tz())->format('Y-m-d H:i:s'));
         $base = fn () => Booking::query()->whereNotIn('status', ['cancelled', 'completed'])->whereNotNull('tour_departure_id')
             ->where('outstanding_amount', '>', 0)->where('payment_status', '!=', 'complimentary')->whereNull('messages_paused_at');
         $out = collect();
@@ -229,11 +264,20 @@ class Messages
                 ->get()->each(fn ($b) => $out->push(['booking' => $b, 'offset' => (string) $days]));
         }
         if ($rule->on_due_date) {
-            $base()->whereDate('balance_due_date', $today->toDateString())->whereHas('departure', fn ($q) => $q->where('departs_at', '>', now(TripTime::tz())->format('Y-m-d H:i:s')))
+            $base()->whereDate('balance_due_date', $date)->whereHas('departure', $upcoming)
                 ->get()->each(fn ($b) => $out->push(['booking' => $b, 'offset' => 'due']));
+            $base()->whereNotNull('payment_plan')->whereHas('departure', $upcoming)->get()
+                ->filter(fn ($b) => self::nextPayment($b, $date)['today'])
+                ->each(fn ($b) => $out->push(['booking' => $b, 'offset' => 'instalment-'.$date]));
         }
 
-        return $out;
+        return $out->unique(fn ($row) => $row['booking']->id)
+            ->map(function ($row) use ($date) {
+                $now = self::nextPayment($row['booking'], $date)['now'];
+
+                return $row + ['nothing' => Money::isZero($now), 'instalment' => Money::cmp($now, $row['booking']->outstanding_amount) < 0];
+            })
+            ->reject(fn ($row) => $row['nothing'])->map(fn ($row) => \Illuminate\Support\Arr::except($row, 'nothing'))->values();
     }
 
     /** Run one rule: queue what is due, skip what is not eligible. @return array{queued: int, skipped: int} */
@@ -244,13 +288,15 @@ class Messages
         if (!$rule->is_active || !$template || !$template->is_active) {
             return $stats;
         }
-        foreach (self::dueForRule($rule, $today) as ['booking' => $booking, 'offset' => $offset]) {
-            if (self::ineligible($booking, $template)) {
+        $forInstalments = \App\Models\MessageTemplate::where(['key' => 'instalment_due', 'is_active' => true])->first();
+        foreach (self::dueForRule($rule, $today) as ['booking' => $booking, 'offset' => $offset, 'instalment' => $instalment]) {
+            // A payment (often the customer's screenshot) waits for staff to verify it: do not ask for the money again.
+            if (self::ineligible($booking, $template) || Money::cmp($booking->pending_amount ?? '0', 0) > 0) {
                 $stats['skipped']++;
 
                 continue;
             }
-            $sent = self::queue($booking, $template, "rule:{$rule->key}:{$offset}", dedupeKey: "rule:{$rule->key}:{$booking->id}:{$offset}:".($booking->departure?->departs_at?->toDateString() ?? ''));
+            $sent = self::queue($booking, $instalment && $forInstalments ? $forInstalments : $template, "rule:{$rule->key}:{$offset}", dedupeKey: "rule:{$rule->key}:{$booking->id}:{$offset}:".($booking->departure?->departs_at?->toDateString() ?? ''));
             $sent ? $stats['queued']++ : $stats['skipped']++;
         }
 

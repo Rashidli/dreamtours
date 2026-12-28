@@ -123,6 +123,69 @@ class MessageCentreTest extends TestCase
         $this->assertSame('rule:payment_reminder:due', Message::where('booking_id', $b->id)->value('source'));
     }
 
+    public function test_no_reminder_while_a_payment_waits_for_verification(): void
+    {
+        $b = $this->booking('Proof');
+        $payment = BookingMoney::record($b, ['amount' => '200.00', 'method' => 'etransfer'], $this->admin, false);
+        $this->assertSame(['queued' => 0, 'skipped' => 1], Messages::runRule($this->rule()));
+
+        BookingMoney::reject($payment, 'Not received');
+        $this->assertSame(['queued' => 1, 'skipped' => 0], Messages::runRule($this->rule()));
+    }
+
+    public function test_one_reminder_when_the_due_date_is_also_a_days_before_date(): void
+    {
+        $this->booking('Same', '300.00', '0', ['balance_due_date' => now('America/Toronto')->toDateString()]); // departs in 7 days
+        Messages::runRule($this->rule());
+        Messages::runRule($this->rule());
+        $this->assertSame(['rule:payment_reminder:7'], Message::pluck('source')->all());
+    }
+
+    /** Total 500: deposit 100 paid, then 4 monthly instalments of 100, the first one due today. */
+    private function planBooking(string $first, int $departsIn, string $paid = '100.00', int $firstDueIn = 0): Booking
+    {
+        $day = now('America/Toronto')->startOfDay()->addDays($firstDueIn);
+        $items = array_map(fn ($k) => ['n' => $k + 1, 'due_date' => $day->copy()->addMonthsNoOverflow($k)->toDateString(), 'amount' => '100.00'], range(0, 3));
+        $final = now('America/Toronto')->addDays($departsIn - 7)->toDateString();
+
+        return $this->booking($first, '500.00', $paid, ['deposit_amount' => '100.00', 'balance_due_date' => $final,
+            'payment_plan' => ['frequency' => 'monthly', 'total' => '500.00', 'deposit' => '100.00', 'balance' => '400.00', 'count' => 4, 'final_due_date' => $final, 'registered_on' => $day->copy()->subMonthNoOverflow()->toDateString(), 'items' => $items]], $this->departureInDays($departsIn));
+    }
+
+    public function test_a_payment_plan_is_asked_for_the_instalment_on_its_date_only(): void
+    {
+        $due = $this->planBooking('Ana', 150);
+        $this->planBooking('Early', 150, firstDueIn: 5);
+        $this->planBooking('Ahead', 150, '200.00'); // first instalment already paid
+        Messages::runRule($this->rule());
+        Messages::runRule($this->rule());
+
+        $m = Message::sole();
+        $this->assertSame([$due->id, 'instalment_due'], [$m->booking_id, $m->template->key]);
+        $this->assertStringContainsString('due now is '.money('100', 'CAD').' (due '.now('America/Toronto')->format('F j, Y').')', $m->body);
+        $this->assertStringContainsString('Remaining balance on your plan: '.money('400', 'CAD'), $m->body);
+        $this->assertStringContainsString('instalment date', $m->sourceLabel());
+        $this->assertStringNotContainsString('{', $m->body);
+    }
+
+    public function test_a_payment_plan_with_a_missed_instalment_and_one_past_its_final_date(): void
+    {
+        // 14 days before departure with two instalments of 100 behind: only those are asked for.
+        $late = $this->planBooking('Late', 14, firstDueIn: -32);
+        // 3 days before departure the final date has passed: the whole balance, with the normal text.
+        $final = $this->planBooking('Final', 3, firstDueIn: -130);
+        // 14 days before departure, nothing due yet.
+        $this->planBooking('Fine', 14, firstDueIn: 2);
+        Messages::runRule($this->rule());
+
+        $this->assertSame(2, Message::count());
+        $a = Message::where('booking_id', $late->id)->sole();
+        $b = Message::where('booking_id', $final->id)->sole();
+        $this->assertSame(['instalment_due', 'balance_due'], [$a->template->key, $b->template->key]);
+        $this->assertStringContainsString('due now is '.money('200', 'CAD'), $a->body);
+        $this->assertStringContainsString('is '.money('400', 'CAD').'.', $b->body);
+    }
+
     public function test_switched_off_rules_send_nothing(): void
     {
         $this->booking('Maria');
