@@ -150,6 +150,7 @@ class Messages
             (bool) $booking->customer?->messages_paused_at => 'Messages paused for this customer',
             $template && in_array($template->key, self::PAYMENT_TEMPLATES, true) && $booking->payment_status === 'complimentary' => 'Complimentary booking',
             $template && in_array($template->key, self::PAYMENT_TEMPLATES, true) && Money::cmp($booking->outstanding_amount ?? '0', 0) <= 0 => 'Nothing left to pay',
+            $template && in_array($template->key, self::PAYMENT_TEMPLATES, true) && $booking->departure?->status === 'cancelled' => 'Trip date is cancelled',
             default => null,
         };
     }
@@ -256,6 +257,7 @@ class Messages
         $date = $today->toDateString();
         $upcoming = fn ($q) => $q->where('departs_at', '>', now(TripTime::tz())->format('Y-m-d H:i:s'));
         $base = fn () => Booking::query()->whereNotIn('status', ['cancelled', 'completed'])->whereNotNull('tour_departure_id')
+            ->whereHas('departure', fn ($q) => $q->where('status', '!=', 'cancelled')) // nobody pays for a trip that is off
             ->where('outstanding_amount', '>', 0)->where('payment_status', '!=', 'complimentary')->whereNull('messages_paused_at');
         $out = collect();
         foreach (array_unique(array_map('intval', $rule->days_before ?? [])) as $days) {

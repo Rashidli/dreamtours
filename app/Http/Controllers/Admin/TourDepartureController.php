@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Tour;
 use App\Models\TourDeparture;
 use App\Support\TripDay;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -27,7 +28,7 @@ class TourDepartureController extends Controller
         return redirect()->to(route('tours.edit', $tour).'#departures')->with('message', count($rows) === 1 ? 'Date added.' : count($rows).' dates added.');
     }
 
-    public function update(Request $request, Tour $tour, TourDeparture $departure): RedirectResponse
+    public function update(Request $request, Tour $tour, TourDeparture $departure): RedirectResponse|JsonResponse
     {
         abort_unless($request->user()->can('edit-tour-departures'), 403);
         abort_unless($departure->tour_id === $tour->id, 404);
@@ -39,6 +40,7 @@ class TourDepartureController extends Controller
         if ($data['capacity'] < $booked + ($data['held_seats'] ?? 0)) {
             throw ValidationException::withMessages(["capacity.{$departure->id}" => "Capacity cannot be below the {$booked} booked passengers plus seats held offline."]);
         }
+        $statusBefore = $departure->status;
         $before = ['Departure' => $departure->departs_at?->copy(), 'Return' => $departure->returns_at?->copy()];
         $departure->update(collect($data)->except('pickup_point_ids')->all() + ['held_seats' => $data['held_seats'] ?? 0]);
         $departure->pickupPoints()->sync(self::pickupSync($data['pickup_point_ids'] ?? []));
@@ -53,7 +55,31 @@ class TourDepartureController extends Controller
             TripDay::tellTeam($departure, $changes->implode('; '), $request->user(), 'Trip time changed');
         }
 
-        return redirect()->to(route('tours.edit', $tour).'#departure-'.$departure->id)->with('message', 'Date '.$departure->departs_at->format('M j, Y').' updated.');
+        // The tour's "Save changes" button saves edited dates in the background first.
+        if ($request->expectsJson()) {
+            return response()->json(['status' => $departure->status]);
+        }
+
+        return redirect()->to(route('tours.edit', $tour).'#departure-'.$departure->id)->with('message', 'Date '.$departure->departs_at->format('M j, Y').' updated.')
+            ->with($statusBefore !== 'cancelled' && $departure->status === 'cancelled' && ($active = $departure->activeBookingsCount())
+                ? ['warning' => $departure->departs_at->format('M j, Y').' is cancelled, but '.$active.' '.str('booking')->plural($active).' on it '.($active === 1 ? 'is' : 'are').' still active. Cancel or move them and tell the guests: no email was sent.'] : []);
+    }
+
+    /** One click on the date: stop taking bookings, or take them again. Every other field stays as it is. */
+    public function status(Request $request, Tour $tour, TourDeparture $departure): RedirectResponse
+    {
+        abort_unless($request->user()->can('edit-tour-departures'), 403);
+        abort_unless($departure->tour_id === $tour->id, 404);
+        $status = $request->validate(['status' => ['required', Rule::in(['closed', 'available'])]])['status'];
+        $back = redirect()->to(route('tours.edit', $tour).'#departure-'.$departure->id);
+        // The page may be old: only an open date closes, only a closed one reopens (never a cancelled or hidden one).
+        if (!in_array($departure->status, $status === 'closed' ? ['available', 'limited', 'sold_out'] : ['closed'], true)) {
+            return $back->with('warning', 'Nothing changed: this date is now "'.TourDeparture::STATUSES[$departure->status][0].'".');
+        }
+        $departure->update(['status' => $status]);
+        $date = $departure->departs_at->format('M j, Y');
+
+        return $back->with('message', $status === 'closed' ? "Bookings for {$date} are closed." : "{$date} is open for booking again.");
     }
 
     public function destroy(Request $request, Tour $tour, TourDeparture $departure): RedirectResponse

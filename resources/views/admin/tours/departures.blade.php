@@ -96,6 +96,13 @@
             </div>
           </div>
           <div class="tf-date-actions">
+            @can('edit-tour-departures')
+              @if($departure->departs_at->isFuture() && in_array($departure->status, ['available', 'limited', 'sold_out', 'closed'], true))
+                @php($isClosed = $departure->status === 'closed')
+                <form method="post" action="{{ route('tour-departures.status', [$tour, $departure]) }}" data-confirm="{{ $isClosed ? 'Take bookings for '.$departure->departs_at->format('M j, Y').' again?' : 'Close bookings for '.$departure->departs_at->format('M j, Y').'? Visitors still see the date but cannot book it. Existing bookings stay.' }}" data-confirm-button="{{ $isClosed ? 'Reopen' : 'Close bookings' }}">@csrf @method('PATCH')<input type="hidden" name="status" value="{{ $isClosed ? 'available' : 'closed' }}">
+                  <button class="btn btn-sm {{ $isClosed ? 'btn-outline-success' : 'btn-outline-danger' }}"><i class="{{ $isClosed ? 'ri-lock-unlock-line' : 'ri-lock-line' }}"></i> {{ $isClosed ? 'Reopen bookings' : 'Close bookings' }}</button></form>
+              @endif
+            @endcan
             @can('assign-departure-staff')<button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#staff-{{ $departure->id }}"><i class="ri-team-line"></i> Staff ({{ $departure->staff->count() }})</button>@endcan
             @if(auth()->user()->can('list-bookings'))<a class="btn btn-sm btn-outline-primary" href="{{ route('seating.show', $departure) }}"><i class="ri-layout-grid-line"></i> Seating{{ $departure->vehicles->isNotEmpty() ? ' ('.$departure->vehicles->count().')' : '' }}</a>@endif
             @if($departure->staff->isNotEmpty() || auth()->user()->can('list-bookings'))<a class="btn btn-sm btn-outline-secondary" href="{{ route('my-trips.show', $departure) }}" title="What the leader sees"><i class="ri-map-2-line"></i> Trip page</a>@endif
@@ -103,6 +110,11 @@
             @can('delete-tour-departures')<form method="post" action="{{ route('tour-departures.destroy', [$tour, $departure]) }}">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger" title="Delete" onclick="return confirm('Delete this date?')"><i class="ri-delete-bin-line"></i></button></form>@endcan
           </div>
         </div>
+
+        @php($activeBookings = $departure->activeBookingsCount())
+        @if($departure->status === 'cancelled' && $activeBookings)
+          <div class="alert alert-warning mt-3 mb-0">This date is cancelled, but {{ $activeBookings }} {{ Str::plural('booking', $activeBookings) }} {{ $activeBookings === 1 ? 'is' : 'are' }} still active. Guests are not told automatically.@can('list-bookings') <a href="{{ route('bookings.index', ['tour_id' => $tour->id, 'tour_departure_id' => $departure->id]) }}">Open the bookings</a>@endcan</div>
+        @endif
 
         <div class="tf-prices">
           <span class="tf-label me-1">Prices</span>
@@ -128,7 +140,7 @@
             </form>
             <details class="tf-details" @if($errors->has('capacity.'.$departure->id)) open @endif>
               <summary class="btn btn-outline-secondary"><i class="ri-pencil-line"></i> Edit date</summary>
-              <form class="row g-3 tf-subtle mt-2 mx-0" method="post" action="{{ route('tour-departures.update', [$tour, $departure]) }}">@csrf @method('PUT')
+              <form class="row g-3 tf-subtle mt-2 mx-0 js-date-form" method="post" action="{{ route('tour-departures.update', [$tour, $departure]) }}" data-date="{{ $departure->departs_at?->format('M j, Y') }}" data-status="{{ $departure->status }}" data-active-bookings="{{ $activeBookings }}" data-confirm-button="Cancel this date" data-confirm-tone="critical">@csrf @method('PUT')
                 <div class="col-sm-6 col-lg-3"><label class="form-label fw-semibold">Departure</label><input type="datetime-local" class="form-control" name="departs_at" value="{{ $departure->departs_at?->format('Y-m-d\TH:i') }}" required></div>
                 <div class="col-sm-6 col-lg-3"><label class="form-label fw-semibold">Return</label><input type="datetime-local" class="form-control" name="returns_at" value="{{ $departure->returns_at?->format('Y-m-d\TH:i') }}"></div>
                 <div class="col-sm-4 col-lg-2"><label class="form-label fw-semibold">Base price</label><input type="number" step="0.01" min="0" class="form-control" name="price" value="{{ $departure->price }}" required></div>
@@ -139,7 +151,7 @@
                 <div class="col-sm-6 col-lg-4"><label class="form-label fw-semibold">Status</label><select class="form-select" name="status">@foreach($statuses as $key => [$label])<option value="{{ $key }}" @selected($departure->status === $key)>{{ $label }}</option>@endforeach</select></div>
                 <div class="col-sm-6 col-lg-4"><label class="form-label fw-semibold">Pick-up points <span class="text-muted fw-normal">(empty = tour's)</span></label>
                   <select class="form-select js-select2-multi" multiple name="pickup_point_ids[]" data-placeholder="Same as the tour">@foreach($pickupPoints as $point)<option value="{{ $point->id }}" @selected($departure->pickupPoints->contains('id', $point->id))>{{ $point->name }}</option>@endforeach</select></div>
-                <div class="col-12 d-flex align-items-center gap-2"><button class="btn btn-primary"><i class="ri-save-line"></i> Save date</button>
+                <div class="col-12 d-flex align-items-center gap-2"><button class="btn btn-primary"><i class="ri-save-line"></i> Save date</button><span class="js-date-unsaved text-warning fw-semibold d-none"><i class="ri-error-warning-line"></i> Not saved yet</span>
                   @error('capacity.'.$departure->id)<span class="text-danger">{{ $message }}</span>@enderror</div>
               </form>
             </details>
@@ -200,4 +212,70 @@
       else remove.closest('.date-row').querySelectorAll('input').forEach(function (input) { input.value = ''; });
     }
   });
+
+  // Each date is saved by its own "Save date" button, not by the tour's "Save changes": say so before an edit is lost.
+  (function () {
+    const forms = [...document.querySelectorAll('.js-date-form')].map(function (form) { return { form: form, saved: '' }; });
+    if (!forms.length) return;
+    const read = function (form) { return JSON.stringify([...new FormData(form)].filter(function (f) { return f[0] !== '_token'; })); };
+    forms.forEach(function (d) { d.saved = read(d.form); });
+    const unsaved = function (except) { return forms.filter(function (d) { return d.form !== except && read(d.form) !== d.saved; }); };
+    const refresh = function () {
+      forms.forEach(function (d) {
+        d.form.querySelector('.js-date-unsaved').classList.toggle('d-none', read(d.form) === d.saved);
+        // Cancelling a date with bookings asks first (the admin dialog reads data-confirm).
+        const n = Number(d.form.dataset.activeBookings);
+        if (n && d.form.dataset.status !== 'cancelled' && d.form.elements.status.value === 'cancelled') {
+          d.form.dataset.confirm = 'Cancel ' + d.form.dataset.date + '? It has ' + n + (n === 1 ? ' active booking' : ' active bookings') + '. They stay active until you cancel or move them, and guests are not emailed.';
+        } else delete d.form.dataset.confirm;
+      });
+    };
+    document.addEventListener('change', refresh); document.addEventListener('input', refresh);
+    window.addEventListener('pageshow', refresh);
+    document.addEventListener('DOMContentLoaded', function () { if (window.jQuery) jQuery(document).on('change', '.js-date-form .js-select2-multi', refresh); });
+
+    let leaving = false, saving = false;
+    // Save one date in the background. Resolves to an error text, or '' when it is saved.
+    const saveDate = async function (d) {
+      const sent = read(d.form);
+      try {
+        const r = await fetch(d.form.action, { method: 'POST', body: new FormData(d.form), headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+        if (r.ok && !r.redirected) { d.saved = sent; d.form.dataset.status = d.form.elements.status.value; return ''; }
+        const body = await r.json().catch(function () { return {}; });
+        return body.errors ? Object.values(body.errors).flat().join(' ') : (body.message || 'Please reload the page and try again.');
+      } catch (err) { return 'No connection. Please try again.'; }
+    };
+    // "Save changes" saves edited dates too, then the tour. Capture phase: runs before the tour form's own submit handler.
+    document.addEventListener('submit', function (e) {
+      if (e.target.id !== 'tour-main-form' || leaving) return;
+      const open = unsaved();
+      if (!open.length && !saving) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (saving) return;
+      const main = e.target, submitter = e.submitter;
+      const bad = open.find(function (d) { return !d.form.checkValidity(); });
+      if (bad) { bad.form.closest('details').open = true; bad.form.reportValidity(); return; }
+      const go = async function () {
+        saving = true;
+        for (const d of open) {
+          const error = await saveDate(d);
+          if (error) {
+            saving = false; refresh();
+            d.form.closest('details').open = true; d.form.scrollIntoView({ block: 'center' });
+            window.dtToast(d.form.dataset.date + ' was not saved: ' + error, { tone: 'critical', delay: 0 });
+            return;
+          }
+        }
+        saving = false; leaving = true;
+        main.requestSubmit(submitter || undefined);
+        leaving = false; // if the browser refuses the tour form (a missing field), the page stays usable
+      };
+      refresh();
+      const ask = open.map(function (d) { return d.form.dataset.confirm; }).filter(Boolean).join(' ');
+      if (ask) window.dtConfirm(ask, go, { button: 'Cancel and save', tone: 'critical' }); else go();
+    }, true);
+    let sending = null;
+    document.addEventListener('submit', function (e) { if (!e.defaultPrevented) sending = e.target; });
+    window.addEventListener('beforeunload', function (e) { if (!leaving && !window.tfDiscard && unsaved(sending).length) { e.preventDefault(); e.returnValue = ''; } });
+  })();
 </script>

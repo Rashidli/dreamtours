@@ -640,3 +640,13 @@ Hesabat: `/root/uploads/qa-report.pdf`.
 - Hissəli ödənişdə yalnız vaxtı çatmış məbləğ istənilir (`Messages::nextPayment`, hesab `Metrics::schedule`-dandır), hər hissənin öz günündə, yeni "Instalment reminder" şablonu ilə. Bütün qalıq vaxtı çatanda adi şablon gedir.
 - Yeni dəyişənlər: `{Instalment Amount}`, `{Instalment Due Date}`. Testlər: `MessageCentreTest`.
 - Deploy qeydi: `migrate --pretend` filtri `on delete set null`-a da ilişir, bu təhlükəsizdir; yoxlamanı `artisan down`-dan əvvəl et.
+
+## 13. Tarixin statusu: bağlamaq, ləğv etmək (2026-12-29, PRODUCTION-DA)
+
+- **Səbəb:** admin tarixin statusunu dəyişib turun ümumi "Save changes" düyməsini basırdı, tarixin öz "Save date" düyməsi basılmadığı üçün dəyişiklik itirdi.
+- Tur formasında hər gələcək tarixdə bir kliklə **Close bookings / Reopen bookings** (`tour-departures.status`, icazə `edit-tour-departures`; ləğv edilmiş və gizli tarixə toxunmur).
+- Turun "Save changes" düyməsi dəyişdirilmiş tarixləri də saxlayır (əvvəl tarix arxa planda JSON ilə, sonra tur). Tarixdə səhv varsa, tur göndərilmir və səbəb göstərilir. Saxlanmamış tarixdə "Not saved yet" yazısı var.
+- "Cancelled" seçiləndə aktiv sifarişlər varsa, əvvəl təsdiq soruşulur, sonra xəbərdarlıq çıxır və tarixdə sifarişlərə keçid qalır. Sifarişlər avtomatik ləğv olunmur, müştəriyə məktub getmir.
+- Ləğv edilmiş tarixə ödəniş xatırlatması getmir (`Messages::dueForRule`, `Messages::ineligible`); adi mesajlar göndərilə bilər.
+- Testlər: `DepartureStatusTest`.
+- **2FA istisnası:** `.env` `TWO_FACTOR_EXEMPT_EMAILS` (vergüllə) yalnız həmin hesabları rol tələbindən azad edir (`TwoFactor::exempt`).

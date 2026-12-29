@@ -147,6 +147,9 @@ class TourDeparture extends Model
     }
 
     /** Recompute reserved seats from live bookings; call after any booking change on this date. */
+    /** Bookings of this date that are not cancelled. */
+    public function activeBookingsCount(): int { return $this->bookings()->where('status', '!=', 'cancelled')->count(); }
+
     public function recountSeats(): void
     {
         // Seats held for someone until a deadline (sprint note 25) are taken too.
