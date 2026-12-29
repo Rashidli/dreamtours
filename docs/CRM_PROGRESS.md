@@ -646,6 +646,7 @@ Hesabat: `/root/uploads/qa-report.pdf`.
 - **Səbəb:** admin tarixin statusunu dəyişib turun ümumi "Save changes" düyməsini basırdı, tarixin öz "Save date" düyməsi basılmadığı üçün dəyişiklik itirdi.
 - Tur formasında hər gələcək tarixdə bir kliklə **Close bookings / Reopen bookings** (`tour-departures.status`, icazə `edit-tour-departures`; ləğv edilmiş və gizli tarixə toxunmur).
 - Turun "Save changes" düyməsi dəyişdirilmiş tarixləri də saxlayır (əvvəl tarix arxa planda JSON ilə, sonra tur). Tarixdə səhv varsa, tur göndərilmir və səbəb göstərilir. Saxlanmamış tarixdə "Not saved yet" yazısı var.
+- "Add dates" forması bağlı durur ("Add new dates" düyməsi açır), içindəki sahə "Status of new dates" adlanır: açıq olanda mövcud tarixin statusu ilə səhv salınırdı.
 - "Cancelled" seçiləndə aktiv sifarişlər varsa, əvvəl təsdiq soruşulur, sonra xəbərdarlıq çıxır və tarixdə sifarişlərə keçid qalır. Sifarişlər avtomatik ləğv olunmur, müştəriyə məktub getmir.
 - Ləğv edilmiş tarixə ödəniş xatırlatması getmir (`Messages::dueForRule`, `Messages::ineligible`); adi mesajlar göndərilə bilər.
 - Testlər: `DepartureStatusTest`.

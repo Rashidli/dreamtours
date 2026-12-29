@@ -165,14 +165,17 @@
     </div>
 
     @can('create-tour-departures')
-      <div class="tf-subtle tf-section mt-3" id="add-dates">
-        <div class="tf-label fs-6 mb-3"><i class="ri-calendar-check-line text-primary me-1"></i> Add dates</div>
+      {{-- Folded away: open, its Status was taken for the status of the date above it. --}}
+      <details class="tf-details tf-section mt-3" id="add-dates" @if(old('dates') || $tour->departures->isEmpty()) open @endif>
+        <summary class="btn btn-outline-primary"><i class="ri-add-line"></i> Add new dates</summary>
+        <div class="tf-subtle mt-2">
+        <p class="text-muted mb-3">These fields are only for the new dates you add here. To change an existing date, use “Edit date” on it.</p>
         <form method="post" action="{{ route('tour-departures.store', $tour) }}">@csrf
           <div class="row g-3 mb-3">
             <div class="col-sm-6 col-lg-2"><label class="form-label fw-semibold">Base price</label><input type="number" step="0.01" min="0" class="form-control" name="price" value="{{ old('price', $tour->departures->last()?->price) }}" required></div>
             <div class="col-sm-6 col-lg-2"><label class="form-label fw-semibold">Currency</label><input class="form-control" name="currency" value="{{ old('currency', $tour->departures->last()?->currency ?? 'CAD') }}" maxlength="3" required></div>
             <div class="col-sm-6 col-lg-2"><label class="form-label fw-semibold">Seats per date</label><input type="number" min="1" class="form-control" name="capacity" value="{{ old('capacity', $tour->departures->last()?->capacity ?? 56) }}" required></div>
-            <div class="col-sm-6 col-lg-3"><label class="form-label fw-semibold">Status</label><select class="form-select" name="status">@foreach($statuses as $key => [$label])<option value="{{ $key }}" @selected(old('status', 'available') === $key)>{{ $label }}</option>@endforeach</select></div>
+            <div class="col-sm-6 col-lg-3"><label class="form-label fw-semibold">Status of new dates</label><select class="form-select" name="status">@foreach($statuses as $key => [$label])<option value="{{ $key }}" @selected(old('status', 'available') === $key)>{{ $label }}</option>@endforeach</select></div>
             <div class="col-lg-3"><label class="form-label fw-semibold">Pick-up points <span class="text-muted fw-normal">(empty = tour's)</span></label>
               <select class="form-select js-select2-multi" multiple name="pickup_point_ids[]" data-placeholder="Same as the tour">@foreach($pickupPoints as $point)<option value="{{ $point->id }}">{{ $point->name }}</option>@endforeach</select></div>
           </div>
@@ -188,11 +191,14 @@
           <div class="d-flex flex-wrap gap-2 mt-2"><button type="button" class="btn btn-outline-primary" data-add-date="#more-dates"><i class="ri-add-line"></i> Another date</button><button class="btn btn-primary"><i class="ri-calendar-check-line"></i> Save dates</button></div>
           <div class="form-text mt-2">Adult / child / infant / room prices can be added to each date after saving (an infant price of 0 = free). Tick “All dates” to copy a price to every date.</div>
         </form>
-      </div>
+        </div>
+      </details>
     @endcan
   @endif
 </div></div>
 <script>
+  // The "Add dates" button at the top opens the folded form.
+  document.addEventListener('click', function (e) { if (e.target.closest('a[href="#add-dates"]')) document.getElementById('add-dates').open = true; });
   // Repeatable date rows: clone the last row, clear it and renumber the dates[n] names.
   document.addEventListener('click', function (e) {
     const add = e.target.closest('[data-add-date]');

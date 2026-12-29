@@ -111,4 +111,12 @@ class DepartureStatusTest extends TestCase
         $this->assertSame('closed', $this->trip->fresh()->status);
         $this->putJson($url, ['capacity' => 0] + $data)->assertUnprocessable()->assertJsonValidationErrors('capacity');
     }
+
+    public function test_the_form_for_new_dates_is_folded_away_when_the_tour_has_dates(): void
+    {
+        $open = fn () => (bool) preg_match('/<details[^>]*id="add-dates"[^>]*\sopen\b/', $this->get(route('tours.edit', $this->tour))->assertOk()->assertSee('Status of new dates')->getContent());
+        $this->assertFalse($open());
+        $this->trip->delete();
+        $this->assertTrue($open());
+    }
 }
