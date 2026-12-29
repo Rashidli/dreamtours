@@ -33,7 +33,13 @@ class TwoFactor
 
     public static function required(User $user): bool
     {
-        return self::enabled($user) || $user->hasAnyRole(self::requiredRoles());
+        return self::enabled($user) || (!self::exempt($user) && $user->hasAnyRole(self::requiredRoles()));
+    }
+
+    /** Excused by the owner in .env (TWO_FACTOR_EXEMPT_EMAILS); turning two-factor on for the account still counts. */
+    public static function exempt(User $user): bool
+    {
+        return in_array(strtolower($user->email), config('auth.two_factor_exempt_emails', []), true);
     }
 
     public static function newSecret(): string

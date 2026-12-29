@@ -120,4 +120,7 @@ return [
     */
     'two_factor_enforced' => (bool) env('TWO_FACTOR_ENFORCED', true),
 
+    // Single accounts the owner excused from the role rule (comma-separated emails, .env only). Everyone else keeps it.
+    'two_factor_exempt_emails' => array_values(array_filter(array_map('trim', explode(',', strtolower((string) env('TWO_FACTOR_EXEMPT_EMAILS', '')))))),
+
 ];

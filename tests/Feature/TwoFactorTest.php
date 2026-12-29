@@ -143,4 +143,17 @@ class TwoFactorTest extends TestCase
         $this->assertSame(['superadmin', 'Sales Manager'], TwoFactor::requiredRoles());
         $this->assertFalse(TwoFactor::required($this->accountant->fresh()));
     }
+
+    public function test_only_an_account_exempted_in_the_config_skips_two_factor(): void
+    {
+        $role = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+        $exempt = \App\Models\User::factory()->create(['email' => 'Excused@example.com']);
+        $other = \App\Models\User::factory()->create();
+        $exempt->assignRole($role);
+        $other->assignRole($role);
+        config(['auth.two_factor_exempt_emails' => ['excused@example.com']]);
+
+        $this->actingAs($exempt)->get(route('tours.index'))->assertOk();
+        $this->actingAs($other)->get(route('tours.index'))->assertRedirect(route('two-factor.setup'));
+    }
 }
